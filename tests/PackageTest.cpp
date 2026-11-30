@@ -113,6 +113,26 @@ void RunPackageTests() {
         Check(content && again, "aller-retour : shader + image de canal, reglages et effets, second import a cote");
     }
     {
+        const auto source = TempFolder(L"source-depth");
+        const auto library = TempFolder(L"library-depth");
+        WriteText(source / L"photo.jpg", std::string(500, 'p'));
+        WriteText(source / L"photo_depth.png", std::string(500, 'd'));
+        WriteText(source / L"voisine.png", "ne doit pas partir");
+        lwe::ExportRequest request;
+        request.entry = source / L"photo.jpg";
+        request.type = lwe::WallpaperType::Scene;
+        request.title = L"Photo en relief";
+        const std::filesystem::path package = source / L"photo.wep";
+        std::wstring error;
+        lwe::ImportedPackage imported;
+        const bool ok = lwe::ExportPackage(request, package, error) && lwe::ImportPackage(package, library, imported, error) &&
+                        std::filesystem::exists(imported.folder / L"photo.jpg") &&
+                        std::filesystem::exists(imported.folder / L"photo_depth.png") &&
+                        !std::filesystem::exists(imported.folder / L"voisine.png");
+        if (!ok) std::printf("   erreur : %ls\n", error.c_str());
+        Check(ok, "image avec carte de profondeur : la carte part dans le paquet et revient a cote de l'image");
+    }
+    {
         const auto folder = TempFolder(L"hostile");
         const auto library = TempFolder(L"hostile-library");
         std::wstring error;

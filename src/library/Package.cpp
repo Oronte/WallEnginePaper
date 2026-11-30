@@ -13,6 +13,7 @@
 #include <nlohmann/json.hpp>
 
 #include "core/StringUtil.h"
+#include "wallpaper/scene/DepthMap.h"
 
 namespace lwe {
 namespace {
@@ -301,6 +302,11 @@ bool ExportPackage(const ExportRequest& request, const std::filesystem::path& ou
                 if (std::filesystem::exists(folder / dependency, ec)) {
                     files.emplace_back(folder / dependency, Normalize(PathToUtf8(dependency)));
                 }
+            }
+        }
+        if (request.type == WallpaperType::Scene) {
+            if (const std::filesystem::path depth = FindDepthMap(request.entry); !depth.empty()) {
+                files.emplace_back(depth, PathToUtf8(depth.filename()));
             }
         }
         manifest["file"] = PathToUtf8(request.entry.filename());

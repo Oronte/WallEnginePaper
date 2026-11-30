@@ -119,3 +119,56 @@ LoadedTexture LoadTextureFromResource(ID3D11Device* device, int resourceId, uint
 }
 
 }  // namespace lwe
+
+namespace lwe {
+
+bool LoadGrayscalePixels(const std::filesystem::path& file, uint32_t maxDimension, std::vector<float>& pixels,
+                         uint32_t& width, uint32_t& height) {
+    const ComPtr<IWICImagingFactory> factory = CreateFactory();
+    ComPtr<IWICBitmapDecoder> decoder;
+    ComPtr<IWICBitmapFrameDecode> frame;
+    if (!factory ||
+        FAILED(factory->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand,
+                                                  &decoder)) ||
+        FAILED(decoder->GetFrame(0, &frame))) {
+        return false;
+    }
+    UINT w = 0;
+    UINT h = 0;
+    frame->GetSize(&w, &h);
+    if (w == 0 || h == 0) {
+        return false;
+    }
+    ComPtr<IWICBitmapSource> source = frame;
+    if (maxDimension > 0 && (w > maxDimension || h > maxDimension)) {
+        const double scale = static_cast<double>(maxDimension) / std::max(w, h);
+        const UINT sw = std::max<UINT>(1, static_cast<UINT>(std::lround(w * scale)));
+        const UINT sh = std::max<UINT>(1, static_cast<UINT>(std::lround(h * scale)));
+        ComPtr<IWICBitmapScaler> scaler;
+        if (SUCCEEDED(factory->CreateBitmapScaler(&scaler)) &&
+            SUCCEEDED(scaler->Initialize(frame.Get(), sw, sh, WICBitmapInterpolationModeFant))) {
+            source = scaler;
+            w = sw;
+            h = sh;
+        }
+    }
+    // 16 bits de gris : les cartes de profondeur 16 bits (PNG) gardent leur precision.
+    ComPtr<IWICFormatConverter> converter;
+    if (FAILED(factory->CreateFormatConverter(&converter)) ||
+        FAILED(converter->Initialize(source.Get(), GUID_WICPixelFormat16bppGray, WICBitmapDitherTypeNone, nullptr, 0.0,
+                                     WICBitmapPaletteTypeCustom))) {
+        return false;
+    }
+    std::vector<uint16_t> gray(static_cast<size_t>(w) * h);
+    if (FAILED(converter->CopyPixels(nullptr, w * 2, static_cast<UINT>(gray.size() * 2),
+                                     reinterpret_cast<BYTE*>(gray.data())))) {
+        return false;
+    }
+    pixels.resize(gray.size());
+    std::transform(gray.begin(), gray.end(), pixels.begin(), [](uint16_t v) { return v / 65535.0f; });
+    width = w;
+    height = h;
+    return true;
+}
+
+}  // namespace lwe

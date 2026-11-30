@@ -294,3 +294,8 @@
     {"Affiché sur : {}", "Shown on: {}"},
     {"ppp", "dpi"},
     {"Prochain changement dans {:.0f} min", "Next change in {:.0f} min"},
+    {"Relief 3D (carte de profondeur)", "3D relief (depth map)"},
+    {"Intensité du relief", "Relief strength"},
+    {"Plan immobile (0 = fond, 1 = premier plan)", "Still plane (0 = background, 1 = foreground)"},
+    {"Mouvement automatique", "Automatic motion"},
+    {"Inverser la profondeur (carte claire = loin)", "Invert depth (bright = far)"},

@@ -13,6 +13,7 @@
 #include "core/Paths.h"
 #include "core/StringUtil.h"
 #include "wallpaper/WallpaperFactory.h"
+#include "wallpaper/scene/DepthMap.h"
 
 namespace lwe {
 namespace {
@@ -173,8 +174,8 @@ void Library::ScanFolder(const std::filesystem::path& folder, bool userImported)
             }
         } else if (it->is_regular_file(ec)) {
             const auto type = GuessWallpaperType(path);
-            if (!type) {
-                continue;
+            if (!type || (*type == WallpaperType::Scene && IsDepthMapFile(path))) {
+                continue;  // photo_depth.png accompagne photo.jpg : pas un fond a part
             }
             item.type = *type;
             item.source = path;
@@ -236,11 +237,22 @@ bool Library::Import(const std::filesystem::path& file, std::filesystem::path& i
         error = L"type de fichier non reconnu";
         return false;
     }
+    if (IsDepthMapFile(file)) {
+        error = L"carte de profondeur : importez l'image correspondante, la carte la suit";
+        return false;
+    }
     const std::filesystem::path destination = UniqueDestination(destinationRoot, file.filename());
     std::filesystem::copy_file(file, destination, ec);
     if (ec) {
         error = Utf8ToWide(ec.message());
         return false;
+    }
+    // Carte de profondeur a cote de l'image : copiee aussi, sous le nom attendu par la nouvelle copie.
+    if (const std::filesystem::path depth = FindDepthMap(file); !depth.empty()) {
+        const std::wstring suffix = depth.stem().wstring().substr(file.stem().wstring().size());
+        std::error_code depthError;
+        std::filesystem::copy_file(depth, destination.parent_path() / (destination.stem().wstring() + suffix + depth.extension().wstring()),
+                                   std::filesystem::copy_options::overwrite_existing, depthError);
     }
     importedSource = destination;
     log::Info(L"Importe : {}", destination.wstring());

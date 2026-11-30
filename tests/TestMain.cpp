@@ -11,6 +11,7 @@ void RunEffectsTests();
 void RunShaderSourceTests();
 void RunPackageTests();
 void RunI18nTests();
+void RunDepthMapTests();
 
 int main() {
     RunSpectrumAnalyzerTests();
@@ -21,6 +22,7 @@ int main() {
     RunShaderSourceTests();
     RunPackageTests();
     RunI18nTests();
+    RunDepthMapTests();
     std::printf("\n%s (%d echec(s))\n", lwe::test::g_failures == 0 ? "TOUS LES TESTS PASSENT" : "DES TESTS ECHOUENT",
                 lwe::test::g_failures);
     return lwe::test::g_failures == 0 ? 0 : 1;

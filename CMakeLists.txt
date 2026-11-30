@@ -135,6 +135,8 @@ set(LWE_SOURCES
     src/wallpaper/scene/GifAnimation.cpp
     src/wallpaper/scene/SceneBackend.h
     src/wallpaper/scene/SceneBackend.cpp
+    src/wallpaper/scene/DepthMap.h
+    src/wallpaper/scene/DepthMap.cpp
     src/wallpaper/video/VideoPlayer.h
     src/wallpaper/video/VideoPlayer.cpp
     src/wallpaper/video/VideoBackend.h
@@ -223,6 +225,7 @@ add_executable(WallEnginePaperTests
     tests/ShaderSourceTest.cpp
     tests/PackageTest.cpp
     tests/I18nTest.cpp
+    tests/DepthMapTest.cpp
     src/library/Package.cpp
     src/wallpaper/shader/ShaderSource.cpp
     src/effects/Interaction.cpp
@@ -232,6 +235,7 @@ add_executable(WallEnginePaperTests
     src/config/AppConfig.cpp
     src/core/StringUtil.cpp
     src/i18n/I18n.cpp
+    src/wallpaper/scene/DepthMap.cpp
     src/audio/SpectrumAnalyzer.cpp
     src/audio/BeatDetector.cpp)
 target_include_directories(WallEnginePaperTests PRIVATE src tests)

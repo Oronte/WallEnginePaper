@@ -26,6 +26,7 @@ Captures produites par l'application elle-même (`--capture`, `--capture-ui`).
 |---|---|
 | Types de fonds | shaders HLSL (style Shadertoy, multi-passes), vidéos (décodage GPU), images et GIF animés, pages web locales (WebView2) |
 | Son | capture de ce que joue le PC (jamais le micro), 64 bandes, graves / médiums / aigus, beats et tempo, gain automatique |
+| Relief | parallaxe 2.5D d'une image à partir de sa carte de profondeur (bords soignés, mouvement automatique) |
 | Multi-écran | un fond par écran ou un fond étendu, DPI par écran, pauses par écran |
 | Changements | playlist, transitions (fondu, dissolve, balayage, zoom), historique (fond précédent) |
 | Automatisation | raccourcis globaux, plages horaires, lever / coucher du soleil (calcul local), thème clair / sombre, profils (jeu, travail, batterie, par application) |
@@ -159,6 +160,31 @@ pas les fonds web (WebView2 compose lui-même son contenu).
   à chaque image. Textures libérées en pause. Mesuré : aurora 4,2 % → 7,5 % de GPU avec aberration, bloom,
   vignettage, grain et pluie (`docs/bench-phase5.txt`).
 
+## Parallaxe 2.5D (carte de profondeur)
+
+Une image accompagnée de sa **carte de profondeur** devient un décor en relief : chaque plan suit la souris selon sa
+distance, le premier plan glisse devant le fond.
+
+- **Fichiers** : `photo.jpg` + `photo_depth.png` (ou `photo.depth.png`) dans le même dossier, en niveaux de gris,
+  **clair = proche** (convention de MiDaS / Depth Anything), 8 ou 16 bits, n'importe quelle taille (ramenée à
+  1024 px). La carte n'apparaît pas comme un fond à part ; elle suit l'image à l'import et dans les paquets `.wep`.
+  Exemple livré : **Vallée en relief** (`assets/images/vallee`, généré par `tools/gen-depth-demo.js`).
+- **Réglages** (panneau latéral, visibles seulement si une carte est trouvée) : relief activé, intensité du relief,
+  plan immobile (profondeur qui ne bouge pas : 0 = fond, 1 = premier plan), mouvement automatique (lente orbite en
+  huit, sans souris), inversion (carte claire = loin). La *parallaxe souris* règle la réponse au curseur.
+- **Rendu** : pour chaque pixel, recherche du point de l'image qui y arrive (« parallax occlusion mapping » : couches
+  parcourues du premier plan vers le fond, 8 à 64 pas selon l'amplitude, puis interpolation). **Bords** : la carte
+  est préparée au chargement (plage étirée entre les centiles 1 et 99 %, premier plan dilaté de ~0,4 %, puis
+  adoucie) : l'étirement inévitable derrière un objet tombe dans le fond et non sur l'objet ; un zoom calculé
+  d'après les réglages (jamais d'après la souris) garantit qu'aucun bord de l'image n'apparaît.
+- **Coût** : comme une image ordinaire, rien n'est redessiné tant que la souris ne bouge pas (boucle au repos). Avec
+  le mouvement automatique, une image par trame : 60 FPS, ~3 % d'un cœur et ~2,6 % de GPU (RTX 3080, 2 écrans
+  1080p, `docs/bench-phase9.txt`).
+- **Obtenir une carte** : l'application ne calcule pas la profondeur et ne télécharge rien. Une carte se produit à
+  part, par exemple avec un modèle d'estimation de profondeur (Depth Anything, MiDaS) exécuté soi-même, un logiciel de
+  retouche qui exporte une carte de profondeur, ou la passe Z d'un rendu 3D (Blender : *Mist* ou *Z* normalisé,
+  inversé pour que le proche soit clair).
+
 ## Contrôle et confort
 
 - **Raccourcis clavier globaux** (`RegisterHotKey`, actifs même fenêtre fermée), modifiables dans *Paramètres ›
@@ -210,7 +236,7 @@ propre dans *Playlist*.
 |---|---|---|---|
 | Shader | `.hlsl` | HLSL temps réel style Shadertoy | vitesse, teinte, couleur, luminosité, parallaxe, `@param` |
 | Vidéo | `.mp4`, `.webm`, `.mkv`, `.mov`, `.avi`, `.wmv` | Media Foundation (Media Engine), décodage **GPU** (D3D11VA), trames copiées en VRAM | vitesse de lecture, ajustement, parallaxe, teinte, couleur, luminosité |
-| Image | `.png`, `.jpg`, `.bmp`, `.webp`, `.gif` (animé) | WIC ; GIF recomposés image par image | ajustement, parallaxe (1 par défaut), vitesse des GIF… |
+| Image | `.png`, `.jpg`, `.bmp`, `.webp`, `.gif` (animé) | WIC ; GIF recomposés image par image ; relief 2.5D si une carte de profondeur accompagne l'image | ajustement, parallaxe (1 par défaut), vitesse des GIF, relief… |
 | Web | `index.html` (+ `project.json`) | Microsoft WebView2 | section `properties` du `project.json` |
 
 - **Vidéo** : boucle continue ; une même vidéo affichée sur plusieurs écrans (ou dans l'aperçu) n'est décodée
@@ -312,13 +338,14 @@ src/
   wallpaper/IWallpaperBackend.h, WallpaperFactory.*   Contrat commun, fabrique
   wallpaper/shader/            ShaderBackend (HLSL style Shadertoy)
   wallpaper/media/             MediaCompositor : ajustement, parallaxe, couleur (images et vidéos)
-  wallpaper/scene/             SceneBackend (images), GifAnimation (GIF animés)
+  wallpaper/scene/             SceneBackend (images), GifAnimation (GIF animés), DepthMap (parallaxe 2.5D)
   wallpaper/video/             VideoPlayer (Media Engine partagé), VideoBackend, VideoThumbnail
   wallpaper/web/               WebBackend (WebView2 verrouillé en local + pont JS)
   ui/                          ControlPanel (fenêtre + ImGui), ControlPanelViews, ShaderEditor, UiStyle, TrayIcon,
                                FileDialogs
   core/FileWatcher.*           Surveillance de dossier (ReadDirectoryChangesW, asynchrone)
   wallpaper/shader/ShaderSource.*  Annotations (@param, @buffer, @channel), messages du compilateur
+assets/images/vallee/          Vallée en relief (image + carte de profondeur, tools/gen-depth-demo.js)
 assets/web/                    constellation, nowplaying, widgets, sphere (WebGL2), orbites (Canvas)
 tests/                         Tests (ctest)
 ```
@@ -382,6 +409,9 @@ correspondance d'exécutable, priorité des profils, réglages effectifs (profil
 `tests/I18nTest.cpp` : langue forcée ou automatique, repli sur le français, identifiants ImGui `##` conservés,
 `TrFormat`, table anglaise cohérente (clés uniques, mêmes champs `{}`, retours à la ligne et `%` dans les deux
 langues : une traduction ne peut pas provoquer d'erreur de formatage).
+`tests/DepthMapTest.cpp` : carte associée (`_depth`, `.depth`, carte sans image = fond ordinaire), plage étirée
+malgré un pixel aberrant, inversion, carte uniforme, dilatation du premier plan et adoucissement des marches, zoom de
+couverture suffisant pour tout plan de mise au point, nombre de pas.
 
 ## Points d'architecture
 

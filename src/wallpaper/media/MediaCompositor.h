@@ -29,19 +29,29 @@ struct MediaAppearance {
     void Store(ParamMap& values) const;
 };
 
+// Carte de profondeur preparee (1 = proche) et reglages de la parallaxe 2.5D.
+struct DepthView {
+    ID3D11ShaderResourceView* view = nullptr;
+    float strength = 1.0f;  // relief
+    float focus = 0.5f;     // profondeur immobile
+    float x = 0.0f;         // point de vue (-1.5..1.5) : souris x parallaxe, plus le mouvement automatique
+    float y = 0.0f;
+};
+
 // Dessine une texture (trame video, image) dans une cible : ajustement (remplir / adapter / etirer),
 // parallaxe souris (leger zoom + decalage, sans jamais devoiler les bords) et correction de couleur.
 class MediaCompositor {
 public:
-    bool Initialize(RenderDevice& device, std::wstring& error);
+    bool Initialize(RenderDevice& device, std::wstring& error, bool wantDepth = false);
 
     void Draw(ID3D11RenderTargetView* target, uint32_t targetWidth, uint32_t targetHeight,
               ID3D11ShaderResourceView* source, uint32_t sourceWidth, uint32_t sourceHeight,
-              const MediaAppearance& appearance, float parallaxX, float parallaxY);
+              const MediaAppearance& appearance, float parallaxX, float parallaxY, const DepthView* depth = nullptr);
 
 private:
     RenderDevice* device_ = nullptr;
     Microsoft::WRL::ComPtr<ID3D11PixelShader> pixelShader_;
+    Microsoft::WRL::ComPtr<ID3D11PixelShader> depthShader_;  // parallaxe 2.5D (images avec carte de profondeur)
     Microsoft::WRL::ComPtr<ID3D11Buffer> constants_;
     Microsoft::WRL::ComPtr<ID3D11SamplerState> sampler_;
 };
