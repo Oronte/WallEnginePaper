@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.26)
 
 project(WallEnginePaper
-    VERSION 2.0.0
+    VERSION 2.1.0
     DESCRIPTION "Moteur de fonds d'ecran animes 100 % local pour Windows 10/11"
     LANGUAGES C CXX RC)
 
@@ -110,6 +110,8 @@ set(LWE_SOURCES
     src/system/SystemInfo.cpp
     src/system/MediaSession.h
     src/system/MediaSession.cpp
+    src/system/LockScreen.h
+    src/system/LockScreen.cpp
     src/system/SystemStats.h
     src/system/SystemStats.cpp
     src/system/GpuUsage.h
@@ -150,6 +152,8 @@ set(LWE_SOURCES
     src/ui/FileDialogs.cpp
     src/ui/UiStyle.h
     src/ui/UiStyle.cpp
+    src/ui/Juice.h
+    src/ui/Juice.cpp
     src/ui/ControlPanel.h
     src/ui/ControlPanel.cpp
     src/ui/ControlPanelViews.h
@@ -189,7 +193,7 @@ target_link_libraries(WallEnginePaper PRIVATE
     lwe::json
     lwe::imgui
     lwe::miniz
-    d3d11 dxgi d3dcompiler dxguid dwmapi windowscodecs
+    d3d11 dxgi d3dcompiler dxguid dwmapi windowscodecs winmm
     mfplat mfuuid mfreadwrite
     user32 gdi32 shell32 ole32 uuid advapi32 shcore wtsapi32 ksuser pdh windowsapp
 )

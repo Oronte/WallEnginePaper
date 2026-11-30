@@ -14,9 +14,11 @@ interface Dear ImGui. Aucun réseau, aucun compte, aucune télémétrie. Un seul
 
 ![Bibliothèque](docs/images/ui-bibliotheque.png)
 
-| ![Éditeur de shader](docs/images/ui-editeur.png) | ![Automatisation](docs/images/ui-automatisation.png) |
+| ![Éditeur de shader](docs/images/ui-editeur.png) | ![Écran de verrouillage](docs/images/ui-verrouillage.png) |
 |---|---|
-| *Éditeur de shader, aperçu en direct* | *Planification et profils* |
+| *Éditeur de shader, aperçu en direct* | *Écran de verrouillage* |
+| ![Paramètres](docs/images/ui-parametres.png) | ![Automatisation](docs/images/ui-automatisation.png) |
+| *Paramètres rangés par catégorie* | *Planification et profils* |
 
 Captures produites par l'application elle-même (`--capture`, `--capture-ui`).
 
@@ -34,6 +36,8 @@ Captures produites par l'application elle-même (`--capture`, `--capture-ui`).
 | Intégration | morceau en cours (contrôle multimédia de Windows), processeur / mémoire / GPU / batterie, couleur d'accent — pour les fonds web |
 | Création | éditeur de shader intégré (coloration, erreurs à la ligne, aperçu en direct), rechargement à chaud, modèle commenté |
 | Partage | paquets `.wep` : export, import sécurisé, glisser-déposer, double-clic |
+| Écran de verrouillage | une image choisie, ou une capture du fond du bureau à chaque changement ; image d'origine rétablissable |
+| Interface | barre latérale, aperçu en direct, application en un clic, animations, confettis et petits sons (désactivables) |
 | Confort | français / anglais, HDR (scRGB 16 bits, optionnel), mouvement réduit, zone de notification |
 | Sobriété | pause plein écran / maximisé / batterie / écran verrouillé, boucle au repos pour les fonds fixes, 0 % CPU en pause |
 
@@ -75,7 +79,7 @@ L'exécutable compilé : `build\vs2026\Release\WallEnginePaper.exe` (garder le d
 | `--next-every <s>` | passe au fond suivant toutes les *s* secondes (tests des transitions ; modifie la config) |
 | `--gpu-timing` | ajoute l'utilisation GPU du processus (moteurs 3D et décodage vidéo, compteurs « GPU Engine ») à la ligne `Regime etabli` |
 | `--import <fichier>` | importe un fond ou un paquet `.wep` (double-clic) ; transmis à l'instance en cours |
-| `--ui-tab <onglet>` | ouvre la fenêtre sur un onglet (`bibliotheque`, `ecrans`, `playlist`, `automatisation`, `editeur`, `parametres`) |
+| `--ui-tab <onglet>` | ouvre la fenêtre sur un onglet (`bibliotheque`, `ecrans`, `verrouillage`, `playlist`, `automatisation`, `editeur`, `parametres`) |
 | `--edit <fichier.hlsl>` | ouvre ce shader dans l'éditeur |
 | `--capture-ui <png>` | capture de la fenêtre après `--capture-delay` |
 | `--capture <png>` | enregistre une image du premier écran après `--capture-delay <s>` (4 s), réduite à `--capture-width <px>` (960 ; 0 = taille réelle) ; fonds web compris (WebView2 `CapturePreview`) |
@@ -87,19 +91,54 @@ L'exécutable compilé : `build\vs2026\Release\WallEnginePaper.exe` (garder le d
 
 ## Interface
 
+Barre latérale à gauche (Bibliothèque, Playlist, Éditeur · Écrans, Écran de verrouillage · Automatisation,
+Paramètres), en haut le titre de la page avec une phrase d'aide et les commandes rapides (sourdine, fond suivant,
+pause), en bas de la barre le bouton **Faire un don** et l'état du rendu.
+
 - **Bibliothèque** : grille de miniatures (rendues par le moteur), recherche, filtres par type, import de
-  fichiers ou de dossiers `project.json`, clic droit pour appliquer à un écran précis. Panneau latéral :
-  aperçu en direct (interactif à la souris), choix de l'écran cible, réglages en temps réel (vitesse, teinte,
-  filtre couleur, luminosité, sensibilité audio, parallaxe + paramètres `@param` du shader), réinitialisation.
+  fichiers ou de dossiers `project.json`. **Appliquer en un clic** : survoler une carte fait apparaître un bouton
+  lecture au centre de la vignette (double-clic aussi) ; un simple clic sélectionne le fond, clic droit pour un écran
+  précis, l'export ou l'éditeur. Panneau latéral : aperçu en direct (interactif à la souris), écran cible,
+  boutons *Écran de verrouillage* et *Modifier*, réglages en temps réel et effets, réinitialisation.
 - **Écrans** : schéma des écrans à l'échelle avec leur fond, mode « un fond par écran » ou « étendu ».
+- **Écran de verrouillage** : voir [plus bas](#écran-de-verrouillage).
 - **Playlist** : rotation automatique (intervalle, ordre aléatoire, changement au démarrage, sélection des fonds,
   transition propre à la playlist).
 - **Automatisation** : planification (plages horaires, lever / coucher du soleil, thème clair / sombre) et profils
   (choix manuel, profil sur batterie, règles par application au premier plan, éditeur de profils).
 - **Éditeur** : éditeur de shader avec aperçu en direct (voir [Éditeur intégré](#éditeur-intégré)).
-- **Paramètres** : langue, FPS (15/30/60/144 ou libre), qualité de rendu, sortie HDR, transitions, raccourcis
-  clavier, accessibilité, volume et sourdine, audio réactif, intégration système, règles de pause automatique,
-  démarrage avec Windows, dossiers de bibliothèque et association `.wep`, dépannage, à propos.
+- **Paramètres**, par catégorie : *Général* (langue, interface, accessibilité, démarrage), *Affichage* (FPS,
+  qualité, HDR, transitions), *Audio*, *Raccourcis*, *Économie d'énergie* (pauses automatiques), *Bibliothèque*
+  (dossiers, association `.wep`, intégration système), *À propos* (soutien, dépannage).
+
+**Ressenti (« juice »)** : la sélection de la barre latérale glisse avec un léger rebond, les pages apparaissent
+en fondu, les cartes se soulèvent au survol et zooment leur vignette, appliquer un fond fait jaillir des confettis
+et fait briller la carte, les cases à cocher sont des interrupteurs animés, les boutons ont un halo et une onde au
+clic, les notifications glissent depuis le bas avec une barre de temps, le cœur du bouton de don bat. De petits sons
+(clic, interrupteur, arpège à l'application, souffle au fond suivant) sont **synthétisés en mémoire** au lancement,
+sans fichier. Tout se règle dans *Paramètres › Général › Interface* et s'arrête en mode « animations réduites ».
+Coût : nul fenêtre fermée ; fenêtre ouverte, l'interface était déjà redessinée à chaque image.
+
+**Faire un don** : ouvre https://www.paypal.me/orontesol dans le navigateur, uniquement sur clic. L'application
+elle-même ne se connecte toujours à rien.
+
+## Écran de verrouillage
+
+Windows ne laisse **aucune application dessiner sur l'écran de verrouillage** : seule une image fixe peut y être
+posée. Onglet *Écran de verrouillage* :
+
+- **Ne rien changer** : Windows garde son image (ou « Windows à la une »).
+- **Une image de mon choix** : *Choisir une image…* (PNG, JPEG, BMP), ou *Utiliser* le fond sélectionné dans la
+  Bibliothèque : une image est envoyée telle quelle, un fond animé est capturé sur l'écran qui l'affiche. Aussi
+  depuis le bouton *Écran de verrouillage* du panneau de la Bibliothèque.
+- **Suivre le fond du bureau** : 3 s après chaque changement de fond sur l'écran principal (transition terminée),
+  une capture en pleine résolution est envoyée à Windows ; une image fixe est envoyée directement.
+- **Rétablir l'image d'origine** : la première fois, l'image de Windows est copiée dans
+  `%APPDATA%WallEnginePaperlockscreen`. Pour réactiver « Windows à la une » : *Réglages Windows de l'écran de
+  verrouillage* (ouvre `ms-settings:lockscreen`).
+
+API WinRT `Windows.System.UserProfile.LockScreen.SetImageFileAsync` (sans droits administrateur), appelée sur un
+thread dédié pour ne jamais bloquer l'interface ; un aperçu montre l'image envoyée avec l'heure par-dessus.
 
 ## Langue, HDR et DPI
 
@@ -331,6 +370,7 @@ src/
                                HdrOutput (écran HDR, blanc SDR, conversion sRGB → scRGB)
   effects/Interaction.*        Ondulations et traînée du curseur (logique pure)
   system/Autostart.*           Clé Run de l'utilisateur
+  system/LockScreen.*          Écran de verrouillage (WinRT, thread MTA dédié)
   system/SystemInfo.*          Thème clair/sombre, animations Windows, couleur d'accent, application au premier plan
   system/MediaSession.*        Morceau en cours (SMTC, C++/WinRT) ; system/SystemStats.* CPU, RAM, GPU (PDH), batterie
   control/                     SunTimes (NOAA), Scheduler, Profiles (réglages effectifs), HotkeyManager
@@ -342,6 +382,7 @@ src/
   wallpaper/video/             VideoPlayer (Media Engine partagé), VideoBackend, VideoThumbnail
   wallpaper/web/               WebBackend (WebView2 verrouillé en local + pont JS)
   ui/                          ControlPanel (fenêtre + ImGui), ControlPanelViews, ShaderEditor, UiStyle, TrayIcon,
+                               Juice (animations, ressorts, particules, sons synthétisés),
                                FileDialogs
   core/FileWatcher.*           Surveillance de dossier (ReadDirectoryChangesW, asynchrone)
   wallpaper/shader/ShaderSource.*  Annotations (@param, @buffer, @channel), messages du compilateur
@@ -394,7 +435,7 @@ zones graves / médiums / aigus, relâchement réglable.
 `tests/BeatDetectorTest.cpp` : clics à 90/120/128/140 BPM et kick + charleston à 100/120/128 BPM (tempo à ±2 BPM,
 nombre de beats, charleston ignoré), décroissance de l'intensité, silence, bruit rose et son tenu sans beat, oubli
 du tempo, sensibilité. `LWE_BEAT_TRACE=1` affiche la nouveauté et le seuil image par image.
-`tests/ConfigTest.cpp` : aller-retour JSON des nouveaux réglages, ancien `config.json` (valeurs par défaut),
+`tests/ConfigTest.cpp` : aller-retour JSON des nouveaux réglages (dont écran de verrouillage et interface), ancien `config.json` (valeurs par défaut),
 valeurs aberrantes bornées, transition aléatoire toujours concrète.
 `tests/EffectsTest.cpp` : activité et animation des réglages d'effets, aller-retour JSON, ordre invalide remplacé,
 ondulations (8 au plus, durée de vie) et traînée (espacement, 24 points, effacement).

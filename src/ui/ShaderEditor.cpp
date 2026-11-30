@@ -16,6 +16,7 @@
 #include "core/Log.h"
 #include "core/Paths.h"
 #include "core/StringUtil.h"
+#include "ui/Juice.h"
 #include "library/Library.h"
 #include "render/RenderDevice.h"
 #include "ui/FileDialogs.h"
@@ -359,11 +360,11 @@ void ShaderEditor::JumpToLine(int line) {
 }
 
 void ShaderEditor::DrawToolbar(float s) {
-    if (ImGui::Button(Tr("Nouveau"))) {
+    if (ui::juice::Button(Tr("Nouveau"))) {
         NewShader();
     }
     ImGui::SameLine();
-    if (ImGui::Button(Tr("Ouvrir…"))) {
+    if (ui::juice::Button(Tr("Ouvrir…"))) {
         if (const auto file = PickWallpaperFile(owner_)) {
             if (ToLower(file->extension().wstring()) == L".hlsl" || ToLower(file->extension().wstring()) == L".fx") {
                 Open(*file);
@@ -373,18 +374,32 @@ void ShaderEditor::DrawToolbar(float s) {
         }
     }
     ImGui::SameLine();
-    if (ImGui::Button(dirty_ ? Tr("Enregistrer*") : Tr("Enregistrer")) || (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))) {
+    if (ui::juice::Button(dirty_ ? Tr("Enregistrer*") : Tr("Enregistrer")) || (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))) {
         Save();
     }
     ImGui::SameLine();
-    if (ImGui::Button(Tr("Appliquer comme fond"))) {
+    if (ui::juice::Button(Tr("Appliquer comme fond"))) {
         ApplyAsWallpaper();
     }
     ImGui::SameLine(0, 18 * s);
     ImGui::AlignTextToFramePadding();
-    const std::string location = path_.empty() ? std::string(Tr("non enregistré (bibliothèque à l'enregistrement)"))
-                                               : WideToUtf8(path_.wstring());
+    // Emplacement court (relatif a l'application ou a la bibliotheque) ; le chemin complet en info-bulle.
+    std::string location = std::string(Tr("non enregistré (bibliothèque à l'enregistrement)"));
+    if (!path_.empty()) {
+        const std::filesystem::path portable = MakePortablePath(path_);
+        const std::filesystem::path inLibrary = path_.lexically_normal().lexically_relative(UserLibraryDir());
+        if (!portable.is_absolute()) {
+            location = WideToUtf8(portable.wstring());
+        } else if (!inLibrary.empty() && !inLibrary.native().starts_with(L"..")) {
+            location = std::string(Tr("Bibliothèque")) + " › " + WideToUtf8(inLibrary.wstring());
+        } else {
+            location = "…\\" + WideToUtf8((path_.parent_path().filename() / path_.filename()).wstring());
+        }
+    }
     ImGui::TextDisabled("%s%s  ·  %s", title_.c_str(), dirty_ ? Tr(" (modifié)") : "", location.c_str());
+    if (!path_.empty()) {
+        ImGui::SetItemTooltip("%s", WideToUtf8(path_.wstring()).c_str());
+    }
     if (changedOnDisk_) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kColWarning));
         ImGui::TextUnformatted(Tr("Ce fichier a été modifié dans un autre éditeur."));

@@ -827,6 +827,15 @@ std::string SerializeConfig(const AppConfig& config) {
     root["associateWep"] = config.associateWep;
     root["language"] = config.language;
     root["hdrOutput"] = config.hdrOutput;
+    {
+        static constexpr const char* kModes[] = {"off", "image", "follow"};
+        root["lockScreen"] = json{{"mode", kModes[static_cast<int>(config.lockScreen.mode)]},
+                                  {"image", PathToJson(config.lockScreen.image)},
+                                  {"originalBackup", PathToJson(config.lockScreen.originalBackup)}};
+        root["interface"] = json{{"animations", config.ui.animations},
+                                 {"sounds", config.ui.sounds},
+                                 {"soundVolume", config.ui.soundVolume}};
+    }
     root["startWithWindows"] = config.startWithWindows;
     root["libraryFolders"] = PathListToJson(config.libraryFolders);
     return root.dump(2);
@@ -942,6 +951,21 @@ bool DeserializeConfig(std::string_view text, AppConfig& out, std::string& error
     ReadValue(root, "associateWep", config.associateWep);
     ReadValue(root, "language", config.language);
     ReadValue(root, "hdrOutput", config.hdrOutput);
+    if (const auto it = root.find("lockScreen"); it != root.end() && it->is_object()) {
+        std::string mode;
+        ReadValue(*it, "mode", mode);
+        config.lockScreen.mode = mode == "image"    ? LockScreenMode::Image
+                                 : mode == "follow" ? LockScreenMode::Follow
+                                                    : LockScreenMode::Off;
+        ReadPath(*it, "image", config.lockScreen.image);
+        ReadPath(*it, "originalBackup", config.lockScreen.originalBackup);
+    }
+    if (const auto it = root.find("interface"); it != root.end() && it->is_object()) {
+        ReadValue(*it, "animations", config.ui.animations);
+        ReadValue(*it, "sounds", config.ui.sounds);
+        ReadValue(*it, "soundVolume", config.ui.soundVolume);
+        config.ui.soundVolume = std::clamp(config.ui.soundVolume, 0.0f, 1.0f);
+    }
     if (config.language != "fr" && config.language != "en") {
         config.language = "auto";
     }

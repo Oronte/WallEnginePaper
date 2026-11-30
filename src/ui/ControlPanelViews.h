@@ -40,7 +40,8 @@ public:
     void ImportFiles(const std::vector<std::filesystem::path>& files);
 
 private:
-    enum class Tab { Library, Screens, Playlist, Automation, Editor, Settings };
+    enum class Tab { Library, Screens, LockScreen, Playlist, Automation, Editor, Settings };
+    enum class ToastKind { Info, Success, Error };
     enum class Filter { All, Shader, Video, Web, Scene };
 
     struct Thumbnail {
@@ -49,7 +50,12 @@ private:
         bool attempted = false;
     };
 
-    void DrawHeader();
+    void DrawSidebar(float width);
+    void DrawTopBar();
+    void DrawDonateButton(const ImVec2& size);
+    void DrawLockScreen();
+    void Celebrate(ImVec2 at);  // confettis + son (fond applique)
+    const LoadedTexture& CachedImage(const std::filesystem::path& file, uint32_t maxDimension);
     void DrawLibrary(float deltaSeconds);
     void DrawLibraryToolbar();
     void DrawLibraryGrid(const std::vector<const LibraryItem*>& items);
@@ -90,7 +96,7 @@ private:
     bool DrawParameter(const ParamDescriptor& desc, ParamValue& value);
     bool DrawTransitionSettings(TransitionSettings& transition, const char* id);
 
-    void Toast(std::string message);
+    void Toast(std::string message, ToastKind kind = ToastKind::Info);
 
     IAppServices& services_;
     HWND owner_;
@@ -98,6 +104,10 @@ private:
     float scale_ = 1.0f;
 
     Tab tab_ = Tab::Library;
+    Tab shownTab_ = Tab::Library;
+    double tabChangedAt_ = -10.0;   // horloge de l'interface au dernier changement d'onglet (transition)
+    int settingsPage_ = 0;
+    std::string lastAppliedId_;     // carte qui vient d'etre appliquee (flash)
     Filter filter_ = Filter::All;
     char search_[128] = {};
     std::string selectedId_;
@@ -133,6 +143,11 @@ private:
 
     std::string toast_;
     float toastTime_ = 0.0f;
+    ToastKind toastKind_ = ToastKind::Info;
+
+    // Images affichees par l'interface (ecran de verrouillage) : remplacees sans liberer en cours d'image.
+    std::map<std::wstring, LoadedTexture> imageCache_;
+    std::vector<LoadedTexture> retiredImages_;
 
     // Instantane par image (evite de reinterroger l'application pour chaque carte).
     std::vector<SurfaceStatusInfo> surfaces_;

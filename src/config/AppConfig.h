@@ -212,6 +212,23 @@ struct IntegrationSettings {
 // Accessibilite : "Afficher les animations dans Windows" (SPI_GETCLIENTAREAANIMATION).
 enum class ReducedMotion : uint8_t { Auto, On, Off };
 
+// Ecran de verrouillage de Windows (image fixe seulement : Windows n'y laisse rien animer).
+enum class LockScreenMode : uint8_t { Off, Image, Follow };
+struct LockScreenSettings {
+    LockScreenMode mode = LockScreenMode::Off;  // Image : image choisie ; Follow : capture du fond du bureau
+    std::filesystem::path image;                // mode Image
+    std::filesystem::path originalBackup;       // copie de l'image de Windows avant la premiere modification
+    bool operator==(const LockScreenSettings&) const = default;
+};
+
+// Ressenti de l'interface : animations et sons (coupes aussi par le mode « animations reduites »).
+struct InterfaceSettings {
+    bool animations = true;
+    bool sounds = true;
+    float soundVolume = 0.5f;
+    bool operator==(const InterfaceSettings&) const = default;
+};
+
 struct AppConfig {
     // v2 : renommage WallEnginePaper, lancement avec Windows active par defaut.
     static constexpr int kCurrentVersion = 2;
@@ -238,7 +255,9 @@ struct AppConfig {
     IntegrationSettings integration;
     bool associateWep = false;
     std::string language = "auto";
-    bool hdrOutput = false;  // sortie scRGB FP16 sur les ecrans en HDR (sinon sRGB, gere par Windows)  // "auto" (langue de Windows), "fr" ou "en"  // double-clic sur un .wep -> WallEnginePaper (HKCU, facultatif)
+    bool hdrOutput = false;  // sortie scRGB FP16 sur les ecrans en HDR (sinon sRGB, gere par Windows)
+    LockScreenSettings lockScreen;
+    InterfaceSettings ui;
     bool startWithWindows = true;
     std::vector<std::filesystem::path> libraryFolders;
 

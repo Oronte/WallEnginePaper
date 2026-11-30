@@ -33,6 +33,28 @@ void RunConfigTests() {
     }
 
     {
+        lwe::AppConfig config;
+        config.lockScreen.mode = lwe::LockScreenMode::Follow;
+        config.lockScreen.image = L"C:/Images/Montagne é.png";
+        config.lockScreen.originalBackup = L"C:/Data/lockscreen/original.jpg";
+        config.ui.animations = false;
+        config.ui.sounds = false;
+        config.ui.soundVolume = 0.25f;
+        lwe::AppConfig loaded;
+        std::string error;
+        const bool ok = lwe::DeserializeConfig(lwe::SerializeConfig(config), loaded, error);
+        Check(ok && loaded.lockScreen == config.lockScreen, "aller-retour JSON : ecran de verrouillage (mode, image, copie d'origine)");
+        Check(ok && loaded.ui == config.ui, "aller-retour JSON : interface (animations, sons, volume)");
+        const lwe::AppConfig defaults;
+        Check(defaults.lockScreen.mode == lwe::LockScreenMode::Off && defaults.ui.animations && defaults.ui.sounds,
+              "par defaut : ecran de verrouillage inchange, animations et sons actifs");
+        lwe::AppConfig odd;
+        lwe::DeserializeConfig(R"({"lockScreen": {"mode": "???"}, "interface": {"soundVolume": 7}})", odd, error);
+        Check(odd.lockScreen.mode == lwe::LockScreenMode::Off && odd.ui.soundVolume == 1.0f,
+              "mode inconnu -> rien ne change ; volume borne");
+    }
+
+    {
         // config.json de la v0.3 : aucun des nouveaux reglages.
         const char* legacy = R"({"version": 2, "fpsLimit": 30, "audio": {"volume": 0.4, "muted": false},
                                  "playlist": {"enabled": true, "intervalMinutes": 5}})";

@@ -14,7 +14,7 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-enum class DialogKind { Wallpaper, Folder, Executable };
+enum class DialogKind { Wallpaper, Folder, Executable, Image };
 
 std::optional<std::filesystem::path> RunOpenDialog(HWND owner, DialogKind kind) {
     const bool pickFolder = kind == DialogKind::Folder;
@@ -28,6 +28,12 @@ std::optional<std::filesystem::path> RunOpenDialog(HWND owner, DialogKind kind) 
     if (pickFolder) {
         options |= FOS_PICKFOLDERS;
         dialog->SetTitle(TrW(L"Ajouter un dossier de fonds d'écran").c_str());
+    } else if (kind == DialogKind::Image) {
+        options |= FOS_FILEMUSTEXIST;
+        dialog->SetTitle(TrW(L"Choisir une image pour l'écran de verrouillage").c_str());
+        const std::wstring name = TrW(L"Images");
+        const COMDLG_FILTERSPEC images[] = {{name.c_str(), L"*.png;*.jpg;*.jpeg;*.bmp"}};
+        dialog->SetFileTypes(1, images);
     } else if (kind == DialogKind::Executable) {
         options |= FOS_FILEMUSTEXIST;
         dialog->SetTitle(TrW(L"Choisir une application").c_str());
@@ -75,6 +81,10 @@ std::optional<std::filesystem::path> RunOpenDialog(HWND owner, DialogKind kind) 
 
 std::optional<std::filesystem::path> PickWallpaperFile(HWND owner) {
     return RunOpenDialog(owner, DialogKind::Wallpaper);
+}
+
+std::optional<std::filesystem::path> PickImageFile(HWND owner) {
+    return RunOpenDialog(owner, DialogKind::Image);
 }
 
 std::optional<std::filesystem::path> PickFolder(HWND owner) {

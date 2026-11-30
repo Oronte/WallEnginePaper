@@ -1,16 +1,12 @@
-## WallEnginePaper 2.0
+## WallEnginePaper 2.1
 
 Moteur de fonds d'écran animés pour Windows 10/11, 100 % local : aucune requête réseau, aucun compte, aucune télémétrie.
 
 ### Nouveautés
-- **Audio avancé** : graves/médiums/aigus, détection de battements et BPM, gain automatique ; uniforms `iBass`, `iMid`, `iTreble`, `iBeat`, `iBpm`… et API web `wep.audioBands`, `wep.bpm`, `wep.on('beat')`.
-- **Transitions** entre fonds (fondu, glissement, zoom, dissolution…).
-- **Automatisation** : raccourcis globaux, plages horaires, lever/coucher du soleil, thème Windows, profils, mouvement réduit.
-- **Intégration système** : morceau en cours (SMTC), statistiques CPU/GPU/RAM, couleur d'accent pour les fonds web.
-- **Post-effets** (bloom, aberration, grain, vignette, scanlines…), particules (neige, pluie, lucioles…) et interaction souris.
-- **Éditeur de shader** intégré avec rechargement à chaud, multi-passes (buffers A–D, `iChannel0..3`), pack de 8 nouveaux shaders et 4 fonds web.
-- **Paquets `.wep`** : export, import sécurisé, glisser-déposer, double-clic.
-- **Interface FR/EN** (langue de Windows par défaut), sortie **HDR scRGB** optionnelle, DPI par écran.
+- **Écran de verrouillage** : une image de votre choix, ou une capture du fond du bureau mise à jour à chaque changement ; l'image d'origine de Windows peut être rétablie.
+- **Nouvelle interface** : barre latérale, titre et aide sur chaque page, application d'un fond en un clic (bouton lecture au survol), paramètres rangés par catégorie.
+- **Ressenti** : animations à ressort, cartes qui se soulèvent, confettis à l'application, interrupteurs animés, notifications animées et petits sons synthétisés (désactivables, coupés en mode « animations réduites »).
+- **Faire un don** : bouton dans la barre latérale et dans *À propos* (ouvre PayPal dans le navigateur, sur clic uniquement).
 
 ### Fichiers
 - `WallEnginePaper-x.y.z-setup.exe` : installateur par utilisateur (sans droits administrateur), lancement au démarrage optionnel, désinstallation propre.

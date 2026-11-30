@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <future>
 #include <map>
 #include <memory>
 #include <random>
@@ -13,6 +14,7 @@
 #include "audio/AudioCapture.h"
 #include "control/HotkeyManager.h"
 #include "control/Profiles.h"
+#include "system/LockScreen.h"
 #include "system/MediaSession.h"
 #include "system/SystemStats.h"
 #include "config/ConfigManager.h"
@@ -75,6 +77,12 @@ public:
     void SetFileAssociation(bool enabled) override;
     void SetLanguage(const std::string& language) override;
     void SetHdrOutput(bool enabled) override;
+    void SetLockScreenMode(LockScreenMode mode) override;
+    void SetLockScreenImage(const std::filesystem::path& image) override;
+    bool UseOnLockScreen(const LibraryItem& item, std::wstring& error) override;
+    void RestoreLockScreen() override;
+    LockScreenStatus LockScreenState() const override;
+    void OpenUrl(const std::wstring& url) override;
     void SetLibraryFolders(std::vector<std::filesystem::path> folders) override;
     std::vector<MonitorEntry> Monitors() const override;
     std::vector<SurfaceStatusInfo> Surfaces() const override;
@@ -173,6 +181,10 @@ private:
     void ImportFromCommandLine();
     // Donnees systeme des fonds web : collectees seulement si une page visible s'y abonne.
     void SystemFeedsTick();
+    void LockScreenTick();
+    void StartLockScreenJob(const std::filesystem::path& image);
+    bool CaptureForLockScreen(MonitorContext& surface, bool fixedImage);
+    MonitorContext* PrimarySurface() const;
     void RefreshTheme();
 
     void OpenControlPanel();
@@ -264,6 +276,19 @@ private:
     std::map<std::string, std::vector<WallpaperRef>> history_;
 
     MediaSession media_;
+
+    // Ecran de verrouillage : un envoi a Windows a la fois (thread MTA), le suivant attend.
+    std::future<LockScreenResult> lockJob_;
+    std::filesystem::path lockJobImage_;
+    std::filesystem::path lockQueued_;
+    LockScreenStatus lockStatus_;
+    std::filesystem::path lockFollowed_;  // mode Follow : fond deja envoye
+    uint64_t lockDueMs_ = 0;              // mode Follow : changement de fond vu, envoi a cette heure
+    std::filesystem::path lockCapture_;   // capture attendue (ecrite par le rendu)
+    uintmax_t lockCaptureSize_ = 0;
+    uint64_t lockCaptureDeadlineMs_ = 0;
+    bool lockCaptureFixed_ = false;       // capture pour le mode Image (devient l'image choisie)
+    uint32_t lockCaptureCounter_ = 0;
     SystemStats stats_;
     MediaInfo mediaInfo_;
     uint64_t mediaSerial_ = 0;

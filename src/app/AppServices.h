@@ -38,6 +38,14 @@ struct SurfaceStatusInfo {
     float sdrWhiteNits = 80.0f;
 };
 
+// Etat de l'ecran de verrouillage pour l'interface.
+struct LockScreenStatus {
+    bool busy = false;               // image en cours de preparation ou d'envoi a Windows
+    std::wstring lastError;          // derniere erreur (vide si la derniere operation a reussi)
+    std::filesystem::path lastImage;  // derniere image posee avec succes
+    bool canRestore = false;         // une copie de l'image d'origine de Windows existe
+};
+
 // Ce que l'interface peut lire et piloter. Implemente par Application : l'UI ne connait ni les
 // surfaces, ni la boucle de rendu, ni le bureau Windows.
 class IAppServices {
@@ -57,6 +65,18 @@ public:
     virtual void SetFileAssociation(bool enabled) = 0;
     virtual void SetLanguage(const std::string& language) = 0;  // "auto", "fr", "en"
     virtual void SetHdrOutput(bool enabled) = 0;
+
+    // --- Ecran de verrouillage (image fixe) ---
+    virtual void SetLockScreenMode(LockScreenMode mode) = 0;
+    virtual void SetLockScreenImage(const std::filesystem::path& image) = 0;  // passe en mode Image
+    // Image : le fichier lui-meme ; autre type : capture de l'ecran qui l'affiche. false + error sinon.
+    virtual bool UseOnLockScreen(const LibraryItem& item, std::wstring& error) = 0;
+    virtual void RestoreLockScreen() = 0;  // remet l'image de Windows copiee avant la premiere modification
+    virtual LockScreenStatus LockScreenState() const = 0;
+
+    // Ouvre une adresse dans le navigateur par defaut (bouton « Faire un don ») : action de l'utilisateur,
+    // l'application elle-meme ne se connecte a rien.
+    virtual void OpenUrl(const std::wstring& url) = 0;
     virtual void SetLibraryFolders(std::vector<std::filesystem::path> folders) = 0;
 
     // Ecrans et fonds affiches

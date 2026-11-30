@@ -813,6 +813,7 @@ void Application::MaintenanceTick() {
         panel_->RequestCapture(options_.captureUiPath);
     }
     SystemFeedsTick();
+    LockScreenTick();
     ScheduleTick(false);
     PlaylistTick();
     if (options_.nextEverySeconds > 0.0 &&
@@ -1112,6 +1113,193 @@ void Application::SetHdrOutput(bool enabled) {
     config_.Data().hdrOutput = enabled;
     config_.MarkDirty();
     RebuildSurfaces();
+}
+
+// --------------------------------------------------------------------------------------------- //
+//  Ecran de verrouillage
+// --------------------------------------------------------------------------------------------- //
+
+namespace {
+
+// Une image fixe peut aller telle quelle sur l'ecran de verrouillage ; un GIF anime, non (premiere image capturee).
+bool IsStillImage(const std::filesystem::path& source) {
+    const std::wstring ext = ToLower(source.extension().wstring());
+    return ext == L".png" || ext == L".jpg" || ext == L".jpeg" || ext == L".bmp";
+}
+
+}  // namespace
+
+MonitorContext* Application::PrimarySurface() const {
+    for (const auto& surface : surfaces_) {
+        if (surface->Info().primary) {
+            return surface.get();
+        }
+    }
+    return surfaces_.empty() ? nullptr : surfaces_.front().get();
+}
+
+void Application::StartLockScreenJob(const std::filesystem::path& image) {
+    if (lockJob_.valid()) {
+        lockQueued_ = image;  // le plus recent l'emporte
+        return;
+    }
+    LockScreenSettings& settings = config_.Data().lockScreen;
+    std::error_code ec;
+    const bool needBackup = settings.originalBackup.empty() || !std::filesystem::exists(settings.originalBackup, ec);
+    lockJobImage_ = image;
+    lockStatus_.busy = true;
+    lockJob_ = SetLockScreenImageAsync(image, needBackup ? LockScreenFolder() : std::filesystem::path());
+}
+
+bool Application::CaptureForLockScreen(MonitorContext& surface, bool fixedImage) {
+    const std::filesystem::path folder = LockScreenFolder();
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    // Nom alterne : Windows ne recharge pas toujours une image dont le chemin n'a pas change.
+    const std::filesystem::path file =
+        folder / std::format(L"{}-{}.png", fixedImage ? L"image" : L"bureau", ++lockCaptureCounter_ % 2);
+    std::filesystem::remove(file, ec);
+    surface.RequestCapture(file, 0);
+    lockCapture_ = file;
+    lockCaptureSize_ = 0;
+    lockCaptureFixed_ = fixedImage;
+    lockCaptureDeadlineMs_ = GetTickCount64() + 15000;  // ecran en pause : la capture n'arrive jamais
+    lockStatus_.busy = true;
+    return true;
+}
+
+void Application::LockScreenTick() {
+    LockScreenSettings& settings = config_.Data().lockScreen;
+    const uint64_t now = GetTickCount64();
+
+    // Envoi a Windows termine ?
+    if (lockJob_.valid() && lockJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        const LockScreenResult result = lockJob_.get();
+        if (!result.originalBackup.empty()) {
+            settings.originalBackup = result.originalBackup;
+            config_.MarkDirty();
+        }
+        lockStatus_.lastError = result.error;
+        if (result.error.empty()) {
+            lockStatus_.lastImage = lockJobImage_;
+        } else {
+            tray_.ShowNotification(kProductName, TrW(L"Écran de verrouillage non modifié : ") + result.error);
+        }
+        if (!lockQueued_.empty()) {
+            const std::filesystem::path next = std::move(lockQueued_);
+            lockQueued_.clear();
+            StartLockScreenJob(next);
+        }
+    }
+
+    // Capture demandee au rendu : terminee quand le fichier existe et ne grossit plus.
+    if (!lockCapture_.empty()) {
+        std::error_code ec;
+        const uintmax_t size = std::filesystem::exists(lockCapture_, ec) ? std::filesystem::file_size(lockCapture_, ec) : 0;
+        if (size > 0 && size == lockCaptureSize_) {
+            const std::filesystem::path file = std::move(lockCapture_);
+            lockCapture_.clear();
+            if (lockCaptureFixed_) {
+                settings.image = file;
+                config_.MarkDirty();
+            }
+            StartLockScreenJob(file);
+        } else if (now > lockCaptureDeadlineMs_) {
+            lockCapture_.clear();
+            lockFollowed_.clear();  // nouvel essai au prochain passage
+            lockStatus_.lastError = TrW(L"capture impossible (écran en pause ?)");
+        } else {
+            lockCaptureSize_ = size;
+        }
+    }
+    lockStatus_.busy = lockJob_.valid() || !lockCapture_.empty();
+
+    // Mode « suivre le fond » : 3 s apres un changement de fond sur l'ecran principal (transition finie).
+    if (settings.mode != LockScreenMode::Follow || !lockCapture_.empty()) {
+        return;
+    }
+    MonitorContext* primary = PrimarySurface();
+    if (!primary || primary->IsPaused()) {
+        return;
+    }
+    const std::filesystem::path source = primary->Desc().source;
+    if (PathKey(source) == PathKey(lockFollowed_)) {
+        lockDueMs_ = 0;
+        return;
+    }
+    if (lockDueMs_ == 0) {
+        lockDueMs_ = now + 3000;
+        return;
+    }
+    if (now < lockDueMs_) {
+        return;
+    }
+    lockDueMs_ = 0;
+    lockFollowed_ = source;
+    if (IsStillImage(source)) {
+        StartLockScreenJob(source);  // image d'origine, pleine qualite
+    } else {
+        CaptureForLockScreen(*primary, false);
+    }
+}
+
+void Application::SetLockScreenMode(LockScreenMode mode) {
+    LockScreenSettings& settings = config_.Data().lockScreen;
+    settings.mode = mode;
+    config_.MarkDirty();
+    lockFollowed_.clear();
+    lockDueMs_ = 0;
+    if (mode == LockScreenMode::Image && !settings.image.empty()) {
+        StartLockScreenJob(settings.image);
+    }
+}
+
+void Application::SetLockScreenImage(const std::filesystem::path& image) {
+    LockScreenSettings& settings = config_.Data().lockScreen;
+    settings.mode = LockScreenMode::Image;
+    settings.image = image;
+    config_.MarkDirty();
+    StartLockScreenJob(image);
+}
+
+bool Application::UseOnLockScreen(const LibraryItem& item, std::wstring& error) {
+    if (item.type == WallpaperType::Scene && IsStillImage(item.source)) {
+        SetLockScreenImage(item.source);
+        return true;
+    }
+    for (auto& surface : surfaces_) {
+        if (PathKey(surface->Desc().source) == PathKey(item.source) && !surface->IsPaused()) {
+            config_.Data().lockScreen.mode = LockScreenMode::Image;
+            config_.MarkDirty();
+            return CaptureForLockScreen(*surface, true);
+        }
+    }
+    error = TrW(L"affichez d'abord ce fond sur un écran : l'écran de verrouillage reçoit une capture de celui-ci");
+    return false;
+}
+
+void Application::RestoreLockScreen() {
+    LockScreenSettings& settings = config_.Data().lockScreen;
+    settings.mode = LockScreenMode::Off;
+    config_.MarkDirty();
+    std::error_code ec;
+    if (!settings.originalBackup.empty() && std::filesystem::exists(settings.originalBackup, ec)) {
+        StartLockScreenJob(settings.originalBackup);
+    } else {
+        lockStatus_.lastError = TrW(L"aucune copie de l'image d'origine");
+    }
+}
+
+LockScreenStatus Application::LockScreenState() const {
+    LockScreenStatus status = lockStatus_;
+    std::error_code ec;
+    const auto& backup = config_.Data().lockScreen.originalBackup;
+    status.canRestore = !backup.empty() && std::filesystem::exists(backup, ec);
+    return status;
+}
+
+void Application::OpenUrl(const std::wstring& url) {
+    ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 void Application::SetLanguage(const std::string& language) {

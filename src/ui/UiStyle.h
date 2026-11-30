@@ -55,6 +55,14 @@ inline constexpr const char* kLock = "";
 inline constexpr const char* kSpeed = "";
 inline constexpr const char* kVolume = "";
 inline constexpr const char* kMute = "";
+inline constexpr const char* kHeart = "";  // U+E00B
+inline constexpr const char* kHeartOutline = "";  // U+E006
+inline constexpr const char* kStar = "";  // U+E735
+inline constexpr const char* kKeyboard = "";  // U+E765
+inline constexpr const char* kSparkle = "";  // U+E76E
+inline constexpr const char* kUndo = "";  // U+E7A7
+inline constexpr const char* kOpenNew = "";  // U+E8A7
+inline constexpr const char* kBolt = "";  // U+E945
 }  // namespace icon
 
 struct Fonts {
