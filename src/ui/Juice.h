@@ -10,7 +10,7 @@
 namespace lwe::ui::juice {
 
 // Au debut de chaque image de l'interface.
-void BeginFrame(float deltaSeconds, bool animations, bool sounds, float soundVolume);
+void BeginFrame(float deltaSeconds, bool animations, bool particles, bool sounds, float soundVolume);
 // A la fin de l'image (particules dessinees par-dessus tout).
 void EndFrame();
 bool Enabled();
@@ -35,6 +35,15 @@ bool Button(const char* label, const ImVec2& size = ImVec2(0, 0));
 bool PrimaryButton(const char* label, const ImVec2& size = ImVec2(0, 0));
 // Interrupteur anime (remplace une case a cocher) ; libelle a droite, "##id" accepte.
 bool Switch(const char* label, bool* value);
+
+// Curseurs precis : curseur + champ numerique (saisie exacte au clavier) + fleches quand le curseur a le focus
+// (Maj : pas fin, Ctrl : grand pas, Debut / Fin : bornes). Le libelle visible s'affiche a droite. Apres l'appel,
+// IsItemActive / IsItemDeactivatedAfterEdit decrivent la partie utilisee (curseur, champ ou touche).
+// numericInput = false : pas de champ (format purement textuel, ex. une heure).
+bool SliderFloat(const char* label, float* value, float min, float max, const char* format = "%.2f",
+                 ImGuiSliderFlags flags = 0, bool numericInput = true);
+bool SliderInt(const char* label, int* value, int min, int max, const char* format = "%d", ImGuiSliderFlags flags = 0,
+               bool numericInput = true);
 
 // Particules (repere ecran).
 enum class BurstKind { Confetti, Sparks, Hearts };

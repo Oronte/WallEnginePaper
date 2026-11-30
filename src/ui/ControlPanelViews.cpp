@@ -187,8 +187,8 @@ void ControlPanelViews::Draw(float deltaSeconds) {
     GeneratePendingThumbnail();  // avant tout dessin : aucune reference vers une texture remplacee
 
     const AppConfig& config = services_.Config().Data();
-    juice::BeginFrame(deltaSeconds, config.ui.animations && !services_.Effective().reducedMotion, config.ui.sounds,
-                      config.ui.soundVolume);
+    juice::BeginFrame(deltaSeconds, config.ui.animations && !services_.Effective().reducedMotion, config.ui.particles,
+                      config.ui.sounds, config.ui.soundVolume);
 
     surfaces_ = services_.Surfaces();
     monitors_ = services_.Monitors();
@@ -1043,7 +1043,7 @@ bool ControlPanelViews::DrawParameter(const ParamDescriptor& desc, ParamValue& v
         number = *fd;
     }
     const char* format = (desc.maxValue - desc.minValue) >= 20.0f ? "%.0f" : "%.2f";
-    if (ImGui::SliderFloat("##value", &number, desc.minValue, desc.maxValue, format)) {
+    if (juice::SliderFloat("##value", &number, desc.minValue, desc.maxValue, format)) {
         value = number;
         return true;
     }
@@ -1192,7 +1192,7 @@ void ControlPanelViews::DrawEffects(const LibraryItem& item) {
         ImGui::SetNextItemWidth(-FLT_MIN);
         float value = effects.strength[index] * 100.0f;
         const std::string format = std::string(Tr(kEffectLabels[index])) + (value <= 0.0f ? Tr(" : désactivé") : " : %.0f %%");
-        if (ImGui::SliderFloat("##strength", &value, 0.0f, 100.0f, format.c_str())) {
+        if (juice::SliderFloat("##strength", &value, 0.0f, 100.0f, format.c_str())) {
             effects.strength[index] = std::clamp(value / 100.0f, 0.0f, 1.0f);
             changed = true;
         }
@@ -1221,7 +1221,7 @@ void ControlPanelViews::DrawEffects(const LibraryItem& item) {
         const auto percent = [&](const char* label, float& v) {
             float shown = v * 100.0f;
             ImGui::SetNextItemWidth(-FLT_MIN);
-            if (ImGui::SliderFloat(label, &shown, 0.0f, 100.0f, (std::string(label + 2) + " : %.0f %%").c_str())) {
+            if (juice::SliderFloat(label, &shown, 0.0f, 100.0f, (std::string(label + 2) + " : %.0f %%").c_str())) {
                 v = std::clamp(shown / 100.0f, 0.0f, 1.0f);
                 changed = true;
             }
@@ -1239,7 +1239,7 @@ void ControlPanelViews::DrawEffects(const LibraryItem& item) {
     if (effects.ripples) {
         float strength = effects.rippleStrength * 100.0f;
         ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::SliderFloat("##ripple_strength", &strength, 0.0f, 100.0f, Tr("Amplitude : %.0f %%"))) {
+        if (juice::SliderFloat("##ripple_strength", &strength, 0.0f, 100.0f, Tr("Amplitude : %.0f %%"))) {
             effects.rippleStrength = std::clamp(strength / 100.0f, 0.0f, 1.0f);
             changed = true;
         }
@@ -1755,7 +1755,7 @@ void ControlPanelViews::DrawPlaylist() {
     ImGui::BeginDisabled(!playlist.enabled);
     int interval = static_cast<int>(playlist.intervalMinutes);
     ImGui::SetNextItemWidth(340 * s);
-    if (ImGui::SliderInt(Tr("Intervalle"), &interval, 1, 240, "%d min")) {
+    if (juice::SliderInt(Tr("Intervalle"), &interval, 1, 240, "%d min")) {
         playlist.intervalMinutes = static_cast<uint32_t>(interval);
         changed = timingChanged = true;
     }
@@ -2012,7 +2012,7 @@ void ControlPanelViews::DrawSchedule() {
             int start = static_cast<int>(slot.startMinutes / 15);
             int end = static_cast<int>(slot.endMinutes / 15);
             ImGui::SetNextItemWidth(120 * s);
-            if (ImGui::SliderInt("##start", &start, 0, 95, FormatMinutes(start * 15.0).c_str())) {
+            if (juice::SliderInt("##start", &start, 0, 95, FormatMinutes(start * 15.0).c_str())) {
                 slot.startMinutes = static_cast<uint32_t>(start * 15);
             }
             changed |= ImGui::IsItemDeactivatedAfterEdit();
@@ -2020,7 +2020,7 @@ void ControlPanelViews::DrawSchedule() {
             ImGui::TextUnformatted("→");
             ImGui::SameLine();
             ImGui::SetNextItemWidth(120 * s);
-            if (ImGui::SliderInt("##end", &end, 0, 96, FormatMinutes(end * 15.0).c_str())) {
+            if (juice::SliderInt("##end", &end, 0, 96, FormatMinutes(end * 15.0).c_str())) {
                 slot.endMinutes = static_cast<uint32_t>(end * 15);
             }
             changed |= ImGui::IsItemDeactivatedAfterEdit();
@@ -2060,10 +2060,10 @@ void ControlPanelViews::DrawSchedule() {
         DimText(Tr("En degrés décimaux, nord et est positifs (ex. Paris 48.8566 / 2.3522). Calcul local (NOAA), "
                 "aucune géolocalisation."));
         ImGui::SetNextItemWidth(200 * s);
-        ImGui::SliderInt(Tr("Décalage du lever"), &schedule.sunriseOffsetMinutes, -120, 120, "%d min");
+        juice::SliderInt(Tr("Décalage du lever"), &schedule.sunriseOffsetMinutes, -120, 120, "%d min");
         changed |= ImGui::IsItemDeactivatedAfterEdit();
         ImGui::SetNextItemWidth(200 * s);
-        ImGui::SliderInt(Tr("Décalage du coucher"), &schedule.sunsetOffsetMinutes, -120, 120, "%d min");
+        juice::SliderInt(Tr("Décalage du coucher"), &schedule.sunsetOffsetMinutes, -120, 120, "%d min");
         changed |= ImGui::IsItemDeactivatedAfterEdit();
         ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(Tr("Fond de jour"));
@@ -2193,13 +2193,13 @@ void ControlPanelViews::DrawProfiles() {
             }
             int fps = static_cast<int>(profile.fpsLimit);
             ImGui::SetNextItemWidth(220 * s);
-            if (ImGui::SliderInt(Tr("Images par seconde"), &fps, 5, 144)) {
+            if (juice::SliderInt(Tr("Images par seconde"), &fps, 5, 144)) {
                 profile.fpsLimit = static_cast<uint32_t>(fps);
             }
             changed |= ImGui::IsItemDeactivatedAfterEdit();
             float quality = profile.renderScale * 100.0f;
             ImGui::SetNextItemWidth(220 * s);
-            if (ImGui::SliderFloat(Tr("Qualité de rendu"), &quality, 25.0f, 100.0f, "%.0f %%")) {
+            if (juice::SliderFloat(Tr("Qualité de rendu"), &quality, 25.0f, 100.0f, "%.0f %%")) {
                 profile.renderScale = quality / 100.0f;
             }
             changed |= ImGui::IsItemDeactivatedAfterEdit();
@@ -2210,7 +2210,7 @@ void ControlPanelViews::DrawProfiles() {
             changed |= juice::Switch(Tr("Pause sur batterie"), &profile.pauseOnBattery);
             float volume = profile.volume * 100.0f;
             ImGui::SetNextItemWidth(220 * s);
-            if (ImGui::SliderFloat(Tr("Volume"), &volume, 0.0f, 100.0f, "%.0f %%")) {
+            if (juice::SliderFloat(Tr("Volume"), &volume, 0.0f, 100.0f, "%.0f %%")) {
                 profile.volume = volume / 100.0f;
             }
             changed |= ImGui::IsItemDeactivatedAfterEdit();
@@ -2278,7 +2278,7 @@ bool ControlPanelViews::DrawTransitionSettings(TransitionSettings& transition, c
     ImGui::SameLine();
     ImGui::SetNextItemWidth(220 * s);
     const char* format = transition.seconds <= 0.0f ? Tr("Coupe nette") : "%.1f s";
-    if (ImGui::SliderFloat(TrFormat("Durée##transition_seconds_{}", id).c_str(), &transition.seconds, 0.0f, 3.0f,
+    if (juice::SliderFloat(TrFormat("Durée##transition_seconds_{}", id).c_str(), &transition.seconds, 0.0f, 3.0f,
                            format)) {
         transition.seconds = std::clamp(std::round(transition.seconds * 10.0f) / 10.0f, 0.0f, 3.0f);
         changed = true;
@@ -2597,13 +2597,20 @@ void ControlPanelViews::DrawSettings() {
     section(icon::kBolt, Tr("Interface"));
     {
         bool animations = config.ui.animations;
-        if (juice::Switch(Tr("Animations et effets (survol, confettis, transitions)"), &animations)) {
+        if (juice::Switch(Tr("Animations (survol, rebonds, transitions de page)"), &animations)) {
             config.ui.animations = animations;
             dirty = true;
-            if (animations) {
+        }
+        ImGui::BeginDisabled(!config.ui.animations);
+        bool particles = config.ui.particles;
+        if (juice::Switch(Tr("Particules (confettis, étincelles, cœurs)"), &particles)) {
+            config.ui.particles = particles;
+            dirty = true;
+            if (particles) {
                 juice::Burst(ImGui::GetIO().MousePos, juice::BurstKind::Confetti, 30);
             }
         }
+        ImGui::EndDisabled();
         bool sounds = config.ui.sounds;
         if (juice::Switch(Tr("Sons de l'interface"), &sounds)) {
             config.ui.sounds = sounds;
@@ -2612,7 +2619,7 @@ void ControlPanelViews::DrawSettings() {
         ImGui::BeginDisabled(!config.ui.sounds);
         float uiVolume = config.ui.soundVolume * 100.0f;
         ImGui::SetNextItemWidth(260 * s);
-        if (ImGui::SliderFloat(Tr("Volume des sons##ui_volume"), &uiVolume, 0.0f, 100.0f, "%.0f %%")) {
+        if (juice::SliderFloat(Tr("Volume des sons##ui_volume"), &uiVolume, 0.0f, 100.0f, "%.0f %%")) {
             config.ui.soundVolume = uiVolume / 100.0f;
             dirty = true;
         }
@@ -2642,7 +2649,7 @@ void ControlPanelViews::DrawSettings() {
     }
     int customFps = static_cast<int>(config.fpsLimit);
     ImGui::SetNextItemWidth(220 * s);
-    if (ImGui::SliderInt("##fps_custom", &customFps, 5, 240, "%d FPS")) {
+    if (juice::SliderInt("##fps_custom", &customFps, 5, 240, "%d FPS")) {
         services_.SetFpsLimit(static_cast<uint32_t>(customFps));
     }
     ImGui::Spacing();
@@ -2651,7 +2658,7 @@ void ControlPanelViews::DrawSettings() {
         renderScaleEdit_ = config.renderScale * 100.0f;
     }
     ImGui::SetNextItemWidth(340 * s);
-    ImGui::SliderFloat("##render_scale", &renderScaleEdit_, 25.0f, 100.0f, "%.0f %%");
+    juice::SliderFloat("##render_scale", &renderScaleEdit_, 25.0f, 100.0f, "%.0f %%");
     if (ImGui::IsItemDeactivatedAfterEdit()) {
         services_.SetRenderScale(renderScaleEdit_ / 100.0f);
         Toast(TrFormat("Qualité de rendu : {:.0f} %", renderScaleEdit_));
@@ -2730,7 +2737,7 @@ void ControlPanelViews::DrawSettings() {
     ImGui::BeginDisabled(muted);
     float volume = config.audio.volume * 100.0f;
     ImGui::SetNextItemWidth(340 * s);
-    if (ImGui::SliderFloat(Tr("Volume##audio_volume"), &volume, 0.0f, 100.0f, "%.0f %%")) {
+    if (juice::SliderFloat(Tr("Volume##audio_volume"), &volume, 0.0f, 100.0f, "%.0f %%")) {
         services_.SetVolume(volume / 100.0f);
     }
     ImGui::EndDisabled();
@@ -2744,7 +2751,7 @@ void ControlPanelViews::DrawSettings() {
     ImGui::BeginDisabled(!reactive);
     float sensitivity = config.audio.sensitivity;
     ImGui::SetNextItemWidth(340 * s);
-    if (ImGui::SliderFloat(Tr("Sensibilité##audio_sensitivity"), &sensitivity, 0.0f, 4.0f, "%.2f")) {
+    if (juice::SliderFloat(Tr("Sensibilité##audio_sensitivity"), &sensitivity, 0.0f, 4.0f, "%.2f")) {
         services_.SetAudioSensitivity(sensitivity);
     }
     bool autoGain = config.audio.autoGain;
@@ -2808,16 +2815,16 @@ void ControlPanelViews::DrawSettings() {
 
     float beatSensitivity = config.audio.beatSensitivity;
     ImGui::SetNextItemWidth(340 * s);
-    if (ImGui::SliderFloat(Tr("Sensibilité du beat##beat_sensitivity"), &beatSensitivity, 0.25f, 2.0f, "%.2f")) {
+    if (juice::SliderFloat(Tr("Sensibilité du beat##beat_sensitivity"), &beatSensitivity, 0.25f, 2.0f, "%.2f")) {
         services_.SetAudioBeatSensitivity(beatSensitivity);
     }
     float attack = config.audio.attackMs;
     float release = config.audio.releaseMs;
     ImGui::SetNextItemWidth(165 * s);
-    bool smoothingChanged = ImGui::SliderFloat("##audio_attack", &attack, 0.0f, 200.0f, Tr("Attaque %.0f ms"));
+    bool smoothingChanged = juice::SliderFloat("##audio_attack", &attack, 0.0f, 200.0f, Tr("Attaque %.0f ms"));
     ImGui::SameLine();
     ImGui::SetNextItemWidth(165 * s);
-    smoothingChanged |= ImGui::SliderFloat(Tr("Lissage des zones##audio_release"), &release, 20.0f, 1500.0f,
+    smoothingChanged |= juice::SliderFloat(Tr("Lissage des zones##audio_release"), &release, 20.0f, 1500.0f,
                                            Tr("Relâchement %.0f ms"), ImGuiSliderFlags_Logarithmic);
     if (smoothingChanged) {
         services_.SetAudioSmoothing(attack, release);

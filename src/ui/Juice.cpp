@@ -1,6 +1,8 @@
 #define IMGUI_DEFINE_MATH_OPERATORS
 #include "ui/Juice.h"
 
+#include <imgui_internal.h>
+
 #include <windows.h>
 #include <mmsystem.h>
 
@@ -10,9 +12,12 @@
 #include <cstring>
 #include <functional>
 #include <random>
+#include <string>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
+#include "i18n/I18n.h"
 #include "ui/UiStyle.h"
 
 namespace lwe::ui::juice {
@@ -49,13 +54,14 @@ struct State {
     float dt = 1.0f / 60.0f;
     double time = 0.0;
     bool animations = true;
+    bool particles = true;
     bool sounds = true;
     float volume = 0.5f;
     std::unordered_map<ImGuiID, float> smooth;
     std::unordered_map<ImGuiID, SpringState> springs;
     std::unordered_map<ImGuiID, double> kicks;
     std::unordered_map<ImGuiID, Ripple> ripples;
-    std::vector<Particle> particles;
+    std::vector<Particle> particles_;
     std::mt19937 rng{0x5EED};
 };
 
@@ -193,15 +199,18 @@ void BuildSounds(float volume) {
 
 }  // namespace
 
-void BeginFrame(float deltaSeconds, bool animations, bool sounds, float soundVolume) {
+void BeginFrame(float deltaSeconds, bool animations, bool particles, bool sounds, float soundVolume) {
     State& s = S();
     s.dt = std::clamp(deltaSeconds, 0.0f, 0.1f);
     s.time += s.dt;
     s.animations = animations;
+    s.particles = particles && animations;
     s.sounds = sounds;
     s.volume = std::clamp(soundVolume, 0.0f, 1.0f);
+    if (!s.particles) {
+        s.particles_.clear();
+    }
     if (!animations) {
-        s.particles.clear();
         s.ripples.clear();
     }
 }
@@ -398,15 +407,157 @@ bool Switch(const char* label, bool* value) {
     return clicked;
 }
 
+// ------------------------------------------------------------------------------------------------
+//  Curseurs precis
+// ------------------------------------------------------------------------------------------------
+
+namespace {
+
+// "%.0f %%" -> "%.0f", "Attaque %.0f ms" -> "%.0f" ; "%d min" -> "%d". Vide si aucun champ numerique.
+std::string NumericFormat(const char* format, bool integer) {
+    if (!format) {
+        return integer ? "%d" : "%.3f";
+    }
+    for (const char* p = format; *p; ++p) {
+        if (*p != '%') {
+            continue;
+        }
+        if (p[1] == '%') {
+            ++p;
+            continue;
+        }
+        const char* q = p + 1;
+        while (*q && std::strchr("-+ #0123456789.", *q)) {
+            ++q;
+        }
+        if (*q == 'f' || *q == 'd' || *q == 'i' || *q == 'g') {
+            std::string spec(p, q + 1);
+            if (integer && *q != 'd' && *q != 'i') spec = "%d";
+            if (!integer && (*q == 'd' || *q == 'i')) spec = "%.0f";
+            return spec;
+        }
+    }
+    return {};
+}
+
+// Variante commune float / int : `step` est le pas des fleches, `apply` borne et ecrit la nouvelle valeur.
+template <class T>
+bool PreciseSlider(const char* label, T* value, T min, T max, const char* format, ImGuiSliderFlags flags, bool numericInput) {
+    ImGuiContext& g = *GImGui;
+    constexpr bool kInteger = std::is_integral_v<T>;
+    const ImGuiDataType type = kInteger ? ImGuiDataType_S32 : ImGuiDataType_Float;
+    const char* end = std::strstr(label, "##");
+    const std::string visible(label, end ? end : label + std::strlen(label));
+    const std::string numeric = numericInput ? NumericFormat(format, kInteger) : std::string();
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float total = ImGui::CalcItemWidth();
+    const float inputWidth = numeric.empty() ? 0.0f : std::max(ImGui::GetFontSize() * 4.2f, total * 0.22f);
+    const float sliderWidth = std::max(ImGui::GetFontSize() * 4.0f, total - (numeric.empty() ? 0.0f : inputWidth + style.ItemInnerSpacing.x));
+
+    ImGui::PushID(label);
+    bool changed = false;
+
+    // 1) Curseur.
+    ImGui::SetNextItemWidth(sliderWidth);
+    changed |= ImGui::SliderScalar("##slider", type, value, &min, &max, format, flags);
+    const ImGuiLastItemData sliderData = g.LastItemData;
+    const ImGuiID sliderId = sliderData.ID;
+    const bool sliderFocused = ImGui::IsItemFocused();
+    const bool sliderHovered = ImGui::IsItemHovered();
+
+    // 2) Fleches quand le curseur a le focus (clic ou Tab) : la navigation clavier ne vole pas la touche.
+    bool stepped = false;
+    if (sliderFocused && !ImGui::IsItemActive() && !g.IO.WantTextInput) {
+        const double range = static_cast<double>(max) - static_cast<double>(min);
+        double step = kInteger ? 1.0 : range / 100.0;
+        if (ImGui::GetIO().KeyShift) step = kInteger ? 1.0 : step / 10.0;
+        if (ImGui::GetIO().KeyCtrl) step = kInteger ? std::max(1.0, std::round(range / 10.0)) : step * 10.0;
+        double next = static_cast<double>(*value);
+        for (const ImGuiKey key : {ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_DownArrow, ImGuiKey_UpArrow,
+                                   ImGuiKey_Home, ImGuiKey_End, ImGuiKey_PageDown, ImGuiKey_PageUp}) {
+            ImGui::SetKeyOwner(key, sliderId);
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow, ImGuiInputFlags_Repeat, sliderId) ||
+            ImGui::IsKeyPressed(ImGuiKey_DownArrow, ImGuiInputFlags_Repeat, sliderId)) next -= step;
+        if (ImGui::IsKeyPressed(ImGuiKey_RightArrow, ImGuiInputFlags_Repeat, sliderId) ||
+            ImGui::IsKeyPressed(ImGuiKey_UpArrow, ImGuiInputFlags_Repeat, sliderId)) next += step;
+        if (ImGui::IsKeyPressed(ImGuiKey_PageDown, ImGuiInputFlags_Repeat, sliderId)) next -= step * 10.0;
+        if (ImGui::IsKeyPressed(ImGuiKey_PageUp, ImGuiInputFlags_Repeat, sliderId)) next += step * 10.0;
+        if (ImGui::IsKeyPressed(ImGuiKey_Home, ImGuiInputFlags_None, sliderId)) next = static_cast<double>(min);
+        if (ImGui::IsKeyPressed(ImGuiKey_End, ImGuiInputFlags_None, sliderId)) next = static_cast<double>(max);
+        next = std::clamp(next, static_cast<double>(min), static_cast<double>(max));
+        const T rounded = kInteger ? static_cast<T>(std::lround(next)) : static_cast<T>(next);
+        if (rounded != *value) {
+            *value = rounded;
+            changed = stepped = true;
+            Play(Sound::Click);
+        }
+    }
+    if (sliderHovered && !sliderFocused && !numeric.empty()) {
+        ImGui::SetItemTooltip("%s", Tr("Cliquez puis utilisez les flèches (Maj : pas fin, Ctrl : grand pas)"));
+    }
+
+    // 3) Champ numerique : valeur exacte au clavier (Entree ou clic ailleurs pour valider).
+    ImGuiLastItemData inputData{};
+    bool inputUsed = false;
+    if (!numeric.empty()) {
+        ImGui::SameLine(0, style.ItemInnerSpacing.x);
+        ImGui::SetNextItemWidth(inputWidth);
+        T edited = *value;
+        if (ImGui::InputScalar("##input", type, &edited, nullptr, nullptr, numeric.c_str(), ImGuiInputTextFlags_AutoSelectAll)) {
+            edited = std::clamp(edited, min, max);
+            if (edited != *value) {
+                *value = edited;
+                changed = true;
+            }
+        }
+        inputData = g.LastItemData;
+        inputUsed = ImGui::IsItemActive() || ImGui::IsItemDeactivated();
+    }
+
+    if (!visible.empty()) {
+        ImGui::SameLine(0, style.ItemInnerSpacing.x);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(visible.c_str());
+    }
+    ImGui::PopID();
+
+    // L'appelant interroge le dernier element : celui qui a vraiment servi. Un pas au clavier compte comme une
+    // modification terminee (IsItemDeactivatedAfterEdit), comme la fin d'un glisser.
+    if (stepped) {
+        g.LastItemData = sliderData;
+        g.LastItemData.StatusFlags &= ~(ImGuiItemStatusFlags_HasDeactivated | ImGuiItemStatusFlags_Deactivated);
+        g.DeactivatedItemData.ID = sliderId;
+        g.DeactivatedItemData.ElapseFrame = g.FrameCount;
+        g.DeactivatedItemData.HasBeenEditedBefore = true;
+        g.DeactivatedItemData.IsAlive = true;
+    } else {
+        g.LastItemData = inputUsed ? inputData : sliderData;
+    }
+    return changed;
+}
+
+}  // namespace
+
+bool SliderFloat(const char* label, float* value, float min, float max, const char* format, ImGuiSliderFlags flags,
+                 bool numericInput) {
+    return PreciseSlider<float>(label, value, min, max, format, flags, numericInput);
+}
+
+bool SliderInt(const char* label, int* value, int min, int max, const char* format, ImGuiSliderFlags flags,
+               bool numericInput) {
+    return PreciseSlider<int>(label, value, min, max, format, flags, numericInput);
+}
+
 void Burst(ImVec2 at, BurstKind kind, int count) {
     State& s = S();
-    if (!s.animations) {
+    if (!s.particles) {
         return;
     }
     const float scale = ImGui::GetFontSize() / 16.0f;
     static const ImVec4 kConfetti[] = {color::kAccent, color::kAccent2, color::kSuccess, color::kWarning,
                                        ImVec4(1.0f, 0.42f, 0.71f, 1.0f), ImVec4(1, 1, 1, 1)};
-    for (int i = 0; i < count && s.particles.size() < 800; ++i) {
+    for (int i = 0; i < count && s.particles_.size() < 800; ++i) {
         Particle p;
         p.kind = kind;
         p.pos = at;
@@ -438,19 +589,19 @@ void Burst(ImVec2 at, BurstKind kind, int count) {
         p.size *= scale;
         p.angle = Random(0.0f, 2.0f * kPi);
         p.spin = Random(-12.0f, 12.0f);
-        s.particles.push_back(p);
+        s.particles_.push_back(p);
     }
 }
 
 void EndFrame() {
     State& s = S();
-    if (s.particles.empty()) {
+    if (s.particles_.empty()) {
         return;
     }
     ImDrawList* drawList = ImGui::GetForegroundDrawList();
     const float scale = ImGui::GetFontSize() / 16.0f;
     const float dt = s.dt;
-    for (Particle& p : s.particles) {
+    for (Particle& p : s.particles_) {
         p.life += dt;
         const float gravity = p.kind == BurstKind::Confetti ? 900.0f : (p.kind == BurstKind::Hearts ? -60.0f : 200.0f);
         const float drag = p.kind == BurstKind::Sparks ? 4.0f : 1.6f;
@@ -485,7 +636,7 @@ void EndFrame() {
         }
         }
     }
-    std::erase_if(s.particles, [](const Particle& p) { return p.life >= p.maxLife; });
+    std::erase_if(s.particles_, [](const Particle& p) { return p.life >= p.maxLife; });
 }
 
 void Play(Sound sound) {

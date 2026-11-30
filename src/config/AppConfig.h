@@ -224,6 +224,7 @@ struct LockScreenSettings {
 // Ressenti de l'interface : animations et sons (coupes aussi par le mode « animations reduites »).
 struct InterfaceSettings {
     bool animations = true;
+    bool particles = true;  // confettis, etincelles, coeurs
     bool sounds = true;
     float soundVolume = 0.5f;
     bool operator==(const InterfaceSettings&) const = default;

@@ -833,6 +833,7 @@ std::string SerializeConfig(const AppConfig& config) {
                                   {"image", PathToJson(config.lockScreen.image)},
                                   {"originalBackup", PathToJson(config.lockScreen.originalBackup)}};
         root["interface"] = json{{"animations", config.ui.animations},
+                                 {"particles", config.ui.particles},
                                  {"sounds", config.ui.sounds},
                                  {"soundVolume", config.ui.soundVolume}};
     }
@@ -962,6 +963,7 @@ bool DeserializeConfig(std::string_view text, AppConfig& out, std::string& error
     }
     if (const auto it = root.find("interface"); it != root.end() && it->is_object()) {
         ReadValue(*it, "animations", config.ui.animations);
+        ReadValue(*it, "particles", config.ui.particles);
         ReadValue(*it, "sounds", config.ui.sounds);
         ReadValue(*it, "soundVolume", config.ui.soundVolume);
         config.ui.soundVolume = std::clamp(config.ui.soundVolume, 0.0f, 1.0f);

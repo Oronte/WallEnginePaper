@@ -358,3 +358,6 @@
     {"aucune copie de l'image d'origine", "no copy of the original image"},
     {"Choisir une image pour l'écran de verrouillage", "Choose an image for the lock screen"},
     {"carte de profondeur : importez l'image correspondante, la carte la suit", "depth map: import the matching image, the map comes with it"},
+    {"Animations (survol, rebonds, transitions de page)", "Animations (hover, bounces, page transitions)"},
+    {"Particules (confettis, étincelles, cœurs)", "Particles (confetti, sparks, hearts)"},
+    {"Cliquez puis utilisez les flèches (Maj : pas fin, Ctrl : grand pas)", "Click, then use the arrow keys (Shift: fine step, Ctrl: large step)"},

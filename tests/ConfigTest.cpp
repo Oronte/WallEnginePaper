@@ -39,6 +39,7 @@ void RunConfigTests() {
         config.lockScreen.originalBackup = L"C:/Data/lockscreen/original.jpg";
         config.ui.animations = false;
         config.ui.sounds = false;
+        config.ui.particles = false;
         config.ui.soundVolume = 0.25f;
         lwe::AppConfig loaded;
         std::string error;
