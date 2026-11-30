@@ -4,6 +4,11 @@
 #include <shobjidl.h>
 #include <wrl/client.h>
 
+#include <utility>
+#include <vector>
+
+#include "i18n/I18n.h"
+
 namespace lwe {
 namespace {
 
@@ -22,16 +27,18 @@ std::optional<std::filesystem::path> RunOpenDialog(HWND owner, DialogKind kind) 
     options |= FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
     if (pickFolder) {
         options |= FOS_PICKFOLDERS;
-        dialog->SetTitle(L"Ajouter un dossier de fonds d'écran");
+        dialog->SetTitle(TrW(L"Ajouter un dossier de fonds d'écran").c_str());
     } else if (kind == DialogKind::Executable) {
         options |= FOS_FILEMUSTEXIST;
-        dialog->SetTitle(L"Choisir une application");
-        static const COMDLG_FILTERSPEC kExecutables[] = {{L"Applications", L"*.exe"}};
-        dialog->SetFileTypes(1, kExecutables);
+        dialog->SetTitle(TrW(L"Choisir une application").c_str());
+        const std::wstring name = TrW(L"Applications");
+        const COMDLG_FILTERSPEC executables[] = {{name.c_str(), L"*.exe"}};
+        dialog->SetFileTypes(1, executables);
     } else {
         options |= FOS_FILEMUSTEXIST;
-        dialog->SetTitle(L"Importer un fond d'écran");
-        static const COMDLG_FILTERSPEC kFilters[] = {
+        dialog->SetTitle(TrW(L"Importer un fond d'écran").c_str());
+        // Libelles traduits (memoire valable pendant l'appel ; les motifs ne se traduisent pas).
+        static constexpr std::pair<const wchar_t*, const wchar_t*> kFilters[] = {
             {L"Fonds d'écran", L"*.wep;*.hlsl;*.fx;*.mp4;*.webm;*.mkv;*.mov;*.html;*.htm;*.png;*.jpg;*.jpeg;*.gif;*.webp;project.json"},
             {L"Paquets WallEnginePaper", L"*.wep"},
             {L"Shaders HLSL", L"*.hlsl;*.fx"},
@@ -40,7 +47,15 @@ std::optional<std::filesystem::path> RunOpenDialog(HWND owner, DialogKind kind) 
             {L"Images", L"*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp"},
             {L"Projet (project.json)", L"project.json"},
         };
-        dialog->SetFileTypes(static_cast<UINT>(std::size(kFilters)), kFilters);
+        std::vector<std::wstring> names;
+        std::vector<COMDLG_FILTERSPEC> specs;
+        for (const auto& [label, pattern] : kFilters) {
+            names.push_back(TrW(label));
+        }
+        for (size_t i = 0; i < std::size(kFilters); ++i) {
+            specs.push_back(COMDLG_FILTERSPEC{names[i].c_str(), kFilters[i].second});
+        }
+        dialog->SetFileTypes(static_cast<UINT>(specs.size()), specs.data());
     }
     dialog->SetOptions(options);
     if (FAILED(dialog->Show(owner))) {
@@ -75,11 +90,12 @@ std::optional<std::filesystem::path> PickPackageDestination(HWND owner, const st
     if (FAILED(CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
         return std::nullopt;
     }
-    static const COMDLG_FILTERSPEC kFilters[] = {{L"Paquet WallEnginePaper", L"*.wep"}};
-    dialog->SetFileTypes(1, kFilters);
+    const std::wstring name = TrW(L"Paquet WallEnginePaper");
+    const COMDLG_FILTERSPEC filters[] = {{name.c_str(), L"*.wep"}};
+    dialog->SetFileTypes(1, filters);
     dialog->SetDefaultExtension(L"wep");
     dialog->SetFileName(defaultName.c_str());
-    dialog->SetTitle(L"Exporter le fond");
+    dialog->SetTitle(TrW(L"Exporter le fond").c_str());
     FILEOPENDIALOGOPTIONS options = 0;
     dialog->GetOptions(&options);
     dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT);

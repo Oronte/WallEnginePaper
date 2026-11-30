@@ -12,6 +12,7 @@
 
 #include "app/AppServices.h"
 #include "config/ConfigManager.h"
+#include "i18n/I18n.h"
 #include "core/Log.h"
 #include "core/Paths.h"
 #include "core/StringUtil.h"
@@ -173,7 +174,7 @@ std::string ReadFileText(const std::filesystem::path& file, bool& ok) {
     std::ifstream stream(file, std::ios::binary);
     ok = static_cast<bool>(stream);
     std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
-    if (text.size() >= 3 && text.compare(0, 3, "\xEF\xBB\xBF") == 0) {
+    if (text.size() >= 3 && text.compare(0, 3, Tr("\xEF\xBB\xBF")) == 0) {
         text.erase(0, 3);
     }
     // Fins de ligne normalisees en \n (reecrites telles quelles a l'enregistrement) ; tabulations en espaces.
@@ -204,7 +205,7 @@ std::string ShaderEditor::TakeNotice() {
 
 void ShaderEditor::NewShader() {
     path_.clear();
-    title_ = "Nouveau shader";
+    title_ = Tr("Nouveau shader");
     text_ = NewShaderTemplate(title_);
     dirty_ = true;
     needsCompile_ = true;
@@ -219,7 +220,7 @@ bool ShaderEditor::Open(const std::filesystem::path& file) {
     bool ok = false;
     std::string text = ReadFileText(file, ok);
     if (!ok) {
-        notice_ = "Lecture impossible : " + WideToUtf8(file.wstring());
+        notice_ = Tr("Lecture impossible : ") + WideToUtf8(file.wstring());
         return false;
     }
     text_ = std::move(text);
@@ -286,14 +287,14 @@ bool ShaderEditor::Save() {
     std::ofstream stream(path_, std::ios::binary | std::ios::trunc);
     stream.write(text_.data(), static_cast<std::streamsize>(text_.size()));
     if (!stream) {
-        notice_ = "Enregistrement impossible";
+        notice_ = Tr("Enregistrement impossible");
         return false;
     }
     stream.close();
     dirty_ = false;
     changedOnDisk_ = false;
     services_.RescanLibrary();
-    notice_ = "Enregistré : " + title_;
+    notice_ = Tr("Enregistré : ") + title_;
     return true;
 }
 
@@ -305,16 +306,16 @@ void ShaderEditor::ApplyAsWallpaper() {
     if (!item) {
         std::wstring error;
         if (!services_.ImportIntoLibrary(path_, error)) {
-            notice_ = "Import impossible : " + WideToUtf8(error);
+            notice_ = Tr("Import impossible : ") + WideToUtf8(error);
             return;
         }
         item = services_.GetLibrary().FindBySource(UserLibraryDir() / path_.filename());
-        notice_ = "Fichier hors bibliothèque : une copie a été importée";
+        notice_ = Tr("Fichier hors bibliothèque : une copie a été importée");
     }
     if (item) {
         services_.ApplyWallpaper(*item, "");
         if (notice_.empty()) {
-            notice_ = "« " + title_ + " » appliqué sur tous les écrans";
+            notice_ = "« " + title_ + Tr(" » appliqué sur tous les écrans");
         }
     }
 }
@@ -343,7 +344,7 @@ void ShaderEditor::CheckExternalChanges() {
     text_ = std::move(onDisk);
     needsCompile_ = true;
     sinceEdit_ = kCompileDelay;
-    notice_ = "Rechargé : modifié dans un autre éditeur";
+    notice_ = Tr("Rechargé : modifié dans un autre éditeur");
 }
 
 void ShaderEditor::JumpToLine(int line) {
@@ -358,43 +359,43 @@ void ShaderEditor::JumpToLine(int line) {
 }
 
 void ShaderEditor::DrawToolbar(float s) {
-    if (ImGui::Button("Nouveau")) {
+    if (ImGui::Button(Tr("Nouveau"))) {
         NewShader();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Ouvrir…")) {
+    if (ImGui::Button(Tr("Ouvrir…"))) {
         if (const auto file = PickWallpaperFile(owner_)) {
             if (ToLower(file->extension().wstring()) == L".hlsl" || ToLower(file->extension().wstring()) == L".fx") {
                 Open(*file);
             } else {
-                notice_ = "Choisissez un fichier .hlsl";
+                notice_ = Tr("Choisissez un fichier .hlsl");
             }
         }
     }
     ImGui::SameLine();
-    if (ImGui::Button(dirty_ ? "Enregistrer*" : "Enregistrer") || (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))) {
+    if (ImGui::Button(dirty_ ? Tr("Enregistrer*") : Tr("Enregistrer")) || (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))) {
         Save();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Appliquer comme fond")) {
+    if (ImGui::Button(Tr("Appliquer comme fond"))) {
         ApplyAsWallpaper();
     }
     ImGui::SameLine(0, 18 * s);
     ImGui::AlignTextToFramePadding();
-    const std::string location = path_.empty() ? std::string("non enregistré (bibliothèque à l'enregistrement)")
+    const std::string location = path_.empty() ? std::string(Tr("non enregistré (bibliothèque à l'enregistrement)"))
                                                : WideToUtf8(path_.wstring());
-    ImGui::TextDisabled("%s%s  ·  %s", title_.c_str(), dirty_ ? " (modifié)" : "", location.c_str());
+    ImGui::TextDisabled("%s%s  ·  %s", title_.c_str(), dirty_ ? Tr(" (modifié)") : "", location.c_str());
     if (changedOnDisk_) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kColWarning));
-        ImGui::TextUnformatted("Ce fichier a été modifié dans un autre éditeur.");
+        ImGui::TextUnformatted(Tr("Ce fichier a été modifié dans un autre éditeur."));
         ImGui::PopStyleColor();
         ImGui::SameLine();
-        if (ImGui::SmallButton("Recharger")) {
+        if (ImGui::SmallButton(Tr("Recharger"))) {
             dirty_ = false;
             Open(path_);
         }
         ImGui::SameLine();
-        if (ImGui::SmallButton("Garder ma version")) {
+        if (ImGui::SmallButton(Tr("Garder ma version"))) {
             changedOnDisk_ = false;
         }
     }
@@ -556,18 +557,18 @@ void ShaderEditor::DrawPreview(float deltaSeconds, float s, float width) {
 void ShaderEditor::DrawMessages(float s) {
     const int errors = static_cast<int>(std::count_if(messages_.begin(), messages_.end(), [](const auto& m) { return m.error; }));
     if (needsCompile_) {
-        ImGui::TextDisabled("Compilation…");
+        ImGui::TextDisabled(Tr("Compilation…"));
     } else if (errors > 0) {
         ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kColError), "%d erreur(s) : l'aperçu garde la dernière version valide",
                            errors);
     } else {
-        ImGui::TextColored(ImVec4(0.29f, 0.85f, 0.58f, 1.0f), "Compilé");
+        ImGui::TextColored(ImVec4(0.29f, 0.85f, 0.58f, 1.0f), Tr("Compilé"));
     }
     ImGui::BeginChild("##messages", ImVec2(0, 0), ImGuiChildFlags_Borders);
     for (size_t i = 0; i < messages_.size(); ++i) {
         const CompileMessage& message = messages_[i];
         ImGui::PushID(static_cast<int>(i));
-        const std::string label = message.line > 0 ? std::format("Ligne {} : {}", message.line, message.text) : message.text;
+        const std::string label = message.line > 0 ? TrFormat("Ligne {} : {}", message.line, message.text) : message.text;
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(message.error ? kColError : kColWarning));
         if (ImGui::Selectable(label.c_str(), false) && message.line > 0) {
             JumpToLine(message.line);
@@ -576,7 +577,7 @@ void ShaderEditor::DrawMessages(float s) {
         ImGui::PopID();
     }
     if (messages_.empty()) {
-        ImGui::TextDisabled("Aucun message. Sauvegarder applique le shader à chaud sur le bureau s'il y est affiché.");
+        ImGui::TextDisabled(Tr("Aucun message. Sauvegarder applique le shader à chaud sur le bureau s'il y est affiché."));
     }
     ImGui::EndChild();
     (void)s;

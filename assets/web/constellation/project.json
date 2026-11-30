@@ -2,6 +2,7 @@
   "title": "Constellation",
   "type": "web",
   "file": "index.html",
+  "preview": "preview.png",
   "description": "Un réseau d'étoiles qui se relient autour du curseur. Fond web (HTML/Canvas) d'exemple : réglages, souris et audio via window.wallEnginePaper.",
   "author": "WallEnginePaper",
   "properties": {

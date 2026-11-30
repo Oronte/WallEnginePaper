@@ -236,7 +236,9 @@ struct AppConfig {
     ProfileSettings profiles;
     ReducedMotion reducedMotion = ReducedMotion::Auto;
     IntegrationSettings integration;
-    bool associateWep = false;  // double-clic sur un .wep -> WallEnginePaper (HKCU, facultatif)
+    bool associateWep = false;
+    std::string language = "auto";
+    bool hdrOutput = false;  // sortie scRGB FP16 sur les ecrans en HDR (sinon sRGB, gere par Windows)  // "auto" (langue de Windows), "fr" ou "en"  // double-clic sur un .wep -> WallEnginePaper (HKCU, facultatif)
     bool startWithWindows = true;
     std::vector<std::filesystem::path> libraryFolders;
 

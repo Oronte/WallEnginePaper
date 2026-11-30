@@ -74,7 +74,7 @@ MonitorContext::~MonitorContext() {
     }
 }
 
-bool MonitorContext::Create(float renderScale, std::wstring& error) {
+bool MonitorContext::Create(float renderScale, bool hdrRequested, std::wstring& error, bool forceHdr) {
     EnsureSurfaceClass(instance_);
     window_ = host_.CreateSurfaceWindow(info_.bounds, kSurfaceClass, instance_);
     if (!window_) {
@@ -82,6 +82,20 @@ bool MonitorContext::Create(float renderScale, std::wstring& error) {
         return false;
     }
     ComputeBufferSize(renderScale);
+    color_ = QueryDisplayColor(device_.Factory(), info_);
+    hdrActive_ = hdrRequested && (color_.hdr || forceHdr);
+    hdrProbe_ = forceHdr && hdrActive_;
+    if (hdrActive_) {
+        auto converter = std::make_unique<HdrConverter>();
+        std::wstring hdrError;
+        if (converter->Initialize(device_, hdrError) &&
+            sdrTexture_.Create(device_.Device(), bufferWidth_, bufferHeight_)) {
+            hdrConverter_ = std::move(converter);
+        } else {
+            log::Warn(L"Sortie HDR indisponible sur « {} » : {}", info_.friendlyName, hdrError);
+            hdrActive_ = false;
+        }
+    }
     return CreateSwapChain(error);
 }
 
@@ -100,7 +114,7 @@ HRESULT MonitorContext::TryCreateSwapChain(DXGI_SWAP_EFFECT effect, UINT bufferC
     DXGI_SWAP_CHAIN_DESC1 desc{};
     desc.Width = bufferWidth_;
     desc.Height = bufferHeight_;
-    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    desc.Format = hdrActive_ ? DXGI_FORMAT_R16G16B16A16_FLOAT : DXGI_FORMAT_B8G8R8A8_UNORM;
     desc.SampleDesc.Count = 1;
     desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     desc.BufferCount = bufferCount;
@@ -138,14 +152,31 @@ bool MonitorContext::CreateSwapChain(std::wstring& error) {
         DesktopHost::SetLayered(window_, false);
         hr = TryCreateSwapChain(DXGI_SWAP_EFFECT_FLIP_DISCARD, 2);
     }
-    // 2) Repli : modele "blt" historique, compatible avec toutes les configurations de fenetre.
+    // 2) Repli : modele "blt" historique, compatible avec toutes les configurations de fenetre (SDR seulement).
     if (FAILED(hr)) {
+        hdrActive_ = false;
         log::Warn(L"Swap chain flip indisponible ({}), repli sur le modele blt", HResultToString(hr));
         hr = TryCreateSwapChain(DXGI_SWAP_EFFECT_DISCARD, 1);
     }
     if (FAILED(hr)) {
         error = L"CreateSwapChainForHwnd : " + HResultToString(hr);
         return false;
+    }
+
+    // Espace de couleur explicite : sRGB en SDR, scRGB (lineaire, primaires sRGB) en HDR.
+    Microsoft::WRL::ComPtr<IDXGISwapChain3> swapChain3;
+    if (SUCCEEDED(swapChain_.As(&swapChain3))) {
+        const DXGI_COLOR_SPACE_TYPE space =
+            hdrActive_ ? DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709 : DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+        UINT support = 0;
+        if (SUCCEEDED(swapChain3->CheckColorSpaceSupport(space, &support)) &&
+            (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT)) {
+            swapChain3->SetColorSpace1(space);
+        }
+    }
+    if (!hdrActive_) {
+        sdrTexture_.Reset();
+        hdrConverter_.reset();
     }
 
     Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
@@ -158,9 +189,10 @@ bool MonitorContext::CreateSwapChain(std::wstring& error) {
         return false;
     }
 
-    log::Info(L"Surface « {} » : {}x{} px, rendu {}x{}, {}{}", info_.friendlyName, info_.Width(),
-              info_.Height(), bufferWidth_, bufferHeight_, flipModel_ ? L"DXGI flip" : L"DXGI blt",
-              DesktopHost::IsLayered(window_) ? L", layered" : L"");
+    log::Info(L"Surface « {} » : {}x{} px, rendu {}x{}, {}{}, ecran {} (blanc SDR {:.0f} nits){}", info_.friendlyName,
+              info_.Width(), info_.Height(), bufferWidth_, bufferHeight_, flipModel_ ? L"DXGI flip" : L"DXGI blt",
+              DesktopHost::IsLayered(window_) ? L", layered" : L"", color_.hdr ? L"HDR" : L"SDR", color_.sdrWhiteNits,
+              hdrActive_ ? L", sortie scRGB FP16" : L"");
     return true;
 }
 
@@ -362,7 +394,7 @@ SurfaceStatus MonitorContext::RenderFrame(const FrameTiming& timing, const Audio
 
     // Avec des effets, le fond (ou la transition) dessine dans la texture "scene" des effets.
     const bool effects = effectsOn_ && effectsRenderer_ && effectsRenderer_->IsPrepared();
-    ID3D11RenderTargetView* sceneTarget = effects ? effectsRenderer_->SceneTarget() : renderTarget_.Get();
+    ID3D11RenderTargetView* sceneTarget = effects ? effectsRenderer_->SceneTarget() : FinalTarget();
     bool finished = false;
     if (outgoing_) {
         // Les deux fonds dessinent dans leur texture (s'ils n'ont rien de neuf, la texture garde leur
@@ -394,7 +426,14 @@ SurfaceStatus MonitorContext::RenderFrame(const FrameTiming& timing, const Audio
         effectFrame.mouseInside = mouse_.inside;
         effectFrame.ripples = &ripples_;
         effectFrame.trail = &trail_;
-        effectsRenderer_->Apply(renderTarget_.Get(), effects_, effectFrame);
+        effectsRenderer_->Apply(FinalTarget(), effects_, effectFrame);
+    }
+    if (hdrActive_) {
+        hdrConverter_->Draw(renderTarget_.Get(), sdrTexture_.srv.Get(), bufferWidth_, bufferHeight_, color_.sdrWhiteNits);
+        if (hdrProbe_) {
+            hdrProbe_ = false;
+            ProbeHdrConversion();
+        }
     }
 
     // Intervalle 0 : la cadence est imposee par FrameLimiter ; en flip model fenetre, le DWM compose
@@ -490,6 +529,54 @@ void MonitorContext::SetEffects(const EffectSettings& effects) {
     if (backend_) {
         backend_->Invalidate();  // redessiner avec (ou sans) les nouveaux reglages
     }
+}
+
+void MonitorContext::ProbeHdrConversion() {
+    // Test (--force-hdr) : pixel central de l'image SDR et de la sortie scRGB, pour verifier la conversion.
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
+    if (FAILED(swapChain_->GetBuffer(0, IID_PPV_ARGS(&backBuffer)))) {
+        return;
+    }
+    const auto readPixel = [&](ID3D11Texture2D* source, DXGI_FORMAT format, float out[3]) {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = desc.Height = 1;
+        desc.MipLevels = desc.ArraySize = 1;
+        desc.Format = format;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> staging;
+        if (FAILED(device_.Device()->CreateTexture2D(&desc, nullptr, &staging))) return;
+        const D3D11_BOX box{bufferWidth_ / 2, bufferHeight_ / 2, 0, bufferWidth_ / 2 + 1, bufferHeight_ / 2 + 1, 1};
+        device_.Context()->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, source, 0, &box);
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (FAILED(device_.Context()->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped))) return;
+        if (format == DXGI_FORMAT_B8G8R8A8_UNORM) {
+            const auto* p = static_cast<const uint8_t*>(mapped.pData);
+            out[0] = p[2] / 255.0f;
+            out[1] = p[1] / 255.0f;
+            out[2] = p[0] / 255.0f;
+        } else {
+            const auto* h = static_cast<const uint16_t*>(mapped.pData);
+            for (int i = 0; i < 3; ++i) {
+                // Demi-flottant -> flottant (valeurs normales positives suffisent ici).
+                const uint32_t exponent = (h[i] >> 10) & 0x1F;
+                const uint32_t mantissa = h[i] & 0x3FF;
+                out[i] = exponent == 0 ? mantissa / 1024.0f / 16384.0f : std::ldexp(1.0f + mantissa / 1024.0f, static_cast<int>(exponent) - 15);
+            }
+        }
+        device_.Context()->Unmap(staging.Get(), 0);
+    };
+    float sdr[3] = {};
+    float hdr[3] = {};
+    readPixel(sdrTexture_.texture.Get(), DXGI_FORMAT_B8G8R8A8_UNORM, sdr);
+    readPixel(backBuffer.Get(), DXGI_FORMAT_R16G16B16A16_FLOAT, hdr);
+    const auto expected = [&](float c) {
+        const float linear = c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
+        return linear * color_.sdrWhiteNits / 80.0f;
+    };
+    log::Info(L"Test HDR : sRGB ({:.3f}, {:.3f}, {:.3f}) -> scRGB ({:.4f}, {:.4f}, {:.4f}), attendu ({:.4f}, {:.4f}, {:.4f})",
+              sdr[0], sdr[1], sdr[2], hdr[0], hdr[1], hdr[2], expected(sdr[0]), expected(sdr[1]), expected(sdr[2]));
 }
 
 void MonitorContext::RequestCapture(std::filesystem::path file, uint32_t maxWidth) {

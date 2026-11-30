@@ -3,9 +3,56 @@
 Moteur de fonds d'écran animés **natif et 100 % local** pour Windows 10/11 : C++20, Win32, Direct3D 11,
 interface Dear ImGui. Aucun réseau, aucun compte, aucune télémétrie. Un seul `.exe` (CRT statique) + `assets/`.
 
+[![CI](https://github.com/Oronte/WallEnginePaper/actions/workflows/ci.yml/badge.svg)](https://github.com/Oronte/WallEnginePaper/actions/workflows/ci.yml)
+
+| | | |
+|---|---|---|
+| ![Coucher synthwave](docs/images/synthwave.png) | ![Nébuleuse pulsée](docs/images/nebuleuse.png) | ![Réaction-diffusion](docs/images/reaction_diffusion.png) |
+| *Coucher synthwave* (réactif au son) | *Nébuleuse pulsée* (réactif au son) | *Réaction-diffusion* (multi-passes) |
+| ![Océan au crépuscule](docs/images/ocean.png) | ![Géode](docs/images/geode.png) | ![Sphère audio](docs/images/sphere.png) |
+| *Océan au crépuscule* | *Géode* | *Sphère audio* (web, WebGL2) |
+
+![Bibliothèque](docs/images/ui-bibliotheque.png)
+
+| ![Éditeur de shader](docs/images/ui-editeur.png) | ![Automatisation](docs/images/ui-automatisation.png) |
+|---|---|
+| *Éditeur de shader, aperçu en direct* | *Planification et profils* |
+
+Captures produites par l'application elle-même (`--capture`, `--capture-ui`).
+
+## Fonctionnalités
+
+| Domaine | Ce qui est proposé |
+|---|---|
+| Types de fonds | shaders HLSL (style Shadertoy, multi-passes), vidéos (décodage GPU), images et GIF animés, pages web locales (WebView2) |
+| Son | capture de ce que joue le PC (jamais le micro), 64 bandes, graves / médiums / aigus, beats et tempo, gain automatique |
+| Multi-écran | un fond par écran ou un fond étendu, DPI par écran, pauses par écran |
+| Changements | playlist, transitions (fondu, dissolve, balayage, zoom), historique (fond précédent) |
+| Automatisation | raccourcis globaux, plages horaires, lever / coucher du soleil (calcul local), thème clair / sombre, profils (jeu, travail, batterie, par application) |
+| Effets | aberration chromatique, flou, bloom, vignettage, grain, balayage ; pluie, neige, lucioles, poussière ; ondulations et traînée au curseur |
+| Intégration | morceau en cours (contrôle multimédia de Windows), processeur / mémoire / GPU / batterie, couleur d'accent — pour les fonds web |
+| Création | éditeur de shader intégré (coloration, erreurs à la ligne, aperçu en direct), rechargement à chaud, modèle commenté |
+| Partage | paquets `.wep` : export, import sécurisé, glisser-déposer, double-clic |
+| Confort | français / anglais, HDR (scRGB 16 bits, optionnel), mouvement réduit, zone de notification |
+| Sobriété | pause plein écran / maximisé / batterie / écran verrouillé, boucle au repos pour les fonds fixes, 0 % CPU en pause |
+
+## Installation
+
+Depuis les [Releases](https://github.com/Oronte/WallEnginePaper/releases) :
+
+- **`WallEnginePaper-x.y.z-setup.exe`** : installation pour l'utilisateur courant, sans droits administrateur
+  (`%LOCALAPPDATA%\Programs\WallEnginePaper`), raccourci dans le menu Démarrer, icône de bureau et lancement au
+  démarrage au choix. La désinstallation ferme l'application, retire la clé `Run` et l'association `.wep` ; la
+  configuration et les fonds importés (`%APPDATA%\WallEnginePaper`) sont conservés.
+- **`WallEnginePaper-x.y.z-portable.zip`** : décompresser n'importe où et lancer `WallEnginePaper.exe`.
+- `WallEnginePaper-x.y.z-symbols.zip` : `WallEnginePaper.pdb`, pour lire un rapport de plantage.
+
+Prérequis : Windows 10 ou 11 64 bits, carte Direct3D 11 ; runtime WebView2 (déjà présent sur Windows 11) pour
+les fonds web seulement. Ou compiler soi-même : voir [Compilation](#compilation).
+
 ## Lancer
 
-L'exécutable : `build\vs2026\Release\WallEnginePaper.exe` (garder le dossier `assets` à côté).
+L'exécutable compilé : `build\vs2026\Release\WallEnginePaper.exe` (garder le dossier `assets` à côté).
 
 - Lancement manuel : ouvre la fenêtre WallEnginePaper.
 - Démarrage de Windows : activé par défaut (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, option
@@ -31,6 +78,7 @@ L'exécutable : `build\vs2026\Release\WallEnginePaper.exe` (garder le dossier `a
 | `--edit <fichier.hlsl>` | ouvre ce shader dans l'éditeur |
 | `--capture-ui <png>` | capture de la fenêtre après `--capture-delay` |
 | `--capture <png>` | enregistre une image du premier écran après `--capture-delay <s>` (4 s), réduite à `--capture-width <px>` (960 ; 0 = taille réelle) ; fonds web compris (WebView2 `CapturePreview`) |
+| `--force-hdr` | sortie scRGB 16 bits même sur un écran SDR, et contrôle de la conversion d'un pixel dans le journal (tests) |
 
 `tools/bench.sh [secondes] [fonds...]` lance chaque fond avec `--no-autopause --exit-after` et affiche la ligne
 `Regime etabli` du journal (FPS et CPU par seconde, mesurés après 5 s pour exclure le chargement). Mesures :
@@ -47,9 +95,27 @@ L'exécutable : `build\vs2026\Release\WallEnginePaper.exe` (garder le dossier `a
   transition propre à la playlist).
 - **Automatisation** : planification (plages horaires, lever / coucher du soleil, thème clair / sombre) et profils
   (choix manuel, profil sur batterie, règles par application au premier plan, éditeur de profils).
-- **Paramètres** : FPS (15/30/60/144 ou libre), qualité de rendu, transitions, raccourcis clavier, accessibilité,
-  volume et sourdine, audio réactif, règles de pause automatique, démarrage avec Windows, dossiers de
-  bibliothèque, dépannage, à propos.
+- **Éditeur** : éditeur de shader avec aperçu en direct (voir [Éditeur intégré](#éditeur-intégré)).
+- **Paramètres** : langue, FPS (15/30/60/144 ou libre), qualité de rendu, sortie HDR, transitions, raccourcis
+  clavier, accessibilité, volume et sourdine, audio réactif, intégration système, règles de pause automatique,
+  démarrage avec Windows, dossiers de bibliothèque et association `.wep`, dépannage, à propos.
+
+## Langue, HDR et DPI
+
+- **Langue** : français ou anglais, la langue de Windows par défaut (`GetUserDefaultUILanguage` : français si
+  l'interface de Windows est en français, anglais sinon), modifiable dans *Paramètres › Langue* sans redémarrer
+  (interface, zone de notification, notifications, boîtes de dialogue). Les traductions sont compilées dans
+  l'exécutable (`src/i18n/English.inc`, la chaîne française sert de clé : un texte non traduit reste lisible).
+- **DPI** : *Per-Monitor v2* (manifeste). Chaque surface est créée à la taille physique de son écran ; la fenêtre
+  suit l'échelle de l'écran où elle se trouve (`WM_DPICHANGED` : polices et marges recalculées). Le DPI de chaque
+  écran est indiqué dans l'onglet *Écrans*.
+- **HDR** : sur un écran en HDR, Windows convertit lui-même l'image sRGB du fond (couleurs justes, blanc réglé par
+  le curseur « luminosité du contenu SDR » de Windows) : rien n'est délavé, sans réglage. L'option *Sortie HDR*
+  rend le fond dans une swap chain **scRGB 16 bits flottants** (`R16G16B16A16_FLOAT`,
+  `DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709`) : l'image est linéarisée puis mise à l'échelle du même blanc SDR
+  (`DISPLAYCONFIG_SDR_WHITE_LEVEL`), sans écrêtage par le passage en 8 bits. Écran SDR : sortie sRGB 8 bits
+  habituelle, quelle que soit l'option. Vérifié avec `--force-hdr` (pixel sRGB 0,267 → scRGB 0,0578, valeur
+  attendue exacte) ; non testé sur un véritable écran HDR.
 
 ## Partage : paquets `.wep`
 
@@ -157,24 +223,8 @@ propre dans *Playlist*.
   toute requête ou navigation vers l'extérieur est bloquée (et journalisée), les services réseau du navigateur
   (mises à jour de composants, synchronisation, SmartScreen…) sont coupés. Profil : `%LOCALAPPDATA%\WallEnginePaper\WebView2`.
   Les icônes du bureau captant la souris, les mouvements et clics sont rejoués dans la page (`pointermove`,
-  `mousemove`, `mousedown`, `mouseup`, `click`) et exposés via l'API :
-
-  ```js
-  const wep = window.wallEnginePaper;   // mouse {x, y, nx, ny, inside}, audio (Float32Array 64), audioLevel,
-                                        // audioBands {bass, mid, treble}, bpm, beat, params, volume, muted, paused
-  wep.on('params', p => { /* réglages du project.json */ });
-  wep.on('mouse',  m => { /* ... */ });
-  wep.on('audio',  bands => { /* spectre 64 bandes ; wep.audioBands.bass… à jour */ });
-  wep.on('beat',   e => { /* e.bpm, e.count, e.time (performance.now()) */ });
-  wep.on('pause',  paused => { /* ... */ });
-
-  // Intégration système (collectée seulement si la page s'abonne, une fois par seconde) :
-  wep.on('media',  m => { /* m.available, title, artist, album, app, playing, position, duration, artwork
-                              (data URL, envoyée au changement de morceau) ; wep.mediaPosition() extrapole */ });
-  wep.on('system', s => { /* s.cpu (%), s.ram {percent, used, total} (Go), s.gpu (% ou null), s.vram {used,
-                              total} (Go ou null), s.battery {percent, charging} (ou null), s.time */ });
-  wep.on('theme',  t => { /* t.dark, t.accent ('#rrggbb'), t.accentRgb [r, g, b] — couleur d'accent Windows */ });
-  ```
+  `mousemove`, `mousedown`, `mouseup`, `click`) et exposés par l'objet `window.wallEnginePaper` (voir
+  [API JavaScript](#api-javascript-des-fonds-web)).
 
   Morceau en cours : `GlobalSystemMediaTransportControlsSessionManager` (C++/WinRT, thread dédié) — tout lecteur
   qui s'affiche dans le contrôle multimédia de Windows (Spotify, navigateurs, lecteur Windows…). Statistiques :
@@ -211,10 +261,27 @@ cmake --preset vs2022            # ou vs2026
 cmake --build --preset vs2022-release
 ```
 
+**CI** (GitHub Actions, `.github/workflows/ci.yml`) : à chaque push sur `main` et à chaque pull request, compilation
+Release et `ctest` sur `windows-latest`, dépendances mises en cache (clé : empreinte de `cmake/Dependencies.cmake`).
+
+**Release** (`.github/workflows/release.yml`) : pousser un tag `vX.Y.Z` compile, teste, puis `tools/package.ps1`
+produit le zip portable, le zip des symboles et l'installateur Inno Setup (`installer/WallEnginePaper.iss`),
+attachés à une GitHub Release (notes : `docs/release-notes.md`). Lancé à la main (*Run workflow*), il fait de même
+sans publier (artefacts seulement). Localement, sans installateur :
+
+```powershell
+powershell -File tools/package.ps1 -BuildDir build/vs2026/Release -Version 2.0.0   # dist/
+```
+
+La CI est le seul endroit où du réseau est utilisé en dehors du téléchargement des dépendances ; l'application
+n'en utilise jamais.
+
 ## Arborescence
 
 ```
 CMakeLists.txt, CMakePresets.json, cmake/      Build, dépendances FetchContent, version
+.github/workflows/                           CI (build + tests) et Release (tag v*)
+installer/WallEnginePaper.iss                Installateur Inno Setup ; tools/package.ps1 : zip portable, symboles, installateur
 res/                                         app.ico (multi-tailles), logo.png, manifeste, ressources
 assets/shaders/                              aurora, plasma_spectrum, starfield + pack (ondes_de_choc, tunnel_spectral,
                                              synthwave, nebuleuse, reaction_diffusion, encre, ocean, geode)
@@ -224,6 +291,7 @@ src/
   app/Application.*            Boucle cadencée (fonds + UI), surfaces, pauses, playlist, tray
   audio/                       AudioCapture (WASAPI loopback), SpectrumAnalyzer (FFT 64 bandes, zones),
                                BeatDetector (beats, tempo)
+  i18n/                        Tr / TrFormat, langue (auto, fr, en), English.inc (traductions)
   core/                        Log, chemins (%APPDATA%\WallEnginePaper), UTF-8/16, RAII Win32
   config/                      AppConfig + JSON, ConfigManager (sauvegarde atomique différée)
   desktop/                     DesktopHost (WorkerW classique + 24H2), écrans, MonitorContext (surface)
@@ -233,7 +301,8 @@ src/
   system/FileAssociation.*     Association .wep (HKCU)
   render/                      Device D3D11 partagé, FrameLimiter, RenderTexture, TextureLoader (WIC),
                                TransitionRenderer (shader de transition), TextureWriter (captures PNG),
-                               EffectsRenderer (post-effets, particules, ondulations, traînée)
+                               EffectsRenderer (post-effets, particules, ondulations, traînée),
+                               HdrOutput (écran HDR, blanc SDR, conversion sRGB → scRGB)
   effects/Interaction.*        Ondulations et traînée du curseur (logique pure)
   system/Autostart.*           Clé Run de l'utilisateur
   system/SystemInfo.*          Thème clair/sombre, animations Windows, couleur d'accent, application au premier plan
@@ -310,6 +379,9 @@ absolu, bombe zip, taille, sans `project.json`, pas un zip), dossier racine uniq
 `tests/ControlTest.cpp` : lever / coucher du soleil (Paris été / hiver, New York, Sydney, Tromsø polaire),
 plages horaires (passage de minuit, trou, fin exclue), modes soleil et thème, format et lecture des raccourcis,
 correspondance d'exécutable, priorité des profils, réglages effectifs (profil, animations réduites).
+`tests/I18nTest.cpp` : langue forcée ou automatique, repli sur le français, identifiants ImGui `##` conservés,
+`TrFormat`, table anglaise cohérente (clés uniques, mêmes champs `{}`, retours à la ligne et `%` dans les deux
+langues : une traduction ne peut pas provoquer d'erreur de formatage).
 
 ## Points d'architecture
 
@@ -332,6 +404,80 @@ fenêtre ouverte.
 que la souris ne bouge pas, la boucle ne se réveille plus que 10 fois par seconde au lieu de 60 : une image fixe
 passe de ~1 à 3 % d'un cœur à ~0,3 à 0,9 %. Le moindre mouvement de souris (parallaxe), un réglage ou un
 changement de fond rétablit aussitôt la cadence normale.
+
+## Créer son fond
+
+Quatre chemins, du plus simple au plus libre :
+
+1. **Une image ou une vidéo** : *Bibliothèque › Importer…* (ou glisser-déposer le fichier sur la fenêtre). Le
+   fichier est copié dans `%APPDATA%\WallEnginePaper\library` ; réglages (ajustement, parallaxe, couleur) et
+   effets (bloom, pluie…) dans le panneau latéral.
+2. **Un shader** : onglet *Éditeur › Nouveau*. Le modèle commenté est enregistré dans la bibliothèque et s'affiche
+   dans l'aperçu à chaque frappe ; les erreurs sont surlignées à la ligne. Ajouter des réglages avec `@param`, du
+   son avec `iBass` / `iBeat`, des passes avec `@buffer` (voir [Écrire un shader](#écrire-un-shader)), puis
+   *Appliquer comme fond*. Un éditeur externe convient aussi : chaque sauvegarde recompile à chaud.
+3. **Une page web** : un dossier avec `index.html` et `project.json` (titre, type `web`, aperçu, réglages),
+   importé par *Importer…* (choisir le dossier ou le `project.json`). Tout est servi en local : pas de CDN,
+   embarquer bibliothèques, polices et images dans le dossier. Exemples à copier : `assets/web/constellation`
+   (Canvas 2D, réglages, souris), `assets/web/sphere` (WebGL2, son), `assets/web/nowplaying` (morceau en cours),
+   `assets/web/widgets` (statistiques, thème).
+4. **Le partager** : clic droit › *Exporter en paquet .wep…* ; le destinataire double-clique sur le fichier.
+
+Champs de `project.json` : `title`, `type` (`shader`, `video`, `image`, `web`), `file` (fichier principal,
+relatif au dossier), `preview` (image affichée dans la bibliothèque), `description`, `author`, `properties`.
+Une propriété : `type` `slider` (`value`, `min`, `max`), `bool` ou `color` (`[r, g, b]` entre 0 et 1), `label`.
+
+### API JavaScript des fonds web
+
+Injectée avant le chargement de la page, en lecture seule : `const wep = window.wallEnginePaper;`
+
+| Membre | Type | Contenu |
+|---|---|---|
+| `wep.mouse` | objet | `x`, `y` (pixels de la page), `nx`, `ny` (0–1), `inside` (curseur sur cet écran) |
+| `wep.audio` | `Float32Array(64)` | spectre, 0–1, des graves aux aigus |
+| `wep.audioLevel` | nombre | niveau global, 0–1 |
+| `wep.audioBands` | objet | `bass`, `mid`, `treble`, 0–1, lissés |
+| `wep.bpm` | nombre | tempo estimé (0 si inconnu) |
+| `wep.beat` | nombre | 1 au beat, décroît jusqu'au suivant |
+| `wep.params` | objet | valeurs des `properties` du `project.json` (nombre, booléen, `[r, g, b, a]`) |
+| `wep.volume`, `wep.muted` | nombre, booléen | volume de l'application (appliqué aussi aux `<audio>` / `<video>` de la page) |
+| `wep.paused` | booléen | fond en pause (plein écran, pause manuelle…) : arrêter les animations coûteuses |
+| `wep.media` | objet | `available`, `title`, `artist`, `album`, `app`, `playing`, `position`, `duration` (s), `artwork` (data URL) |
+| `wep.mediaPosition()` | fonction | position du morceau extrapolée depuis la dernière mise à jour (s) |
+| `wep.system` | objet ou `null` | `cpu` (%), `ram {percent, used, total}` (Go), `gpu` (%), `vram {used, total}`, `battery {percent, charging}`, `time` |
+| `wep.theme` | objet | `dark`, `accent` (`'#rrggbb'`), `accentRgb` (`[r, g, b]`) |
+| `wep.on(type, fn)` | fonction | abonnement à un évènement (ci-dessous) |
+
+| Évènement | Argument | Fréquence |
+|---|---|---|
+| `'params'` | `wep.params` | au chargement et à chaque réglage |
+| `'mouse'` | `wep.mouse` | à chaque mouvement ou clic (aussi rejoués en `pointermove`, `mousedown`, `click`… sur la page) |
+| `'audio'` | `wep.audio` | à chaque image quand le son est actif |
+| `'beat'` | `{bpm, count, time}` (`time` : `performance.now()`) | à chaque beat |
+| `'pause'` | booléen | à chaque pause / reprise |
+| `'media'` | `wep.media` | une fois par seconde et au changement de morceau (pochette seulement au changement) |
+| `'system'` | `wep.system` | une fois par seconde |
+| `'theme'` | `wep.theme` | au chargement et au changement de thème ou d'accent |
+
+`'media'` et `'system'` ne sont collectés que si la page s'y abonne. Exemple minimal :
+
+```html
+<canvas id="c"></canvas>
+<script>
+  const wep = window.wallEnginePaper, c = document.getElementById('c'), g = c.getContext('2d');
+  let pulse = 0, color = [0.5, 0.4, 1];
+  wep.on('params', p => { if (p.color) color = p.color; });
+  wep.on('beat', () => { pulse = 1; });
+  (function frame() {
+    c.width = innerWidth; c.height = innerHeight;
+    const r = 60 + 200 * wep.audioBands.bass + 80 * pulse;
+    g.fillStyle = `rgb(${color.map(v => v * 255).join(',')})`;
+    g.beginPath(); g.arc(c.width * wep.mouse.nx || c.width / 2, c.height / 2, r, 0, 7); g.fill();
+    pulse *= 0.9;
+    requestAnimationFrame(frame);
+  })();
+</script>
+```
 
 ## Écrire un shader
 

@@ -33,6 +33,9 @@ struct SurfaceStatusInfo {
     std::filesystem::path source;  // fond affiche (absolu ; vide = shader de secours)
     bool paused = false;
     bool autoPaused = false;  // recouvert par une application plein ecran
+    bool hdr = false;         // ecran en HDR
+    bool hdrActive = false;   // sortie scRGB FP16 utilisee
+    float sdrWhiteNits = 80.0f;
 };
 
 // Ce que l'interface peut lire et piloter. Implemente par Application : l'UI ne connait ni les
@@ -52,6 +55,8 @@ public:
     virtual bool ExportPackage(const LibraryItem& item, const std::filesystem::path& output,
                                const std::filesystem::path& preview, std::wstring& error) = 0;
     virtual void SetFileAssociation(bool enabled) = 0;
+    virtual void SetLanguage(const std::string& language) = 0;  // "auto", "fr", "en"
+    virtual void SetHdrOutput(bool enabled) = 0;
     virtual void SetLibraryFolders(std::vector<std::filesystem::path> folders) = 0;
 
     // Ecrans et fonds affiches

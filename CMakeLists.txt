@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.26)
 
 project(WallEnginePaper
-    VERSION 0.3.0
+    VERSION 2.0.0
     DESCRIPTION "Moteur de fonds d'ecran animes 100 % local pour Windows 10/11"
     LANGUAGES C CXX RC)
 
@@ -52,6 +52,10 @@ set(LWE_SOURCES
     src/core/FileWatcher.h
     src/core/FileWatcher.cpp
 
+    src/i18n/I18n.h
+    src/i18n/I18n.cpp
+    src/i18n/English.inc
+
     src/config/AppConfig.h
     src/config/AppConfig.cpp
     src/config/ConfigManager.h
@@ -84,6 +88,8 @@ set(LWE_SOURCES
     src/render/TextureWriter.cpp
     src/render/EffectsRenderer.h
     src/render/EffectsRenderer.cpp
+    src/render/HdrOutput.h
+    src/render/HdrOutput.cpp
 
     src/effects/Interaction.h
     src/effects/Interaction.cpp
@@ -216,6 +222,7 @@ add_executable(WallEnginePaperTests
     tests/EffectsTest.cpp
     tests/ShaderSourceTest.cpp
     tests/PackageTest.cpp
+    tests/I18nTest.cpp
     src/library/Package.cpp
     src/wallpaper/shader/ShaderSource.cpp
     src/effects/Interaction.cpp
@@ -224,6 +231,7 @@ add_executable(WallEnginePaperTests
     src/control/Profiles.cpp
     src/config/AppConfig.cpp
     src/core/StringUtil.cpp
+    src/i18n/I18n.cpp
     src/audio/SpectrumAnalyzer.cpp
     src/audio/BeatDetector.cpp)
 target_include_directories(WallEnginePaperTests PRIVATE src tests)

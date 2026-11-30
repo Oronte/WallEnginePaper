@@ -2,7 +2,7 @@
 
 #include <windows.h>
 #include <d3d11.h>
-#include <dxgi1_3.h>
+#include <dxgi1_4.h>
 #include <wrl/client.h>
 
 #include <cstdint>
@@ -17,6 +17,7 @@
 #include "render/RenderTexture.h"
 #include "render/TransitionRenderer.h"
 #include "render/EffectsRenderer.h"
+#include "render/HdrOutput.h"
 #include "effects/Interaction.h"
 #include "wallpaper/IWallpaperBackend.h"
 
@@ -50,7 +51,10 @@ public:
     MonitorContext(const MonitorContext&) = delete;
     MonitorContext& operator=(const MonitorContext&) = delete;
 
-    bool Create(float renderScale, std::wstring& error);
+    // hdrRequested : sortie scRGB FP16 si l'ecran est en HDR (forceHdr : meme en SDR, pour les tests).
+    bool Create(float renderScale, bool hdrRequested, std::wstring& error, bool forceHdr = false);
+    const DisplayColorInfo& DisplayColor() const noexcept { return color_; }
+    bool HdrActive() const noexcept { return hdrActive_; }
 
     // Avec une transition : l'ancien backend continue d'etre rendu (texture "depuis") jusqu'a la fin du
     // fondu, puis il est libere. Sans transition, ou si l'un des deux fonds s'affiche lui-meme (web), coupe nette.
@@ -91,6 +95,9 @@ private:
     bool CreateSwapChain(std::wstring& error);
     HRESULT TryCreateSwapChain(DXGI_SWAP_EFFECT effect, UINT bufferCount);
     bool PrepareTransition();
+    // Cible de l'image finale : la swap chain, ou la texture SDR convertie ensuite en scRGB.
+    ID3D11RenderTargetView* FinalTarget() const noexcept { return hdrActive_ ? sdrTexture_.rtv.Get() : renderTarget_.Get(); }
+    void ProbeHdrConversion();
     void EndTransition();
 
     RenderDevice& device_;
@@ -129,6 +136,12 @@ private:
     RippleSet ripples_;
     CursorTrail trail_;
     bool PrepareEffects();
+
+    DisplayColorInfo color_;
+    bool hdrActive_ = false;
+    bool hdrProbe_ = false;
+    RenderTexture sdrTexture_;
+    std::unique_ptr<HdrConverter> hdrConverter_;
 
     std::filesystem::path capturePath_;
     uint32_t captureWidth_ = 0;

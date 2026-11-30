@@ -12,6 +12,7 @@
 #include <limits>
 #include <string>
 
+#include "i18n/I18n.h"
 #include "core/Log.h"
 #include "core/Paths.h"
 #include "core/StringUtil.h"
@@ -133,6 +134,8 @@ CommandLineOptions ParseCommandLine() {
         } else if (arg == L"--capture-ui" && i + 1 < argc) {
             std::error_code ec;
             options.captureUiPath = std::filesystem::absolute(argv[++i], ec);
+        } else if (arg == L"--force-hdr") {
+            options.forceHdr = true;
         } else if (arg == L"--gpu-timing") {
             options.gpuTiming = true;
         } else if (arg == L"--no-autopause") {
@@ -225,6 +228,7 @@ bool Application::Initialize() {
     startTickMs_ = GetTickCount64();
 
     config_.Load(dataDir / L"config.json");
+    i18n::SetLanguage(config_.Data().language);
     audioCapture_.SetDebugLogging(options_.audioDebug);
     audioCapture_.SetAutoGain(config_.Data().audio.autoGain);
     audioCapture_.SetBeatSensitivity(config_.Data().audio.beatSensitivity);
@@ -262,7 +266,7 @@ bool Application::Initialize() {
     std::wstring error;
     if (!device_.Create(error)) {
         log::Error(L"Direct3D 11 : {}", error);
-        MessageBoxW(nullptr, (L"Impossible d'initialiser Direct3D 11.\n\n" + error).c_str(), kProductName,
+        MessageBoxW(nullptr, (TrW(L"Impossible d'initialiser Direct3D 11.\n\n") + error).c_str(), kProductName,
                     MB_ICONERROR);
         return false;
     }
@@ -454,12 +458,12 @@ void Application::AssignWallpaper(const MonitorInfo& monitor, const WallpaperRef
 
 std::wstring Application::MonitorLabel(const MonitorInfo& monitor) const {
     if (monitor.id == kSpanMonitorId) {
-        return L"Tous les écrans";
+        return TrW(L"Tous les écrans");
     }
     for (size_t i = 0; i < monitors_.size(); ++i) {
         if (monitors_[i].id == monitor.id) {
-            return std::format(L"Écran {} · {}{}", i + 1, monitor.friendlyName,
-                               monitor.primary ? L" (principal)" : L"");
+            return TrFormatW(L"Écran {} · {}{}", i + 1, monitor.friendlyName,
+                               monitor.primary ? TrW(L" (principal)") : L"");
         }
     }
     return monitor.friendlyName;
@@ -509,7 +513,7 @@ void Application::RebuildSurfaces() {
         auto surface = std::make_unique<MonitorContext>(device_, desktop_, instance_, std::move(target));
         std::wstring error;
         surface->SetParallaxEnabled(!effective_.reducedMotion);
-        if (!surface->Create(effective_.renderScale, error)) {
+        if (!surface->Create(effective_.renderScale, config.hdrOutput || options_.forceHdr, error, options_.forceHdr)) {
             log::Error(L"Surface « {} » : {}", surface->Info().friendlyName, error);
             continue;
         }
@@ -723,29 +727,29 @@ void Application::WatchdogTick() {
 
 std::wstring Application::StatusText() const {
     if (pauseReasons_ & kPauseManual) {
-        return L"En pause";
+        return TrW(L"En pause");
     }
     if (pauseReasons_ & kPauseDisplayOff) {
-        return L"En pause · écran éteint";
+        return TrW(L"En pause · écran éteint");
     }
     if (pauseReasons_ & kPauseSessionLocked) {
-        return L"En pause · session verrouillée";
+        return TrW(L"En pause · session verrouillée");
     }
     if (pauseReasons_ & kPauseBattery) {
-        return L"En pause · sur batterie";
+        return TrW(L"En pause · sur batterie");
     }
     if (surfaces_.empty()) {
-        return L"Aucun écran actif";
+        return TrW(L"Aucun écran actif");
     }
     const auto covered = std::count_if(surfaces_.begin(), surfaces_.end(),
                                        [](const auto& surface) { return surface->IsAutoPaused(); });
     if (covered == static_cast<std::ptrdiff_t>(surfaces_.size())) {
-        return L"En pause · application plein écran";
+        return TrW(L"En pause · application plein écran");
     }
     if (covered > 0) {
-        return std::format(L"Actif · {} écran(s) en pause", covered);
+        return TrFormatW(L"Actif · {} écran(s) en pause", covered);
     }
-    return L"Actif";
+    return TrW(L"Actif");
 }
 
 void Application::MaintenanceTick() {
@@ -838,7 +842,7 @@ void Application::ReplaceFailedBackends() {
         } else {
             log::Error(L"« {} » : {} – remplacement par le shader de secours", surface->Info().friendlyName,
                        error);
-            tray_.ShowNotification(kProductName, L"Ce fond n'a pas pu être lu : " + error);
+            tray_.ShowNotification(kProductName, TrW(L"Ce fond n'a pas pu être lu : ") + error);
             InstallWallpaper(*surface, WallpaperDesc{});
         }
         surface->SetPaused(IsPaused(), surface->IsAutoPaused());
@@ -1101,6 +1105,23 @@ bool Application::ExportPackage(const LibraryItem& item, const std::filesystem::
     return true;
 }
 
+void Application::SetHdrOutput(bool enabled) {
+    if (config_.Data().hdrOutput == enabled) {
+        return;
+    }
+    config_.Data().hdrOutput = enabled;
+    config_.MarkDirty();
+    RebuildSurfaces();
+}
+
+void Application::SetLanguage(const std::string& language) {
+    config_.Data().language = language;
+    config_.MarkDirty();
+    i18n::SetLanguage(language);
+    UpdateTrayTooltip();
+    log::Info(L"Langue : {}", Utf8ToWide(language));
+}
+
 void Application::SetFileAssociation(bool enabled) {
     config_.Data().associateWep = enabled;
     config_.MarkDirty();
@@ -1135,6 +1156,9 @@ std::vector<SurfaceStatusInfo> Application::Surfaces() const {
         info.source = surface->Desc().source;
         info.paused = surface->IsPaused();
         info.autoPaused = surface->IsAutoPaused();
+        info.hdr = surface->DisplayColor().hdr;
+        info.hdrActive = surface->HdrActive();
+        info.sdrWhiteNits = surface->DisplayColor().sdrWhiteNits;
         result.push_back(std::move(info));
     }
     return result;
@@ -1314,7 +1338,7 @@ void Application::ScheduleTick(bool force) {
     const ScheduleSettings& schedule = config_.Data().schedule;
     if (!schedule.enabled) {
         scheduleTarget_ = {};
-        scheduleStatus_ = L"Désactivée";
+        scheduleStatus_ = TrW(L"Désactivée");
         return;
     }
     // Heure locale et decalage UTC du jour (heure d'ete comprise).
@@ -1341,16 +1365,16 @@ void Application::ScheduleTick(bool force) {
         const SunTimes sun = ComputeSunTimes(context.year, context.month, context.day, schedule.latitude,
                                              schedule.longitude, context.utcOffsetHours);
         detail = sun.kind == SunTimes::Kind::Normal
-                     ? std::format(L" (lever {}, coucher {})", Utf8ToWide(FormatMinutes(sun.sunriseMinutes)),
+                     ? TrFormatW(L" (lever {}, coucher {})", Utf8ToWide(FormatMinutes(sun.sunriseMinutes)),
                                    Utf8ToWide(FormatMinutes(sun.sunsetMinutes)))
-                     : std::wstring(sun.kind == SunTimes::Kind::PolarDay ? L" (soleil de minuit)" : L" (nuit polaire)");
+                     : std::wstring(sun.kind == SunTimes::Kind::PolarDay ? TrW(L" (soleil de minuit)") : TrW(L" (nuit polaire)"));
     }
     if (decision.wallpaper.Empty()) {
-        scheduleStatus_ = L"Aucun fond prévu pour ce moment" + detail;
+        scheduleStatus_ = TrW(L"Aucun fond prévu pour ce moment") + detail;
         scheduleTarget_ = {};
         return;
     }
-    scheduleStatus_ = L"Active : " + Utf8ToWide(decision.reason) + detail;
+    scheduleStatus_ = TrW(L"Active : ") + Utf8ToWide(decision.reason) + detail;
     if (force || !(decision.wallpaper == scheduleTarget_)) {
         scheduleTarget_ = decision.wallpaper;
         log::Info(L"Planification ({}) : {}", Utf8ToWide(decision.reason), decision.wallpaper.source.wstring());
@@ -1500,8 +1524,8 @@ void Application::ImportFromCommandLine() {
         panel_->SelectTab(L"bibliotheque");
         SetForegroundWindow(panel_->Window());
     }
-    tray_.ShowNotification(kProductName, ok ? L"Fond importé dans la bibliothèque : " + file.filename().wstring()
-                                            : L"Import impossible : " + error);
+    tray_.ShowNotification(kProductName, ok ? TrW(L"Fond importé dans la bibliothèque : ") + file.filename().wstring()
+                                            : TrW(L"Import impossible : ") + error);
 }
 
 void Application::OpenControlPanel() {
@@ -1535,8 +1559,7 @@ void Application::CloseControlPanel() {
     log::Info(L"Interface fermee (l'application reste dans la zone de notification)");
     if (!trayHintShown_) {
         trayHintShown_ = true;
-        tray_.ShowNotification(kProductName, L"WallEnginePaper continue de tourner ici. Cliquez sur l'icône "
-                                             L"pour rouvrir la bibliothèque.");
+        tray_.ShowNotification(kProductName, TrW(L"WallEnginePaper continue de tourner ici. Cliquez sur l'icône pour rouvrir la bibliothèque."));
     }
 }
 
@@ -1550,7 +1573,7 @@ void Application::RenderControlPanel() {
 }
 
 void Application::UpdateTrayTooltip() {
-    const std::wstring profile = effective_.profile.empty() ? std::wstring() : L" · profil " + Utf8ToWide(effective_.profile);
+    const std::wstring profile = effective_.profile.empty() ? std::wstring() : TrW(L" · profil ") + Utf8ToWide(effective_.profile);
     tray_.SetTooltip(std::format(L"{} – {}{}", kProductName, StatusText(), profile));
 }
 
@@ -1610,33 +1633,33 @@ void Application::ShowTrayMenu() {
         AppendMenuW(fpsMenu, MF_STRING | (config.fpsLimit == fps ? MF_CHECKED : 0u), kCmdFpsBase + fps,
                     std::format(L"{} FPS", fps).c_str());
     }
-    AppendMenuW(menu, MF_STRING, kCmdOpen, L"Ouvrir WallEnginePaper");
+    AppendMenuW(menu, MF_STRING, kCmdOpen, TrW(L"Ouvrir WallEnginePaper").c_str());
     SetMenuDefaultItem(menu, kCmdOpen, FALSE);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kCmdPause, manualPause ? L"Reprendre" : L"Pause");
-    AppendMenuW(menu, MF_STRING | (config.audio.muted ? MF_CHECKED : 0u), kCmdMute, L"Muet");
-    AppendMenuW(menu, MF_STRING, kCmdNext, L"Fond suivant");
-    AppendMenuW(menu, MF_STRING, kCmdPrevious, L"Fond précédent");
-    AppendMenuW(menu, MF_STRING | (config.schedule.enabled ? MF_CHECKED : 0u), kCmdSchedule, L"Planification");
+    AppendMenuW(menu, MF_STRING, kCmdPause, (manualPause ? TrW(L"Reprendre") : TrW(L"Pause")).c_str());
+    AppendMenuW(menu, MF_STRING | (config.audio.muted ? MF_CHECKED : 0u), kCmdMute, TrW(L"Muet").c_str());
+    AppendMenuW(menu, MF_STRING, kCmdNext, TrW(L"Fond suivant").c_str());
+    AppendMenuW(menu, MF_STRING, kCmdPrevious, TrW(L"Fond précédent").c_str());
+    AppendMenuW(menu, MF_STRING | (config.schedule.enabled ? MF_CHECKED : 0u), kCmdSchedule, TrW(L"Planification").c_str());
     HMENU profileMenu = CreatePopupMenu();
     AppendMenuW(profileMenu, MF_STRING | (config.profiles.active.empty() ? MF_CHECKED : 0u), kCmdNoProfile,
-                L"Aucun (réglages de base)");
+                TrW(L"Aucun (réglages de base)").c_str());
     for (size_t i = 0; i < config.profiles.profiles.size() && i < 100; ++i) {
         const Profile& profile = config.profiles.profiles[i];
         std::wstring label = Utf8ToWide(profile.name);
         if (effective_.profile == profile.name && config.profiles.active != profile.name) {
-            label += L"  (automatique)";
+            label += TrW(L"  (automatique)");
         }
         AppendMenuW(profileMenu, MF_STRING | (config.profiles.active == profile.name ? MF_CHECKED : 0u),
                     kCmdProfileBase + i, label.c_str());
     }
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(profileMenu), L"Profil");
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(profileMenu), TrW(L"Profil").c_str());
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING | (config.layout == LayoutMode::Span ? MF_CHECKED : 0u), kCmdSpan,
-                L"Étendre sur tous les écrans");
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(fpsMenu), L"Limite d'images par seconde");
+                TrW(L"Étendre sur tous les écrans").c_str());
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(fpsMenu), TrW(L"Limite d'images par seconde").c_str());
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kCmdQuit, L"Quitter");
+    AppendMenuW(menu, MF_STRING, kCmdQuit, TrW(L"Quitter").c_str());
 
     POINT cursor{};
     GetCursorPos(&cursor);

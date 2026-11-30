@@ -10,6 +10,7 @@
 
 #include "config/ConfigManager.h"
 #include "control/Scheduler.h"
+#include "i18n/I18n.h"
 #include "core/Paths.h"
 #include "core/StringUtil.h"
 #include "library/Library.h"
@@ -51,10 +52,10 @@ bool HasTexture(ImTextureID id) {
 
 const char* TypeLabel(WallpaperType type) {
     switch (type) {
-    case WallpaperType::Shader: return "Shader";
-    case WallpaperType::Video: return "Vidéo";
-    case WallpaperType::Web: return "Web";
-    case WallpaperType::Scene: return "Image";
+    case WallpaperType::Shader: return Tr("Shader");
+    case WallpaperType::Video: return Tr("Vidéo");
+    case WallpaperType::Web: return Tr("Web");
+    case WallpaperType::Scene: return Tr("Image");
     }
     return "";
 }
@@ -245,9 +246,9 @@ void ControlPanelViews::DrawHeader() {
                                   ImVec2(0, 0), ImVec2(1, 1), IM_COL32_WHITE, 10 * s);
     }
     ImGui::PushFont(fonts_.heading);
-    const ImVec2 titleSize = ImGui::CalcTextSize("WallEnginePaper");
+    const ImVec2 titleSize = ImGui::CalcTextSize(Tr("WallEnginePaper"));
     drawList->AddText(ImVec2(logoPos.x + logoSize + 12 * s, origin.y + (height - titleSize.y) * 0.5f),
-                      ToU32(color::kText), "WallEnginePaper");
+                      ToU32(color::kText), Tr("WallEnginePaper"));
     ImGui::PopFont();
 
     // Onglets
@@ -268,7 +269,7 @@ void ControlPanelViews::DrawHeader() {
     float x = logoPos.x + logoSize + 12 * s + titleSize.x + 36 * s;
     for (const auto& def : kTabs) {
         ImGui::SetCursorScreenPos(ImVec2(x, origin.y + (height - tabHeight) * 0.5f));
-        const std::string label = WithIcon(def.glyph, def.label);
+        const std::string label = WithIcon(def.glyph, Tr(def.label));
         const bool active = tab_ == def.tab;
         ImGui::PushStyleColor(ImGuiCol_Button, active ? ToU32(color::kAccent, 0.22f) : ToU32(color::kPanel, 0.0f));
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ToU32(color::kAccent, 0.32f));
@@ -284,8 +285,8 @@ void ControlPanelViews::DrawHeader() {
     // Etat + commandes rapides (alignes a droite)
     const bool manualPause = services_.IsManuallyPaused();
     const bool muted = services_.Config().Data().audio.muted;
-    const std::string pauseLabel = manualPause ? WithIcon(icon::kPlay, "Reprendre") : WithIcon(icon::kPause, "Pause");
-    const std::string nextLabel = WithIcon(icon::kNext, "Fond suivant");
+    const std::string pauseLabel = manualPause ? WithIcon(icon::kPlay, Tr("Reprendre")) : WithIcon(icon::kPause, Tr("Pause"));
+    const std::string nextLabel = WithIcon(icon::kNext, Tr("Fond suivant"));
     const std::string muteLabel = std::string(muted ? icon::kMute : icon::kVolume) + "##mute";
     const ImGuiStyle& style = ImGui::GetStyle();
     const float pauseWidth = ImGui::CalcTextSize(pauseLabel.c_str()).x + style.FramePadding.x * 2;
@@ -293,7 +294,7 @@ void ControlPanelViews::DrawHeader() {
     const float muteWidth = ImGui::GetFrameHeight();
     std::string status = U8(services_.StatusText());
     if (services_.IsRendering()) {
-        status += std::format(" · {:.0f} FPS", services_.MeasuredFps());
+        status += TrFormat(" · {:.0f} FPS", services_.MeasuredFps());
     }
     ImGui::PushFont(fonts_.caption);
     const ImVec2 statusSize = ImGui::CalcTextSize(status.c_str());
@@ -310,16 +311,16 @@ void ControlPanelViews::DrawHeader() {
     ImGui::SetCursorScreenPos(ImVec2(right, buttonY));
     if (ImGui::Button(nextLabel.c_str())) {
         services_.NextWallpaper();
-        Toast("Fond suivant");
+        Toast(Tr("Fond suivant"));
     }
     right -= muteWidth + 8 * s;
     ImGui::SetCursorScreenPos(ImVec2(right, buttonY));
     if (muted ? AccentButton(muteLabel.c_str(), ImVec2(muteWidth, 0))
               : ImGui::Button(muteLabel.c_str(), ImVec2(muteWidth, 0))) {
         services_.SetMuted(!muted);
-        Toast(muted ? "Son réactivé" : "Son coupé");
+        Toast(muted ? Tr("Son réactivé") : Tr("Son coupé"));
     }
-    ImGui::SetItemTooltip(muted ? "Réactiver le son des fonds" : "Couper le son des fonds");
+    ImGui::SetItemTooltip(muted ? Tr("Réactiver le son des fonds") : Tr("Couper le son des fonds"));
 
     const float statusX = right - statusSize.x - 30 * s;
     if (statusX > x + 10 * s) {
@@ -382,14 +383,14 @@ const LibraryItem* ControlPanelViews::SelectedItem() const {
 
 std::string ControlPanelViews::MonitorLabel(const std::string& monitorId) const {
     if (monitorId.empty() || monitorId == kSpanMonitorId) {
-        return "tous les écrans";
+        return Tr("tous les écrans");
     }
     for (const auto& monitor : monitors_) {
         if (monitor.info.id == monitorId) {
-            return std::format("l'écran {}", monitor.number);
+            return TrFormat("l'écran {}", monitor.number);
         }
     }
-    return "l'écran";
+    return Tr("l'écran");
 }
 
 std::vector<std::string> ControlPanelViews::ScreensShowing(const LibraryItem& item) const {
@@ -400,7 +401,7 @@ std::vector<std::string> ControlPanelViews::ScreensShowing(const LibraryItem& it
             continue;
         }
         if (surface.monitorId == kSpanMonitorId) {
-            labels.emplace_back("Tous");
+            labels.emplace_back(Tr("Tous"));
             continue;
         }
         for (const auto& monitor : monitors_) {
@@ -414,7 +415,7 @@ std::vector<std::string> ControlPanelViews::ScreensShowing(const LibraryItem& it
 
 void ControlPanelViews::Apply(const LibraryItem& item, const std::string& monitorId) {
     services_.ApplyWallpaper(item, monitorId);
-    Toast(std::format("« {} » appliqué à {}", U8(item.title), MonitorLabel(monitorId)));
+    Toast(TrFormat("« {} » appliqué à {}", U8(item.title), MonitorLabel(monitorId)));
 }
 
 void ControlPanelViews::DrawLibrary(float deltaSeconds) {
@@ -428,10 +429,10 @@ void ControlPanelViews::DrawLibrary(float deltaSeconds) {
     const std::vector<const LibraryItem*> items = FilteredItems();
     ImGui::BeginChild("##library_grid");
     if (services_.GetLibrary().Items().empty()) {
-        DimText("La bibliothèque est vide. Importez un fond (.hlsl, vidéo, page web, image) ou ajoutez un dossier "
-                "dans les Paramètres.");
+        DimText(Tr("La bibliothèque est vide. Importez un fond (.hlsl, vidéo, page web, image) ou ajoutez un dossier "
+                "dans les Paramètres."));
     } else if (items.empty()) {
-        DimText("Aucun fond ne correspond à la recherche.");
+        DimText(Tr("Aucun fond ne correspond à la recherche."));
     } else {
         DrawLibraryGrid(items);
     }
@@ -457,7 +458,7 @@ void ControlPanelViews::DrawLibraryToolbar() {
     };
 
     const float rightEdge = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
-    const std::string hint = WithIcon(icon::kSearch, "Rechercher un fond…");
+    const std::string hint = WithIcon(icon::kSearch, Tr("Rechercher un fond…"));
     ImGui::SetNextItemWidth(std::min(300.0f * s, ImGui::GetContentRegionAvail().x * 0.35f));
     ImGui::InputTextWithHint("##search", hint.c_str(), search_, sizeof(search_));
 
@@ -467,11 +468,11 @@ void ControlPanelViews::DrawLibraryToolbar() {
         long long count;
     };
     const FilterDef filters[] = {
-        {Filter::All, "Tous", static_cast<long long>(library.Items().size())},
-        {Filter::Shader, "Shaders", countOf(WallpaperType::Shader)},
-        {Filter::Video, "Vidéos", countOf(WallpaperType::Video)},
-        {Filter::Web, "Web", countOf(WallpaperType::Web)},
-        {Filter::Scene, "Images", countOf(WallpaperType::Scene)},
+        {Filter::All, Tr("Tous"), static_cast<long long>(library.Items().size())},
+        {Filter::Shader, Tr("Shaders"), countOf(WallpaperType::Shader)},
+        {Filter::Video, Tr("Vidéos"), countOf(WallpaperType::Video)},
+        {Filter::Web, Tr("Web"), countOf(WallpaperType::Web)},
+        {Filter::Scene, Tr("Images"), countOf(WallpaperType::Scene)},
     };
     for (const auto& def : filters) {
         ImGui::SameLine(0, 8 * s);
@@ -481,7 +482,7 @@ void ControlPanelViews::DrawLibraryToolbar() {
         }
     }
 
-    const std::string importLabel = WithIcon(icon::kImport, "Importer…");
+    const std::string importLabel = WithIcon(icon::kImport, Tr("Importer…"));
     const std::string refreshLabel = std::string(icon::kRefresh) + "##refresh";
     const ImGuiStyle& style = ImGui::GetStyle();
     const float buttonsWidth = ImGui::CalcTextSize(importLabel.c_str()).x + ImGui::GetFrameHeight() +
@@ -496,9 +497,9 @@ void ControlPanelViews::DrawLibraryToolbar() {
         if (const auto file = PickWallpaperFile(owner_)) {
             std::wstring error;
             if (services_.ImportIntoLibrary(*file, error)) {
-                Toast("Fond importé dans la bibliothèque");
+                Toast(Tr("Fond importé dans la bibliothèque"));
             } else {
-                Toast("Import impossible : " + U8(error));
+                Toast(Tr("Import impossible : ") + U8(error));
             }
         }
     }
@@ -507,9 +508,9 @@ void ControlPanelViews::DrawLibraryToolbar() {
         services_.RescanLibrary();
         RetireAllThumbnails();
         previewId_.clear();
-        Toast("Bibliothèque actualisée");
+        Toast(Tr("Bibliothèque actualisée"));
     }
-    ImGui::SetItemTooltip("Actualiser la bibliothèque");
+    ImGui::SetItemTooltip(Tr("Actualiser la bibliothèque"));
     ImGui::Dummy(ImVec2(0, 4 * s));
 }
 
@@ -519,15 +520,15 @@ void ControlPanelViews::DrawCardContextMenu(const LibraryItem& item) {
     }
     ImGui::BeginDisabled(!item.supported);
     if (services_.Config().Data().layout == LayoutMode::Span) {
-        if (ImGui::MenuItem("Appliquer (étendu sur tous les écrans)")) {
+        if (ImGui::MenuItem(Tr("Appliquer (étendu sur tous les écrans)"))) {
             Apply(item, "");
         }
     } else {
-        if (ImGui::MenuItem("Appliquer à tous les écrans")) {
+        if (ImGui::MenuItem(Tr("Appliquer à tous les écrans"))) {
             Apply(item, "");
         }
         for (const auto& monitor : monitors_) {
-            const std::string label = "Appliquer à " + U8(monitor.label);
+            const std::string label = Tr("Appliquer à ") + U8(monitor.label);
             if (ImGui::MenuItem(label.c_str())) {
                 Apply(item, monitor.info.id);
             }
@@ -535,13 +536,13 @@ void ControlPanelViews::DrawCardContextMenu(const LibraryItem& item) {
     }
     ImGui::EndDisabled();
     ImGui::Separator();
-    if (item.type == WallpaperType::Shader && ImGui::MenuItem("Modifier dans l'éditeur")) {
+    if (item.type == WallpaperType::Shader && ImGui::MenuItem(Tr("Modifier dans l'éditeur"))) {
         OpenInEditor(item);
     }
-    if (ImGui::MenuItem("Exporter en paquet .wep…")) {
+    if (ImGui::MenuItem(Tr("Exporter en paquet .wep…"))) {
         ExportItem(item);
     }
-    if (ImGui::MenuItem("Ouvrir l'emplacement du fichier")) {
+    if (ImGui::MenuItem(Tr("Ouvrir l'emplacement du fichier"))) {
         OpenInShell(item.source.parent_path());
     }
     ImGui::EndPopup();
@@ -601,7 +602,7 @@ void ControlPanelViews::DrawLibraryGrid(const std::vector<const LibraryItem*>& i
             ImGui::PushFont(fonts_.caption);
             if (!item.supported) {
                 drawList->AddRectFilled(p0, imageMax, IM_COL32(0, 0, 0, 120), rounding, ImDrawFlags_RoundCornersTop);
-                const char* soon = "Bientôt";
+                const char* soon = Tr("Bientôt");
                 const float soonWidth = ImGui::CalcTextSize(soon).x + 16 * s;
                 DrawPill(drawList, ImVec2(imageMax.x - soonWidth - 8 * s, p0.y + 8 * s), soon,
                          ToU32(color::kWarning, 0.9f), IM_COL32(20, 16, 8, 255), 8 * s, 3 * s);
@@ -622,7 +623,7 @@ void ControlPanelViews::DrawLibraryGrid(const std::vector<const LibraryItem*>& i
             drawList->AddText(ImVec2(p0.x + 12 * s, imageMax.y + 33 * s), ToU32(TypeColor(item.type), 0.9f),
                               typeText.c_str());
             if (item.userImported) {
-                const char* imported = "Importé";
+                const char* imported = Tr("Importé");
                 drawList->AddText(ImVec2(p1.x - ImGui::CalcTextSize(imported).x - 12 * s, imageMax.y + 33 * s),
                                   ToU32(color::kTextDim), imported);
             }
@@ -732,7 +733,7 @@ bool ControlPanelViews::DrawParameter(const ParamDescriptor& desc, ParamValue& v
         } else if (const auto* f = std::get_if<float>(&value)) {
             enabled = *f > 0.5f;
         }
-        if (ImGui::Checkbox(desc.label.c_str(), &enabled)) {
+        if (ImGui::Checkbox(Tr(desc.label.c_str()), &enabled)) {
             value = enabled;
             return true;
         }
@@ -741,7 +742,7 @@ bool ControlPanelViews::DrawParameter(const ParamDescriptor& desc, ParamValue& v
 
     ImGui::PushFont(fonts_.caption);
     ImGui::PushStyleColor(ImGuiCol_Text, color::kTextDim);
-    ImGui::TextUnformatted(desc.label.c_str());
+    ImGui::TextUnformatted(Tr(desc.label.c_str()));
     ImGui::PopStyleColor();
     ImGui::PopFont();
     ImGui::SetNextItemWidth(-FLT_MIN);
@@ -753,10 +754,10 @@ bool ControlPanelViews::DrawParameter(const ParamDescriptor& desc, ParamValue& v
         }
         index = std::clamp(index, 0, std::max(0, static_cast<int>(desc.options.size()) - 1));
         bool changed = false;
-        const char* current = desc.options.empty() ? "" : desc.options[static_cast<size_t>(index)].c_str();
+        const char* current = desc.options.empty() ? "" : Tr(desc.options[static_cast<size_t>(index)].c_str());
         if (ImGui::BeginCombo("##choice", current)) {
             for (size_t i = 0; i < desc.options.size(); ++i) {
-                if (ImGui::Selectable(desc.options[i].c_str(), static_cast<int>(i) == index)) {
+                if (ImGui::Selectable(Tr(desc.options[i].c_str()), static_cast<int>(i) == index)) {
                     value = static_cast<float>(i);
                     changed = true;
                 }
@@ -839,8 +840,8 @@ void ControlPanelViews::ImportFiles(const std::vector<std::filesystem::path>& fi
         }
     }
     tab_ = Tab::Library;
-    Toast(lastError.empty() ? std::format("{} fond(s) importé(s)", imported)
-                            : std::format("{} fond(s) importé(s) · {}", imported, U8(lastError)));
+    Toast(lastError.empty() ? TrFormat("{} fond(s) importé(s)", imported)
+                            : TrFormat("{} fond(s) importé(s) · {}", imported, U8(lastError)));
 }
 
 std::filesystem::path ControlPanelViews::WritePreview(const LibraryItem& item) {
@@ -869,9 +870,9 @@ void ControlPanelViews::ExportItem(const LibraryItem& item) {
     }
     std::wstring error;
     if (services_.ExportPackage(item, *destination, WritePreview(item), error)) {
-        Toast("Paquet exporté : " + U8(destination->filename().wstring()));
+        Toast(Tr("Paquet exporté : ") + U8(destination->filename().wstring()));
     } else {
-        Toast("Export impossible : " + U8(error));
+        Toast(Tr("Export impossible : ") + U8(error));
     }
 }
 
@@ -887,11 +888,11 @@ void ControlPanelViews::OpenInEditor(const LibraryItem& item) {
 void ControlPanelViews::DrawEffects(const LibraryItem& item) {
     const float s = scale_;
     ImGui::Spacing();
-    if (!ImGui::CollapsingHeader("Effets et interaction")) {
+    if (!ImGui::CollapsingHeader(Tr("Effets et interaction"))) {
         return;
     }
     if (item.type == WallpaperType::Web) {
-        DimText("Les fonds web s'affichent eux-mêmes (WebView2) : effets, particules et interaction ne s'y appliquent pas.");
+        DimText(Tr("Les fonds web s'affichent eux-mêmes (WebView2) : effets, particules et interaction ne s'y appliquent pas."));
         return;
     }
     AppConfig& config = services_.Config().Data();
@@ -908,7 +909,7 @@ void ControlPanelViews::DrawEffects(const LibraryItem& item) {
 
     static constexpr const char* kEffectLabels[kEffectCount] = {"Aberration chromatique", "Flou", "Bloom",
                                                                 "Vignettage", "Grain film", "Lignes de balayage"};
-    ImGui::SeparatorText("Post-effets (dans l'ordre d'application)");
+    ImGui::SeparatorText(Tr("Post-effets (dans l'ordre d'application)"));
     int moveFrom = -1;
     int moveTo = -1;
     for (size_t i = 0; i < kEffectCount; ++i) {
@@ -931,7 +932,7 @@ void ControlPanelViews::DrawEffects(const LibraryItem& item) {
         ImGui::SameLine();
         ImGui::SetNextItemWidth(-FLT_MIN);
         float value = effects.strength[index] * 100.0f;
-        const std::string format = std::string(kEffectLabels[index]) + (value <= 0.0f ? " : désactivé" : " : %.0f %%");
+        const std::string format = std::string(Tr(kEffectLabels[index])) + (value <= 0.0f ? Tr(" : désactivé") : " : %.0f %%");
         if (ImGui::SliderFloat("##strength", &value, 0.0f, 100.0f, format.c_str())) {
             effects.strength[index] = std::clamp(value / 100.0f, 0.0f, 1.0f);
             changed = true;
@@ -944,12 +945,16 @@ void ControlPanelViews::DrawEffects(const LibraryItem& item) {
         changed = committed = true;
     }
 
-    ImGui::SeparatorText("Particules");
+    ImGui::SeparatorText(Tr("Particules"));
     static constexpr const char* kOverlayLabels[kOverlayCount] = {"Aucune", "Pluie sur vitre", "Neige", "Lucioles",
                                                                   "Poussière"};
     int overlay = static_cast<int>(effects.overlay);
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::Combo("##overlay", &overlay, kOverlayLabels, static_cast<int>(kOverlayCount))) {
+    const char* overlayItems[kOverlayCount];
+    for (size_t i = 0; i < kOverlayCount; ++i) {
+        overlayItems[i] = Tr(kOverlayLabels[i]);
+    }
+    if (ImGui::Combo("##overlay", &overlay, overlayItems, static_cast<int>(kOverlayCount))) {
         effects.overlay = static_cast<OverlayType>(overlay);
         changed = committed = true;
     }
@@ -968,20 +973,20 @@ void ControlPanelViews::DrawEffects(const LibraryItem& item) {
         percent("##Réaction à la souris", effects.overlayMouse);
     }
 
-    ImGui::SeparatorText("Souris");
-    if (ImGui::Checkbox("Ondulations au clic sur le bureau", &effects.ripples)) {
+    ImGui::SeparatorText(Tr("Souris"));
+    if (ImGui::Checkbox(Tr("Ondulations au clic sur le bureau"), &effects.ripples)) {
         changed = committed = true;
     }
     if (effects.ripples) {
         float strength = effects.rippleStrength * 100.0f;
         ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::SliderFloat("##ripple_strength", &strength, 0.0f, 100.0f, "Amplitude : %.0f %%")) {
+        if (ImGui::SliderFloat("##ripple_strength", &strength, 0.0f, 100.0f, Tr("Amplitude : %.0f %%"))) {
             effects.rippleStrength = std::clamp(strength / 100.0f, 0.0f, 1.0f);
             changed = true;
         }
         committed |= ImGui::IsItemDeactivatedAfterEdit();
     }
-    if (ImGui::Checkbox("Traînée derrière le curseur", &effects.trail)) {
+    if (ImGui::Checkbox(Tr("Traînée derrière le curseur"), &effects.trail)) {
         changed = committed = true;
     }
     if (effects.trail) {
@@ -991,7 +996,7 @@ void ControlPanelViews::DrawEffects(const LibraryItem& item) {
         }
         committed |= ImGui::IsItemDeactivatedAfterEdit();
     }
-    DimText("Sans aucun effet, le fond est dessiné directement : aucun coût. Cliquez dans l'aperçu pour essayer.");
+    DimText(Tr("Sans aucun effet, le fond est dessiné directement : aucun coût. Cliquez dans l'aperçu pour essayer."));
 
     if (changed) {
         // L'apercu suit en direct ; l'ecran et config.json a la fin du geste (pas a chaque pixel de glisser).
@@ -1004,11 +1009,11 @@ void ControlPanelViews::DrawEffects(const LibraryItem& item) {
         services_.SetWallpaperEffects(item, effects);
     }
     ImGui::Spacing();
-    if (ImGui::Button(WithIcon(icon::kReset, "Réinitialiser les effets").c_str(), ImVec2(-FLT_MIN, 0))) {
+    if (ImGui::Button(WithIcon(icon::kReset, Tr("Réinitialiser les effets")).c_str(), ImVec2(-FLT_MIN, 0))) {
         services_.ResetWallpaperEffects(item);
         previewRipples_.Clear();
         previewTrail_.Clear();
-        Toast("Effets réinitialisés");
+        Toast(Tr("Effets réinitialisés"));
     }
 }
 
@@ -1021,7 +1026,7 @@ void ControlPanelViews::DrawParameters(const LibraryItem& item) {
             ImGui::TextWrapped("%s  %s", icon::kWarning, U8(previewError_).c_str());
             ImGui::PopStyleColor();
         } else if (item.type == WallpaperType::Web && item.supported) {
-            DimText("Les réglages de ce fond web apparaissent ici une fois qu'il est affiché sur un écran.");
+            DimText(Tr("Les réglages de ce fond web apparaissent ici une fois qu'il est affiché sur un écran."));
         }
         return;
     }
@@ -1029,7 +1034,7 @@ void ControlPanelViews::DrawParameters(const LibraryItem& item) {
     if (descriptors.empty()) {
         return;
     }
-    ImGui::SeparatorText("Réglages");
+    ImGui::SeparatorText(Tr("Réglages"));
     const ParamMap values = backend->ParameterValues();
     for (const auto& desc : descriptors) {
         ImGui::PushID(desc.name.c_str());
@@ -1049,12 +1054,12 @@ void ControlPanelViews::DrawParameters(const LibraryItem& item) {
         ImGui::PopID();
     }
     ImGui::Spacing();
-    const std::string resetLabel = WithIcon(icon::kReset, "Réinitialiser les réglages");
+    const std::string resetLabel = WithIcon(icon::kReset, Tr("Réinitialiser les réglages"));
     if (ImGui::Button(resetLabel.c_str(), ImVec2(-FLT_MIN, 0))) {
         services_.ResetWallpaperParameters(item);
         previewId_.clear();
         InvalidateThumbnail(item.id);
-        Toast("Réglages réinitialisés");
+        Toast(Tr("Réglages réinitialisés"));
     }
 }
 
@@ -1062,7 +1067,7 @@ void ControlPanelViews::DrawDetails(float deltaSeconds) {
     const float s = scale_;
     const LibraryItem* item = SelectedItem();
     if (!item) {
-        DimText("Sélectionnez un fond pour voir son aperçu en direct et ses réglages.");
+        DimText(Tr("Sélectionnez un fond pour voir son aperçu en direct et ses réglages."));
         return;
     }
     EnsurePreview(*item);
@@ -1109,7 +1114,7 @@ void ControlPanelViews::DrawDetails(float deltaSeconds) {
         drawList->AddImageRounded(ToTextureId(previewTarget_.srv.Get()), p0, p1, ImVec2(0, 0), ImVec2(1, 1),
                                   IM_COL32_WHITE, rounding);
         ImGui::PushFont(fonts_.caption);
-        DrawPill(drawList, p0 + ImVec2(8 * s, height - 26 * s), "●  Aperçu en direct", IM_COL32(0, 0, 0, 150),
+        DrawPill(drawList, p0 + ImVec2(8 * s, height - 26 * s), Tr("●  Aperçu en direct"), IM_COL32(0, 0, 0, 150),
                  ToU32(color::kSuccess), 8 * s, 3 * s);
         ImGui::PopFont();
     } else if (const ImTextureID texture = ThumbnailFor(*item); HasTexture(texture)) {
@@ -1152,12 +1157,12 @@ void ControlPanelViews::DrawDetails(float deltaSeconds) {
     const bool span = services_.Config().Data().layout == LayoutMode::Span;
     if (span) {
         targetMonitor_.clear();
-        DimText("Mode étendu : le fond couvre tous les écrans.");
+        DimText(Tr("Mode étendu : le fond couvre tous les écrans."));
     } else {
         ImGui::PushFont(fonts_.caption);
-        ImGui::TextDisabled("Afficher sur");
+        ImGui::TextDisabled(Tr("Afficher sur"));
         ImGui::PopFont();
-        std::string current = "Tous les écrans";
+        std::string current = Tr("Tous les écrans");
         for (const auto& monitor : monitors_) {
             if (monitor.info.id == targetMonitor_) {
                 current = U8(monitor.label);
@@ -1165,7 +1170,7 @@ void ControlPanelViews::DrawDetails(float deltaSeconds) {
         }
         ImGui::SetNextItemWidth(-FLT_MIN);
         if (ImGui::BeginCombo("##target", current.c_str())) {
-            if (ImGui::Selectable("Tous les écrans", targetMonitor_.empty())) {
+            if (ImGui::Selectable(Tr("Tous les écrans"), targetMonitor_.empty())) {
                 targetMonitor_.clear();
             }
             for (const auto& monitor : monitors_) {
@@ -1178,7 +1183,7 @@ void ControlPanelViews::DrawDetails(float deltaSeconds) {
     }
 
     ImGui::BeginDisabled(!item->supported);
-    const std::string applyLabel = WithIcon(icon::kCheck, "Appliquer le fond");
+    const std::string applyLabel = WithIcon(icon::kCheck, Tr("Appliquer le fond"));
     if (AccentButton(applyLabel.c_str(), ImVec2(-FLT_MIN, 40 * s))) {
         Apply(*item, targetMonitor_);
     }
@@ -1188,17 +1193,17 @@ void ControlPanelViews::DrawDetails(float deltaSeconds) {
     if (!screens.empty()) {
         std::string shown;
         for (const auto& screen : screens) {
-            shown += (shown.empty() ? "" : ", ") + (screen == "Tous" ? std::string("tous les écrans") : "écran " + screen);
+            shown += (shown.empty() ? "" : ", ") + (screen == Tr("Tous") ? std::string(Tr("tous les écrans")) : Tr("écran ") + screen);
         }
         ImGui::PushFont(fonts_.caption);
         ImGui::PushStyleColor(ImGuiCol_Text, color::kSuccess);
-        ImGui::TextWrapped("%s  Affiché sur : %s", icon::kCheck, shown.c_str());
+        ImGui::TextWrapped("%s  %s", icon::kCheck, TrFormat("Affiché sur : {}", shown).c_str());
         ImGui::PopStyleColor();
         ImGui::PopFont();
     }
 
     if (item->type == WallpaperType::Shader) {
-        if (ImGui::Button(WithIcon(icon::kCode, "Modifier dans l'éditeur").c_str(), ImVec2(-FLT_MIN, 0))) {
+        if (ImGui::Button(WithIcon(icon::kCode, Tr("Modifier dans l'éditeur")).c_str(), ImVec2(-FLT_MIN, 0))) {
             OpenInEditor(*item);
         }
     }
@@ -1308,22 +1313,22 @@ void ControlPanelViews::DrawScreens() {
     const bool span = config.layout == LayoutMode::Span;
 
     ImGui::PushFont(fonts_.heading);
-    ImGui::TextUnformatted("Disposition des écrans");
+    ImGui::TextUnformatted(Tr("Disposition des écrans"));
     ImGui::PopFont();
-    DimText("Choisissez un fond différent pour chaque écran, ou un seul fond étendu sur l'ensemble de vos écrans.");
+    DimText(Tr("Choisissez un fond différent pour chaque écran, ou un seul fond étendu sur l'ensemble de vos écrans."));
     ImGui::Spacing();
-    if (PillButton(WithIcon(icon::kMonitor, "Un fond par écran").c_str(), !span)) {
+    if (PillButton(WithIcon(icon::kMonitor, Tr("Un fond par écran")).c_str(), !span)) {
         services_.SetLayout(LayoutMode::PerMonitor);
     }
     ImGui::SameLine();
-    if (PillButton(WithIcon(icon::kSpan, "Étendre sur tous les écrans").c_str(), span)) {
+    if (PillButton(WithIcon(icon::kSpan, Tr("Étendre sur tous les écrans")).c_str(), span)) {
         services_.SetLayout(LayoutMode::Span);
     }
     ImGui::Spacing();
     ImGui::Spacing();
 
     if (monitors_.empty()) {
-        DimText("Aucun écran détecté.");
+        DimText(Tr("Aucun écran détecté."));
         return;
     }
     if (selectedMonitor_.empty() ||
@@ -1392,7 +1397,7 @@ void ControlPanelViews::DrawScreens() {
         const std::string name = Ellipsize(U8(monitor.info.friendlyName), z.x - a.x - 48 * s);
         drawList->AddText(a + ImVec2(34 * s, 10 * s), ToU32(color::kText, 0.85f), name.c_str());
         if (surface && surface->paused) {
-            DrawPill(drawList, ImVec2(a.x + 10 * s, z.y - 28 * s), surface->autoPaused ? "En pause (plein écran)" : "En pause",
+            DrawPill(drawList, ImVec2(a.x + 10 * s, z.y - 28 * s), surface->autoPaused ? Tr("En pause (plein écran)") : Tr("En pause"),
                      ToU32(color::kWarning, 0.9f), IM_COL32(20, 16, 8, 255), 8 * s, 3 * s);
         }
         ImGui::PopFont();
@@ -1426,25 +1431,25 @@ void ControlPanelViews::DrawScreens() {
     ImGui::TextUnformatted(U8(selected->label).c_str());
     ImGui::PopFont();
     const MonitorInfo& info = selected->info;
-    ImGui::TextDisabled("%d × %d px  ·  %u ppp (%.0f %%)  ·  position (%ld, %ld)%s", info.Width(), info.Height(),
-                        info.dpi, info.dpi / 96.0f * 100.0f, info.bounds.left, info.bounds.top,
-                        info.primary ? "  ·  écran principal" : "");
+    ImGui::TextDisabled("%d × %d px  ·  %u %s (%.0f %%)  ·  position (%ld, %ld)%s", info.Width(), info.Height(),
+                        info.dpi, Tr("ppp"), info.dpi / 96.0f * 100.0f, info.bounds.left, info.bounds.top,
+                        info.primary ? Tr("  ·  écran principal") : "");
     const LibraryItem* item = surface ? library.FindBySource(surface->source) : nullptr;
-    const std::string current = item ? U8(item->title) : (surface ? std::string("Shader de secours") : std::string("—"));
-    ImGui::Text("Fond actuel : %s", current.c_str());
+    const std::string current = item ? U8(item->title) : (surface ? std::string(Tr("Shader de secours")) : std::string("—"));
+    ImGui::Text(Tr("Fond actuel : %s"), current.c_str());
     if (surface && surface->paused) {
         ImGui::PushStyleColor(ImGuiCol_Text, color::kWarning);
-        ImGui::TextUnformatted(surface->autoPaused ? "En pause : une application plein écran recouvre cet écran."
-                                                   : "En pause");
+        ImGui::TextUnformatted(surface->autoPaused ? Tr("En pause : une application plein écran recouvre cet écran.")
+                                                   : Tr("En pause"));
         ImGui::PopStyleColor();
     }
     ImGui::Spacing();
-    const std::string changeLabel = WithIcon(icon::kLibrary, span ? "Changer le fond étendu" : "Changer le fond de cet écran");
+    const std::string changeLabel = WithIcon(icon::kLibrary, span ? Tr("Changer le fond étendu") : Tr("Changer le fond de cet écran"));
     if (AccentButton(changeLabel.c_str())) {
         targetMonitor_ = span ? std::string() : selected->info.id;
         tab_ = Tab::Library;
-        Toast(span ? std::string("Choisissez le fond à étendre sur tous les écrans")
-                   : std::format("Choisissez un fond pour l'écran {}", selected->number));
+        Toast(span ? std::string(Tr("Choisissez le fond à étendre sur tous les écrans"))
+                   : TrFormat("Choisissez un fond pour l'écran {}", selected->number));
     }
     ImGui::EndChild();
     ImGui::PopStyleVar();
@@ -1464,53 +1469,53 @@ void ControlPanelViews::DrawPlaylist() {
 
     ImGui::BeginChild("##playlist", ImVec2(std::min(820.0f * s, ImGui::GetContentRegionAvail().x), 0));
     ImGui::PushFont(fonts_.heading);
-    ImGui::TextUnformatted("Playlist");
+    ImGui::TextUnformatted(Tr("Playlist"));
     ImGui::PopFont();
-    DimText("Fait défiler automatiquement vos fonds d'écran préférés, sur chaque écran.");
+    DimText(Tr("Fait défiler automatiquement vos fonds d'écran préférés, sur chaque écran."));
     ImGui::Spacing();
 
-    if (ImGui::Checkbox("Activer la rotation automatique", &playlist.enabled)) {
+    if (ImGui::Checkbox(Tr("Activer la rotation automatique"), &playlist.enabled)) {
         changed = timingChanged = true;
     }
     ImGui::BeginDisabled(!playlist.enabled);
     int interval = static_cast<int>(playlist.intervalMinutes);
     ImGui::SetNextItemWidth(340 * s);
-    if (ImGui::SliderInt("Intervalle", &interval, 1, 240, "%d min")) {
+    if (ImGui::SliderInt(Tr("Intervalle"), &interval, 1, 240, "%d min")) {
         playlist.intervalMinutes = static_cast<uint32_t>(interval);
         changed = timingChanged = true;
     }
-    changed |= ImGui::Checkbox(WithIcon(icon::kShuffle, "Ordre aléatoire").c_str(), &playlist.shuffle);
-    changed |= ImGui::Checkbox("Changer de fond à chaque démarrage", &playlist.advanceOnStartup);
-    changed |= ImGui::Checkbox("Transition propre à la playlist", &playlist.customTransition);
+    changed |= ImGui::Checkbox(WithIcon(icon::kShuffle, Tr("Ordre aléatoire")).c_str(), &playlist.shuffle);
+    changed |= ImGui::Checkbox(Tr("Changer de fond à chaque démarrage"), &playlist.advanceOnStartup);
+    changed |= ImGui::Checkbox(Tr("Transition propre à la playlist"), &playlist.customTransition);
     if (playlist.customTransition) {
         ImGui::Indent();
         changed |= DrawTransitionSettings(playlist.transition, "playlist");
         ImGui::Unindent();
     } else {
-        DimText("La transition réglée dans Paramètres est utilisée.");
+        DimText(Tr("La transition réglée dans Paramètres est utilisée."));
     }
     if (playlist.enabled) {
         const double minutes = services_.MinutesUntilPlaylistChange();
         ImGui::PushStyleColor(ImGuiCol_Text, color::kAccent2);
-        ImGui::Text("%s  Prochain changement dans %.0f min", icon::kTimer, std::ceil(std::max(0.0, minutes)));
+        ImGui::Text("%s  %s", icon::kTimer, TrFormat("Prochain changement dans {:.0f} min", std::ceil(std::max(0.0, minutes))).c_str());
         ImGui::PopStyleColor();
     }
     ImGui::EndDisabled();
     ImGui::Spacing();
-    if (ImGui::Button(WithIcon(icon::kNext, "Fond suivant maintenant").c_str())) {
+    if (ImGui::Button(WithIcon(icon::kNext, Tr("Fond suivant maintenant")).c_str())) {
         services_.NextWallpaper();
         services_.RestartPlaylistTimer();
-        Toast("Fond suivant");
+        Toast(Tr("Fond suivant"));
     }
 
     ImGui::Spacing();
-    ImGui::SeparatorText("Fonds inclus");
-    DimText("Aucune sélection = toute la bibliothèque est utilisée.");
+    ImGui::SeparatorText(Tr("Fonds inclus"));
+    DimText(Tr("Aucune sélection = toute la bibliothèque est utilisée."));
     std::vector<std::string> selectedKeys;
     for (const auto& path : playlist.items) {
         selectedKeys.push_back(WallpaperSettingsKey(path));
     }
-    if (ImGui::SmallButton("Tout sélectionner")) {
+    if (ImGui::SmallButton(Tr("Tout sélectionner"))) {
         playlist.items.clear();
         for (const auto& item : services_.GetLibrary().Items()) {
             if (item.supported) {
@@ -1520,7 +1525,7 @@ void ControlPanelViews::DrawPlaylist() {
         changed = true;
     }
     ImGui::SameLine();
-    if (ImGui::SmallButton("Tout désélectionner")) {
+    if (ImGui::SmallButton(Tr("Tout désélectionner"))) {
         playlist.items.clear();
         changed = true;
     }
@@ -1587,7 +1592,7 @@ bool ControlPanelViews::OnKeyDown(unsigned int virtualKey) {
         const bool standalone = (virtualKey >= VK_F13 && virtualKey <= VK_F24) || virtualKey == VK_PAUSE ||
                                 (virtualKey >= VK_VOLUME_MUTE && virtualKey <= VK_MEDIA_PLAY_PAUSE);
         if (hotkey.modifiers == 0 && !standalone) {
-            Toast("Ajoutez Ctrl, Alt, Maj ou Win à la combinaison");
+            Toast(Tr("Ajoutez Ctrl, Alt, Maj ou Win à la combinaison"));
             return true;
         }
         hotkeys.keys[action] = hotkey;
@@ -1602,17 +1607,17 @@ void ControlPanelViews::DrawHotkeys() {
     HotkeySettings& hotkeys = services_.Config().Data().hotkeys;
     static constexpr const char* kNames[kHotkeyActionCount] = {"Fond suivant", "Fond précédent", "Pause / reprise",
                                                                "Muet", "Afficher / masquer la fenêtre"};
-    if (ImGui::Checkbox("Raccourcis clavier globaux", &hotkeys.enabled)) {
+    if (ImGui::Checkbox(Tr("Raccourcis clavier globaux"), &hotkeys.enabled)) {
         services_.ApplyHotkeys();
     }
     ImGui::BeginDisabled(!hotkeys.enabled);
     for (size_t i = 0; i < kHotkeyActionCount; ++i) {
         ImGui::PushID(static_cast<int>(i));
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(kNames[i]);
+        ImGui::TextUnformatted(Tr(kNames[i]));
         ImGui::SameLine(250 * s);
         const bool capturing = capturingHotkey_ == static_cast<int>(i);
-        const std::string label = capturing ? std::string("Appuyez sur une combinaison…")
+        const std::string label = capturing ? std::string(Tr("Appuyez sur une combinaison…"))
                                             : FormatHotkey(hotkeys.keys[i], true);
         if (capturing) {
             ImGui::PushStyleColor(ImGuiCol_Button, ToU32(color::kAccent, 0.45f));
@@ -1627,7 +1632,7 @@ void ControlPanelViews::DrawHotkeys() {
             ImGui::PopStyleColor();
         }
         ImGui::SameLine();
-        if (ImGui::SmallButton("Effacer") && !hotkeys.keys[i].Empty()) {
+        if (ImGui::SmallButton(Tr("Effacer")) && !hotkeys.keys[i].Empty()) {
             hotkeys.keys[i] = Hotkey{};
             services_.ApplyHotkeys();
         }
@@ -1636,7 +1641,7 @@ void ControlPanelViews::DrawHotkeys() {
         std::string duplicateOf;
         for (size_t j = 0; j < kHotkeyActionCount; ++j) {
             if (j != i && !hotkeys.keys[i].Empty() && hotkeys.keys[j] == hotkeys.keys[i]) {
-                duplicateOf = kNames[j];
+                duplicateOf = Tr(kNames[j]);
             }
         }
         if (!capturing && !duplicateOf.empty()) {
@@ -1648,13 +1653,13 @@ void ControlPanelViews::DrawHotkeys() {
         }
         ImGui::PopID();
     }
-    if (ImGui::SmallButton("Raccourcis par défaut")) {
+    if (ImGui::SmallButton(Tr("Raccourcis par défaut"))) {
         hotkeys.keys = HotkeySettings::DefaultHotkeys();
         services_.ApplyHotkeys();
     }
     ImGui::EndDisabled();
-    DimText(capturingHotkey_ >= 0 ? "Échap : annuler · Retour arrière : aucun raccourci"
-                                  : "Cliquez sur un raccourci pour le modifier. Ils fonctionnent même fenêtre fermée.");
+    DimText(capturingHotkey_ >= 0 ? Tr("Échap : annuler · Retour arrière : aucun raccourci")
+                                  : Tr("Cliquez sur un raccourci pour le modifier. Ils fonctionnent même fenêtre fermée."));
 }
 
 // --------------------------------------------------------------------------------------------- //
@@ -1663,7 +1668,7 @@ void ControlPanelViews::DrawHotkeys() {
 
 bool ControlPanelViews::WallpaperCombo(const char* id, WallpaperRef& ref) {
     const std::string key = ref.Empty() ? std::string() : WallpaperSettingsKey(ref.source);
-    std::string preview = ref.Empty() ? "Aucun" : U8(ref.source.filename().wstring());
+    std::string preview = ref.Empty() ? Tr("Aucun") : U8(ref.source.filename().wstring());
     for (const auto& item : services_.GetLibrary().Items()) {
         if (item.id == key) {
             preview = U8(item.title);
@@ -1672,7 +1677,7 @@ bool ControlPanelViews::WallpaperCombo(const char* id, WallpaperRef& ref) {
     bool changed = false;
     ImGui::SetNextItemWidth(300 * scale_);
     if (ImGui::BeginCombo(id, preview.c_str())) {
-        if (ImGui::Selectable("Aucun", ref.Empty())) {
+        if (ImGui::Selectable(Tr("Aucun"), ref.Empty())) {
             ref = WallpaperRef{};
             changed = true;
         }
@@ -1705,20 +1710,20 @@ void ControlPanelViews::DrawSchedule() {
     ScheduleSettings& schedule = services_.Config().Data().schedule;
     bool changed = false;
     ImGui::PushFont(fonts_.heading);
-    ImGui::TextUnformatted("Planification");
+    ImGui::TextUnformatted(Tr("Planification"));
     ImGui::PopFont();
-    DimText("Change de fond selon l'heure, le soleil ou le thème de Windows (prioritaire sur la playlist).");
+    DimText(Tr("Change de fond selon l'heure, le soleil ou le thème de Windows (prioritaire sur la playlist)."));
     ImGui::Spacing();
-    changed |= ImGui::Checkbox("Activer la planification", &schedule.enabled);
+    changed |= ImGui::Checkbox(Tr("Activer la planification"), &schedule.enabled);
     ImGui::SameLine();
     ImGui::TextDisabled("%s", U8(services_.ScheduleStatus()).c_str());
     ImGui::BeginDisabled(!schedule.enabled);
     int mode = static_cast<int>(schedule.mode);
-    changed |= ImGui::RadioButton("Plages horaires", &mode, 0);
+    changed |= ImGui::RadioButton(Tr("Plages horaires"), &mode, 0);
     ImGui::SameLine();
-    changed |= ImGui::RadioButton("Lever et coucher du soleil", &mode, 1);
+    changed |= ImGui::RadioButton(Tr("Lever et coucher du soleil"), &mode, 1);
     ImGui::SameLine();
-    changed |= ImGui::RadioButton("Thème clair / sombre de Windows", &mode, 2);
+    changed |= ImGui::RadioButton(Tr("Thème clair / sombre de Windows"), &mode, 2);
     schedule.mode = static_cast<ScheduleMode>(mode);
     ImGui::Spacing();
 
@@ -1756,7 +1761,7 @@ void ControlPanelViews::DrawSchedule() {
             schedule.slots.erase(schedule.slots.begin() + removed);
             changed = true;
         }
-        if (ImGui::Button(WithIcon(icon::kAdd, "Ajouter une plage").c_str())) {
+        if (ImGui::Button(WithIcon(icon::kAdd, Tr("Ajouter une plage")).c_str())) {
             TimeSlot slot;
             if (!schedule.slots.empty()) {
                 slot.startMinutes = schedule.slots.back().endMinutes % 1440;
@@ -1765,45 +1770,45 @@ void ControlPanelViews::DrawSchedule() {
             schedule.slots.push_back(slot);
             changed = true;
         }
-        DimText("Une plage dont la fin précède le début passe minuit (ex. 22:00 → 06:00). Hors de toute plage, "
-                "le fond reste celui choisi.");
+        DimText(Tr("Une plage dont la fin précède le début passe minuit (ex. 22:00 → 06:00). Hors de toute plage, "
+                "le fond reste celui choisi."));
         break;
     }
     case ScheduleMode::Sun:
         ImGui::SetNextItemWidth(160 * s);
-        ImGui::InputDouble("Latitude", &schedule.latitude, 0.0, 0.0, "%.4f");
+        ImGui::InputDouble(Tr("Latitude"), &schedule.latitude, 0.0, 0.0, "%.4f");
         changed |= ImGui::IsItemDeactivatedAfterEdit();
         ImGui::SameLine();
         ImGui::SetNextItemWidth(160 * s);
-        ImGui::InputDouble("Longitude", &schedule.longitude, 0.0, 0.0, "%.4f");
+        ImGui::InputDouble(Tr("Longitude"), &schedule.longitude, 0.0, 0.0, "%.4f");
         changed |= ImGui::IsItemDeactivatedAfterEdit();
-        DimText("En degrés décimaux, nord et est positifs (ex. Paris 48.8566 / 2.3522). Calcul local (NOAA), "
-                "aucune géolocalisation.");
+        DimText(Tr("En degrés décimaux, nord et est positifs (ex. Paris 48.8566 / 2.3522). Calcul local (NOAA), "
+                "aucune géolocalisation."));
         ImGui::SetNextItemWidth(200 * s);
-        ImGui::SliderInt("Décalage du lever", &schedule.sunriseOffsetMinutes, -120, 120, "%d min");
+        ImGui::SliderInt(Tr("Décalage du lever"), &schedule.sunriseOffsetMinutes, -120, 120, "%d min");
         changed |= ImGui::IsItemDeactivatedAfterEdit();
         ImGui::SetNextItemWidth(200 * s);
-        ImGui::SliderInt("Décalage du coucher", &schedule.sunsetOffsetMinutes, -120, 120, "%d min");
+        ImGui::SliderInt(Tr("Décalage du coucher"), &schedule.sunsetOffsetMinutes, -120, 120, "%d min");
         changed |= ImGui::IsItemDeactivatedAfterEdit();
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Fond de jour");
+        ImGui::TextUnformatted(Tr("Fond de jour"));
         ImGui::SameLine(150 * s);
         changed |= WallpaperCombo("##day", schedule.dayWallpaper);
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Fond de nuit");
+        ImGui::TextUnformatted(Tr("Fond de nuit"));
         ImGui::SameLine(150 * s);
         changed |= WallpaperCombo("##night", schedule.nightWallpaper);
         break;
     case ScheduleMode::Theme:
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Thème clair");
+        ImGui::TextUnformatted(Tr("Thème clair"));
         ImGui::SameLine(150 * s);
         changed |= WallpaperCombo("##light", schedule.lightWallpaper);
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted("Thème sombre");
+        ImGui::TextUnformatted(Tr("Thème sombre"));
         ImGui::SameLine(150 * s);
         changed |= WallpaperCombo("##dark", schedule.darkWallpaper);
-        DimText("Suit Paramètres Windows › Personnalisation › Couleurs › Mode des applications, en direct.");
+        DimText(Tr("Suit Paramètres Windows › Personnalisation › Couleurs › Mode des applications, en direct."));
         break;
     }
     ImGui::EndDisabled();
@@ -1817,9 +1822,9 @@ void ControlPanelViews::DrawProfiles() {
     ProfileSettings& settings = services_.Config().Data().profiles;
     bool changed = false;
     ImGui::PushFont(fonts_.heading);
-    ImGui::TextUnformatted("Profils");
+    ImGui::TextUnformatted(Tr("Profils"));
     ImGui::PopFont();
-    DimText("Un profil regroupe images par seconde, qualité, règles de pause et volume.");
+    DimText(Tr("Un profil regroupe images par seconde, qualité, règles de pause et volume."));
     ImGui::Spacing();
 
     const auto profileCombo = [&](const char* id, std::string& name, const char* none) {
@@ -1841,14 +1846,14 @@ void ControlPanelViews::DrawProfiles() {
         return picked;
     };
 
-    changed |= profileCombo("Profil choisi##active_profile", settings.active, "Aucun (réglages de base)");
+    changed |= profileCombo(Tr("Profil choisi##active_profile"), settings.active, Tr("Aucun (réglages de base)"));
     const std::string& applied = services_.Effective().profile;
     ImGui::SameLine();
-    ImGui::TextDisabled("Appliqué : %s", applied.empty() ? "aucun" : applied.c_str());
-    changed |= profileCombo("Sur batterie##battery_profile", settings.batteryProfile, "Aucun");
+    ImGui::TextDisabled(Tr("Appliqué : %s"), applied.empty() ? Tr("aucun") : applied.c_str());
+    changed |= profileCombo(Tr("Sur batterie##battery_profile"), settings.batteryProfile, Tr("Aucun"));
 
     ImGui::Spacing();
-    changed |= ImGui::Checkbox("Bascule automatique selon l'application au premier plan", &settings.autoSwitch);
+    changed |= ImGui::Checkbox(Tr("Bascule automatique selon l'application au premier plan"), &settings.autoSwitch);
     ImGui::BeginDisabled(!settings.autoSwitch);
     int removedRule = -1;
     for (size_t i = 0; i < settings.rules.size(); ++i) {
@@ -1859,7 +1864,7 @@ void ControlPanelViews::DrawProfiles() {
         ImGui::SameLine(260 * s);
         ImGui::TextDisabled("→");
         ImGui::SameLine();
-        changed |= profileCombo("##rule_profile", rule.profile, "Aucun");
+        changed |= profileCombo("##rule_profile", rule.profile, Tr("Aucun"));
         ImGui::SameLine();
         if (ImGui::SmallButton(icon::kDelete)) {
             removedRule = static_cast<int>(i);
@@ -1871,15 +1876,15 @@ void ControlPanelViews::DrawProfiles() {
         changed = true;
     }
     ImGui::SetNextItemWidth(220 * s);
-    ImGui::InputTextWithHint("##rule_exe", "jeu.exe", ruleExecutable_, sizeof(ruleExecutable_));
+    ImGui::InputTextWithHint("##rule_exe", Tr("jeu.exe"), ruleExecutable_, sizeof(ruleExecutable_));
     ImGui::SameLine();
-    if (ImGui::Button(WithIcon(icon::kAdd, "Ajouter").c_str()) && ruleExecutable_[0] != '\0') {
+    if (ImGui::Button(WithIcon(icon::kAdd, Tr("Ajouter")).c_str()) && ruleExecutable_[0] != '\0') {
         settings.rules.push_back(ProfileRule{ruleExecutable_, settings.profiles.empty() ? "" : settings.profiles.front().name});
         ruleExecutable_[0] = '\0';
         changed = true;
     }
     ImGui::SameLine();
-    if (ImGui::Button(WithIcon(icon::kFolderOpen, "Choisir un .exe…").c_str())) {
+    if (ImGui::Button(WithIcon(icon::kFolderOpen, Tr("Choisir un .exe…")).c_str())) {
         if (const auto exe = PickExecutable(owner_)) {
             settings.rules.push_back(
                 ProfileRule{U8(exe->filename().wstring()), settings.profiles.empty() ? "" : settings.profiles.front().name});
@@ -1887,7 +1892,7 @@ void ControlPanelViews::DrawProfiles() {
         }
     }
     ImGui::EndDisabled();
-    DimText("Priorité : application au premier plan, puis batterie, puis profil choisi. Bascule après ~1 s.");
+    DimText(Tr("Priorité : application au premier plan, puis batterie, puis profil choisi. Bascule après ~1 s."));
 
     ImGui::Spacing();
     int removedProfile = -1;
@@ -1900,7 +1905,7 @@ void ControlPanelViews::DrawProfiles() {
             char name[64] = {};
             profile.name.copy(name, sizeof(name) - 1);
             ImGui::SetNextItemWidth(220 * s);
-            if (ImGui::InputText("Nom", name, sizeof(name), ImGuiInputTextFlags_EnterReturnsTrue) && name[0] != '\0') {
+            if (ImGui::InputText(Tr("Nom"), name, sizeof(name), ImGuiInputTextFlags_EnterReturnsTrue) && name[0] != '\0') {
                 const std::string oldName = profile.name;
                 profile.name = name;
                 // Les references au profil suivent le renommage.
@@ -1913,30 +1918,30 @@ void ControlPanelViews::DrawProfiles() {
             }
             int fps = static_cast<int>(profile.fpsLimit);
             ImGui::SetNextItemWidth(220 * s);
-            if (ImGui::SliderInt("Images par seconde", &fps, 5, 144)) {
+            if (ImGui::SliderInt(Tr("Images par seconde"), &fps, 5, 144)) {
                 profile.fpsLimit = static_cast<uint32_t>(fps);
             }
             changed |= ImGui::IsItemDeactivatedAfterEdit();
             float quality = profile.renderScale * 100.0f;
             ImGui::SetNextItemWidth(220 * s);
-            if (ImGui::SliderFloat("Qualité de rendu", &quality, 25.0f, 100.0f, "%.0f %%")) {
+            if (ImGui::SliderFloat(Tr("Qualité de rendu"), &quality, 25.0f, 100.0f, "%.0f %%")) {
                 profile.renderScale = quality / 100.0f;
             }
             changed |= ImGui::IsItemDeactivatedAfterEdit();
-            changed |= ImGui::Checkbox("Pause en plein écran", &profile.pauseOnFullscreen);
+            changed |= ImGui::Checkbox(Tr("Pause en plein écran"), &profile.pauseOnFullscreen);
             ImGui::SameLine();
-            changed |= ImGui::Checkbox("Pause si fenêtre maximisée", &profile.pauseOnMaximized);
+            changed |= ImGui::Checkbox(Tr("Pause si fenêtre maximisée"), &profile.pauseOnMaximized);
             ImGui::SameLine();
-            changed |= ImGui::Checkbox("Pause sur batterie", &profile.pauseOnBattery);
+            changed |= ImGui::Checkbox(Tr("Pause sur batterie"), &profile.pauseOnBattery);
             float volume = profile.volume * 100.0f;
             ImGui::SetNextItemWidth(220 * s);
-            if (ImGui::SliderFloat("Volume", &volume, 0.0f, 100.0f, "%.0f %%")) {
+            if (ImGui::SliderFloat(Tr("Volume"), &volume, 0.0f, 100.0f, "%.0f %%")) {
                 profile.volume = volume / 100.0f;
             }
             changed |= ImGui::IsItemDeactivatedAfterEdit();
             ImGui::SameLine();
-            changed |= ImGui::Checkbox("Muet", &profile.muted);
-            if (ImGui::SmallButton(WithIcon(icon::kDelete, "Supprimer ce profil").c_str())) {
+            changed |= ImGui::Checkbox(Tr("Muet"), &profile.muted);
+            if (ImGui::SmallButton(WithIcon(icon::kDelete, Tr("Supprimer ce profil")).c_str())) {
                 removedProfile = static_cast<int>(i);
             }
             ImGui::Unindent();
@@ -1947,10 +1952,10 @@ void ControlPanelViews::DrawProfiles() {
         settings.profiles.erase(settings.profiles.begin() + removedProfile);
         changed = true;
     }
-    if (ImGui::Button(WithIcon(icon::kAdd, "Nouveau profil").c_str())) {
+    if (ImGui::Button(WithIcon(icon::kAdd, Tr("Nouveau profil")).c_str())) {
         Profile profile;
         for (int n = 1;; ++n) {
-            profile.name = std::format("Profil {}", n);
+            profile.name = TrFormat("Profil {}", n);
             if (!FindProfile(settings, profile.name)) {
                 break;
             }
@@ -1959,7 +1964,7 @@ void ControlPanelViews::DrawProfiles() {
         changed = true;
     }
     ImGui::SameLine();
-    if (ImGui::Button(WithIcon(icon::kReset, "Restaurer Gaming, Travail, Batterie").c_str())) {
+    if (ImGui::Button(WithIcon(icon::kReset, Tr("Restaurer Gaming, Travail, Batterie")).c_str())) {
         for (const auto& builtin : ProfileSettings::DefaultProfiles()) {
             if (const auto it = std::find_if(settings.profiles.begin(), settings.profiles.end(),
                                              [&](const Profile& p) { return p.name == builtin.name; });
@@ -1987,14 +1992,18 @@ bool ControlPanelViews::DrawTransitionSettings(TransitionSettings& transition, c
     bool changed = false;
     int type = static_cast<int>(transition.type);
     ImGui::SetNextItemWidth(200 * s);
-    if (ImGui::Combo(std::format("Effet##transition_type_{}", id).c_str(), &type, kNames, kTransitionTypeCount)) {
+    const char* typeItems[kTransitionTypeCount];
+    for (int i = 0; i < kTransitionTypeCount; ++i) {
+        typeItems[i] = Tr(kNames[i]);
+    }
+    if (ImGui::Combo(TrFormat("Effet##transition_type_{}", id).c_str(), &type, typeItems, kTransitionTypeCount)) {
         transition.type = static_cast<TransitionType>(std::clamp(type, 0, kTransitionTypeCount - 1));
         changed = true;
     }
     ImGui::SameLine();
     ImGui::SetNextItemWidth(220 * s);
-    const char* format = transition.seconds <= 0.0f ? "Coupe nette" : "%.1f s";
-    if (ImGui::SliderFloat(std::format("Durée##transition_seconds_{}", id).c_str(), &transition.seconds, 0.0f, 3.0f,
+    const char* format = transition.seconds <= 0.0f ? Tr("Coupe nette") : "%.1f s";
+    if (ImGui::SliderFloat(TrFormat("Durée##transition_seconds_{}", id).c_str(), &transition.seconds, 0.0f, 3.0f,
                            format)) {
         transition.seconds = std::clamp(std::round(transition.seconds * 10.0f) / 10.0f, 0.0f, 3.0f);
         changed = true;
@@ -2017,10 +2026,23 @@ void ControlPanelViews::DrawSettings() {
 
     ImGui::BeginChild("##settings", ImVec2(std::min(860.0f * s, ImGui::GetContentRegionAvail().x), 0));
 
-    section(icon::kSpeed, "Performances");
-    ImGui::TextUnformatted("Images par seconde");
+    section(icon::kGlobe, Tr("Langue"));
+    {
+        static constexpr const char* kCodes[] = {"auto", "fr", "en"};
+        const std::string automatic = std::string(Tr("Langue de Windows")) +
+                                      (i18n::SystemLanguage() == Language::French ? " (Français)" : " (English)");
+        const char* items[] = {automatic.c_str(), "Français", "English"};
+        int current = config.language == "fr" ? 1 : (config.language == "en" ? 2 : 0);
+        ImGui::SetNextItemWidth(260 * s);
+        if (ImGui::Combo("##language", &current, items, 3)) {
+            services_.SetLanguage(kCodes[current]);
+        }
+    }
+
+    section(icon::kSpeed, Tr("Performances"));
+    ImGui::TextUnformatted(Tr("Images par seconde"));
     for (const uint32_t fps : {15u, 30u, 60u, 144u}) {
-        const std::string label = std::format("{} FPS", fps);
+        const std::string label = TrFormat("{} FPS", fps);
         if (PillButton(label.c_str(), config.fpsLimit == fps)) {
             services_.SetFpsLimit(fps);
         }
@@ -2032,7 +2054,7 @@ void ControlPanelViews::DrawSettings() {
         services_.SetFpsLimit(static_cast<uint32_t>(customFps));
     }
     ImGui::Spacing();
-    ImGui::TextUnformatted("Qualité de rendu");
+    ImGui::TextUnformatted(Tr("Qualité de rendu"));
     if (!ImGui::IsAnyItemActive() || renderScaleEdit_ < 0.0f) {
         renderScaleEdit_ = config.renderScale * 100.0f;
     }
@@ -2040,73 +2062,90 @@ void ControlPanelViews::DrawSettings() {
     ImGui::SliderFloat("##render_scale", &renderScaleEdit_, 25.0f, 100.0f, "%.0f %%");
     if (ImGui::IsItemDeactivatedAfterEdit()) {
         services_.SetRenderScale(renderScaleEdit_ / 100.0f);
-        Toast(std::format("Qualité de rendu : {:.0f} %", renderScaleEdit_));
+        Toast(TrFormat("Qualité de rendu : {:.0f} %", renderScaleEdit_));
     }
-    DimText("Sous 100 %, le fond est calculé en plus basse résolution puis agrandi par Windows : moins de travail "
-            "pour le GPU, idéal sur écran 4K ou PC portable.");
-    ImGui::TextDisabled("GPU : %s  ·  rendu actuel : %.0f FPS", U8(services_.Device().AdapterName()).c_str(),
+    DimText(Tr("Sous 100 %, le fond est calculé en plus basse résolution puis agrandi par Windows : moins de travail "
+            "pour le GPU, idéal sur écran 4K ou PC portable."));
+    ImGui::TextDisabled(Tr("GPU : %s  ·  rendu actuel : %.0f FPS"), U8(services_.Device().AdapterName()).c_str(),
                         services_.MeasuredFps());
 
-    section(icon::kNext, "Transitions");
-    dirty |= DrawTransitionSettings(config.transition, "global");
-    DimText("Au changement de fond (manuel, playlist, planification), l'ancien et le nouveau sont mélangés. Les "
-            "fonds web passent en coupe nette.");
+    {
+        // HDR : sortie scRGB facultative ; etat de chaque ecran.
+        int hdrScreens = 0;
+        for (const auto& surface : surfaces_) {
+            hdrScreens += surface.hdr ? 1 : 0;
+        }
+        bool hdrOutput = config.hdrOutput;
+        if (ImGui::Checkbox(Tr("Sortie HDR (scRGB 16 bits) sur les écrans en HDR"), &hdrOutput)) {
+            services_.SetHdrOutput(hdrOutput);
+        }
+        ImGui::TextDisabled("%s", hdrScreens > 0 ? TrFormat("{} écran(s) en HDR détecté(s)", hdrScreens).c_str()
+                                                  : Tr("Aucun écran en HDR"));
+        DimText(Tr("Sans cette option, Windows convertit lui-même l'image sRGB (couleurs justes, blanc SDR réglé dans "
+                   "Windows). Avec, la conversion est faite ici en 16 bits flottants, avec le même blanc SDR."));
+    }
 
-    section(icon::kTimer, "Raccourcis clavier");
+    section(icon::kNext, Tr("Transitions"));
+    dirty |= DrawTransitionSettings(config.transition, "global");
+    DimText(Tr("Au changement de fond (manuel, playlist, planification), l'ancien et le nouveau sont mélangés. Les "
+            "fonds web passent en coupe nette."));
+
+    section(icon::kTimer, Tr("Raccourcis clavier"));
     DrawHotkeys();
 
-    section(icon::kInfo, "Accessibilité");
+    section(icon::kInfo, Tr("Accessibilité"));
     {
         static constexpr const char* kModes[] = {"Automatique (suivre Windows)", "Toujours", "Jamais"};
         int mode = static_cast<int>(config.reducedMotion);
         ImGui::SetNextItemWidth(260 * s);
-        if (ImGui::Combo("Animations réduites", &mode, kModes, 3)) {
+        const char* modeItems[3] = {Tr(kModes[0]), Tr(kModes[1]), Tr(kModes[2])};
+        if (ImGui::Combo(Tr("Animations réduites"), &mode, modeItems, 3)) {
             config.reducedMotion = static_cast<ReducedMotion>(mode);
             services_.RefreshAutomation();
         }
-        ImGui::TextDisabled("Windows : animations %s · mode réduit %s",
-                            services_.SystemAnimationsEnabled() ? "activées" : "désactivées",
+        ImGui::TextDisabled(Tr("Windows : animations %s · mode réduit %s"),
+                            services_.SystemAnimationsEnabled() ? Tr("activées") : Tr("désactivées"),
                             services_.Effective().reducedMotion ? "actif" : "inactif");
-        DimText("Mode réduit : 15 images/s au plus, ni parallaxe ni transition. En automatique, il suit le "
-                "réglage « Afficher les animations dans Windows ».");
+        DimText(Tr("Mode réduit : 15 images/s au plus, ni parallaxe ni transition. En automatique, il suit le "
+                "réglage « Afficher les animations dans Windows »."));
     }
 
-    section(icon::kGlobe, "Intégration système (fonds web)");
+    section(icon::kGlobe, Tr("Intégration système (fonds web)"));
     {
-        bool integrationChanged = ImGui::Checkbox("Morceau en cours (titre, artiste, pochette)", &config.integration.media);
-        integrationChanged |= ImGui::Checkbox("Statistiques système (CPU, RAM, GPU, batterie)", &config.integration.systemStats);
+        bool integrationChanged = ImGui::Checkbox(Tr("Morceau en cours (titre, artiste, pochette)"), &config.integration.media);
+        integrationChanged |= ImGui::Checkbox(Tr("Statistiques système (CPU, RAM, GPU, batterie)"), &config.integration.systemStats);
         dirty |= integrationChanged;
-        DimText("Lus localement par Windows (contrôles multimédia, compteurs de performance), uniquement quand un fond "
-                "web s'y abonne (wep.on('media'), wep.on('system')). Rien ne quitte le PC.");
+        DimText(Tr("Lus localement par Windows (contrôles multimédia, compteurs de performance), uniquement quand un fond "
+                "web s'y abonne (wep.on('media'), wep.on('system')). Rien ne quitte le PC."));
     }
 
-    section(icon::kVolume, "Audio");
+    section(icon::kVolume, Tr("Audio"));
     bool muted = config.audio.muted;
-    if (ImGui::Checkbox("Couper le son des fonds d'écran", &muted)) {
+    if (ImGui::Checkbox(Tr("Couper le son des fonds d'écran"), &muted)) {
         services_.SetMuted(muted);
     }
     ImGui::BeginDisabled(muted);
     float volume = config.audio.volume * 100.0f;
     ImGui::SetNextItemWidth(340 * s);
-    if (ImGui::SliderFloat("Volume##audio_volume", &volume, 0.0f, 100.0f, "%.0f %%")) {
+    if (ImGui::SliderFloat(Tr("Volume##audio_volume"), &volume, 0.0f, 100.0f, "%.0f %%")) {
         services_.SetVolume(volume / 100.0f);
     }
     ImGui::EndDisabled();
-    DimText("S'applique aux fonds vidéo et web. Une même vidéo affichée sur plusieurs écrans n'est jouée qu'une fois.");
+    DimText(Tr("S'applique aux fonds vidéo et web. Une même vidéo affichée sur plusieurs écrans n'est jouée qu'une fois."));
 
     ImGui::Spacing();
     bool reactive = config.audio.reactive;
-    if (ImGui::Checkbox("Fonds réactifs au son joué par le PC", &reactive)) {
+    if (ImGui::Checkbox(Tr("Fonds réactifs au son joué par le PC"), &reactive)) {
         services_.SetAudioReactive(reactive);
     }
     ImGui::BeginDisabled(!reactive);
     float sensitivity = config.audio.sensitivity;
     ImGui::SetNextItemWidth(340 * s);
-    if (ImGui::SliderFloat("Sensibilité##audio_sensitivity", &sensitivity, 0.0f, 4.0f, "%.2f")) {
+    if (ImGui::SliderFloat(Tr("Sensibilité##audio_sensitivity"), &sensitivity, 0.0f, 4.0f, "%.2f")) {
         services_.SetAudioSensitivity(sensitivity);
     }
     bool autoGain = config.audio.autoGain;
-    if (ImGui::Checkbox("Gain automatique (remonte les sources calmes)", &autoGain)) {
+    if (ImGui::Checkbox(Tr("Gain automatique (remonte les sources calmes)"), &autoGain)) {
         services_.SetAudioAutoGain(autoGain);
     }
     // Spectre en direct (64 bandes) : retour immediat sur la capture.
@@ -2136,7 +2175,7 @@ void ControlPanelViews::DrawSettings() {
         const float labelWidth = 78.0f * s;
         const float meterWidth = std::max(80.0f * s, width - labelWidth - 110.0f * s);
         const ImVec2 meterOrigin = ImGui::GetCursorScreenPos();
-        const char* names[3] = {"Graves", "Médiums", "Aigus"};
+        const char* names[3] = {Tr("Graves"), Tr("Médiums"), Tr("Aigus")};
         const float values[3] = {spectrum.bass, spectrum.mid, spectrum.treble};
         const ImVec4 colors[3] = {color::kAccent, ImVec4((color::kAccent.x + color::kAccent2.x) * 0.5f,
                                                          (color::kAccent.y + color::kAccent2.y) * 0.5f,
@@ -2158,7 +2197,7 @@ void ControlPanelViews::DrawSettings() {
         drawList->AddCircleFilled(dot, 14.0f * s, ToU32(color::kPanel));
         drawList->AddCircleFilled(dot, (6.0f + 8.0f * pulse) * s,
                                   ToU32(ImVec4(color::kAccent2.x, color::kAccent2.y, color::kAccent2.z, 0.25f + 0.75f * pulse)));
-        const std::string tempo = spectrum.bpm > 0.0f ? std::format("{:.0f} BPM", spectrum.bpm) : std::string("— BPM");
+        const std::string tempo = spectrum.bpm > 0.0f ? TrFormat("{:.0f} BPM", spectrum.bpm) : std::string(Tr("— BPM"));
         drawList->AddText(ImVec2(dot.x + 22.0f * s, dot.y - ImGui::GetTextLineHeight() * 0.5f), ToU32(color::kText),
                           tempo.c_str());
         ImGui::Dummy(ImVec2(width, blockHeight));
@@ -2166,61 +2205,61 @@ void ControlPanelViews::DrawSettings() {
 
     float beatSensitivity = config.audio.beatSensitivity;
     ImGui::SetNextItemWidth(340 * s);
-    if (ImGui::SliderFloat("Sensibilité du beat##beat_sensitivity", &beatSensitivity, 0.25f, 2.0f, "%.2f")) {
+    if (ImGui::SliderFloat(Tr("Sensibilité du beat##beat_sensitivity"), &beatSensitivity, 0.25f, 2.0f, "%.2f")) {
         services_.SetAudioBeatSensitivity(beatSensitivity);
     }
     float attack = config.audio.attackMs;
     float release = config.audio.releaseMs;
     ImGui::SetNextItemWidth(165 * s);
-    bool smoothingChanged = ImGui::SliderFloat("##audio_attack", &attack, 0.0f, 200.0f, "Attaque %.0f ms");
+    bool smoothingChanged = ImGui::SliderFloat("##audio_attack", &attack, 0.0f, 200.0f, Tr("Attaque %.0f ms"));
     ImGui::SameLine();
     ImGui::SetNextItemWidth(165 * s);
-    smoothingChanged |= ImGui::SliderFloat("Lissage des zones##audio_release", &release, 20.0f, 1500.0f,
-                                           "Relâchement %.0f ms", ImGuiSliderFlags_Logarithmic);
+    smoothingChanged |= ImGui::SliderFloat(Tr("Lissage des zones##audio_release"), &release, 20.0f, 1500.0f,
+                                           Tr("Relâchement %.0f ms"), ImGuiSliderFlags_Logarithmic);
     if (smoothingChanged) {
         services_.SetAudioSmoothing(attack, release);
     }
     const std::wstring device = services_.AudioDeviceName();
-    ImGui::TextDisabled("%s", device.empty() ? (reactive ? "Aucune sortie audio capturée pour l'instant"
-                                                         : "Capture désactivée")
-                                             : ("Capture de : " + U8(device)).c_str());
+    ImGui::TextDisabled("%s", device.empty() ? (reactive ? Tr("Aucune sortie audio capturée pour l'instant")
+                                                         : Tr("Capture désactivée"))
+                                             : (Tr("Capture de : ") + U8(device)).c_str());
     ImGui::EndDisabled();
-    DimText("Seul le son envoyé aux haut-parleurs est analysé (jamais le micro), sur ce PC uniquement. "
-            "La capture s'arrête dès que les fonds sont en pause.");
+    DimText(Tr("Seul le son envoyé aux haut-parleurs est analysé (jamais le micro), sur ce PC uniquement. "
+            "La capture s'arrête dès que les fonds sont en pause."));
 
-    section(icon::kPause, "Pause automatique");
-    dirty |= ImGui::Checkbox("Quand un jeu ou une application est en plein écran sur l'écran", &config.pause.onFullscreenApp);
-    dirty |= ImGui::Checkbox("Quand une fenêtre maximisée recouvre l'écran", &config.pause.onMaximizedApp);
-    dirty |= ImGui::Checkbox("Sur batterie", &config.pause.onBattery);
-    dirty |= ImGui::Checkbox("Quand l'écran est éteint", &config.pause.onDisplayOff);
-    dirty |= ImGui::Checkbox("Quand la session est verrouillée", &config.pause.onSessionLocked);
-    dirty |= ImGui::Checkbox("Libérer la mémoire GPU pendant les pauses", &config.pause.releaseGpuResources);
-    DimText("Un écran recouvert par une application plein écran n'est plus dessiné du tout : le GPU reste au jeu.");
+    section(icon::kPause, Tr("Pause automatique"));
+    dirty |= ImGui::Checkbox(Tr("Quand un jeu ou une application est en plein écran sur l'écran"), &config.pause.onFullscreenApp);
+    dirty |= ImGui::Checkbox(Tr("Quand une fenêtre maximisée recouvre l'écran"), &config.pause.onMaximizedApp);
+    dirty |= ImGui::Checkbox(Tr("Sur batterie"), &config.pause.onBattery);
+    dirty |= ImGui::Checkbox(Tr("Quand l'écran est éteint"), &config.pause.onDisplayOff);
+    dirty |= ImGui::Checkbox(Tr("Quand la session est verrouillée"), &config.pause.onSessionLocked);
+    dirty |= ImGui::Checkbox(Tr("Libérer la mémoire GPU pendant les pauses"), &config.pause.releaseGpuResources);
+    DimText(Tr("Un écran recouvert par une application plein écran n'est plus dessiné du tout : le GPU reste au jeu."));
 
-    section(icon::kPower, "Démarrage");
+    section(icon::kPower, Tr("Démarrage"));
     bool startWithWindows = config.startWithWindows;
-    if (ImGui::Checkbox("Lancer WallEnginePaper au démarrage de Windows", &startWithWindows)) {
+    if (ImGui::Checkbox(Tr("Lancer WallEnginePaper au démarrage de Windows"), &startWithWindows)) {
         services_.SetStartWithWindows(startWithWindows);
-        Toast(startWithWindows ? "Lancement au démarrage activé" : "Lancement au démarrage désactivé");
+        Toast(startWithWindows ? Tr("Lancement au démarrage activé") : Tr("Lancement au démarrage désactivé"));
     }
-    DimText("Au démarrage, WallEnginePaper s'ouvre discrètement dans la zone de notification, sans afficher cette "
-            "fenêtre.");
+    DimText(Tr("Au démarrage, WallEnginePaper s'ouvre discrètement dans la zone de notification, sans afficher cette "
+            "fenêtre."));
 
-    section(icon::kFolder, "Bibliothèque");
+    section(icon::kFolder, Tr("Bibliothèque"));
     {
         bool associate = config.associateWep;
-        if (ImGui::Checkbox("Ouvrir les paquets .wep avec WallEnginePaper (double-clic)", &associate)) {
+        if (ImGui::Checkbox(Tr("Ouvrir les paquets .wep avec WallEnginePaper (double-clic)"), &associate)) {
             services_.SetFileAssociation(associate);
         }
-        DimText("Importer : bouton Importer, glisser-déposer sur cette fenêtre ou double-clic sur un .wep. Exporter : "
+        DimText(Tr("Importer : bouton Importer, glisser-déposer sur cette fenêtre ou double-clic sur un .wep. Exporter : "
                 "clic droit sur un fond. Les paquets sont vérifiés (chemins, taille) avant d'être extraits dans la "
-                "bibliothèque.");
+                "bibliothèque."));
     }
-    DimText("Dossiers analysés en plus des fonds intégrés et importés :");
+    DimText(Tr("Dossiers analysés en plus des fonds intégrés et importés :"));
     std::vector<std::filesystem::path> folders = config.libraryFolders;
     bool foldersChanged = false;
     if (folders.empty()) {
-        ImGui::TextDisabled("Aucun dossier ajouté.");
+        ImGui::TextDisabled(Tr("Aucun dossier ajouté."));
     }
     for (size_t i = 0; i < folders.size(); ++i) {
         ImGui::PushID(static_cast<int>(i));
@@ -2230,37 +2269,37 @@ void ControlPanelViews::DrawSettings() {
             ImGui::PopID();
             break;
         }
-        ImGui::SetItemTooltip("Retirer ce dossier");
+        ImGui::SetItemTooltip(Tr("Retirer ce dossier"));
         ImGui::SameLine();
         ImGui::TextUnformatted(U8(folders[i].wstring()).c_str());
         ImGui::PopID();
     }
-    if (ImGui::Button(WithIcon(icon::kAdd, "Ajouter un dossier…").c_str())) {
+    if (ImGui::Button(WithIcon(icon::kAdd, Tr("Ajouter un dossier…")).c_str())) {
         if (const auto folder = PickFolder(owner_)) {
             folders.push_back(*folder);
             foldersChanged = true;
         }
     }
     ImGui::SameLine();
-    if (ImGui::Button(WithIcon(icon::kFolderOpen, "Ouvrir les fonds importés").c_str())) {
+    if (ImGui::Button(WithIcon(icon::kFolderOpen, Tr("Ouvrir les fonds importés")).c_str())) {
         OpenInShell(UserLibraryDir());
     }
     if (foldersChanged) {
         services_.SetLibraryFolders(std::move(folders));
         RetireAllThumbnails();
-        Toast("Bibliothèque mise à jour");
+        Toast(Tr("Bibliothèque mise à jour"));
     }
 
-    section(icon::kDocument, "Dépannage");
-    if (ImGui::Button("Ouvrir le dossier de configuration")) {
+    section(icon::kDocument, Tr("Dépannage"));
+    if (ImGui::Button(Tr("Ouvrir le dossier de configuration"))) {
         services_.OpenConfigFolder();
     }
     ImGui::SameLine();
-    if (ImGui::Button("Ouvrir le journal")) {
+    if (ImGui::Button(Tr("Ouvrir le journal"))) {
         services_.OpenLogFile();
     }
 
-    section(icon::kInfo, "À propos");
+    section(icon::kInfo, Tr("À propos"));
     if (logo_) {
         const float size = 92 * s;
         ImGui::Image(ToTextureId(logo_.view.Get()), ImVec2(size, size));
@@ -2268,11 +2307,11 @@ void ControlPanelViews::DrawSettings() {
     }
     ImGui::BeginGroup();
     ImGui::PushFont(fonts_.heading);
-    ImGui::TextUnformatted("WallEnginePaper");
+    ImGui::TextUnformatted(Tr("WallEnginePaper"));
     ImGui::PopFont();
-    ImGui::TextDisabled("Version %s", LWE_VERSION_STRING);
-    ImGui::TextUnformatted("100 % local : aucune connexion réseau, aucun compte, aucune télémétrie.");
-    ImGui::TextDisabled("Rendu Direct3D 11  ·  Interface Dear ImGui");
+    ImGui::TextDisabled(Tr("Version %s"), LWE_VERSION_STRING);
+    ImGui::TextUnformatted(Tr("100 % local : aucune connexion réseau, aucun compte, aucune télémétrie."));
+    ImGui::TextDisabled(Tr("Rendu Direct3D 11  ·  Interface Dear ImGui"));
     ImGui::EndGroup();
     ImGui::Dummy(ImVec2(0, 20 * s));
 

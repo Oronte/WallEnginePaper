@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    name: Build Release + tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Les dependances (FetchContent, empreintes SHA-256 verifiees) sont gardees entre deux executions.
+      - name: Cache des dependances
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+
+      # Sans -G : CMake choisit le Visual Studio le plus recent installe sur le runner.
+      - name: Configuration
+        run: cmake -S . -B build/ci -A x64 "-DFETCHCONTENT_BASE_DIR=${{ github.workspace }}/.deps"
+
+      - name: Compilation
+        run: cmake --build build/ci --config Release --parallel
+
+      - name: Tests
+        run: ctest --test-dir build/ci -C Release --output-on-failure

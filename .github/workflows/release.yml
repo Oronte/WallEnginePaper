@@ -1,0 +1,66 @@
+name: Release
+
+# Tag vX.Y.Z : compile, teste, empaquette (zip portable, symboles, installateur Inno Setup) et publie une
+# GitHub Release. Lancement manuel (workflow_dispatch) : meme chose sans publier (artefacts seulement).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version a empaqueter (essai, sans publication)"
+        required: true
+        default: "0.0.0-essai"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache des dependances
+        uses: actions/cache@v4
+        with:
+          path: .deps
+          key: deps-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
+
+      - name: Version
+        id: version
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "push") { $v = "${{ github.ref_name }}".TrimStart("v") } else { $v = "${{ inputs.version }}" }
+          "value=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Configuration
+        run: cmake -S . -B build/ci -A x64 "-DFETCHCONTENT_BASE_DIR=${{ github.workspace }}/.deps"
+
+      - name: Compilation
+        run: cmake --build build/ci --config Release --parallel
+
+      - name: Tests
+        run: ctest --test-dir build/ci -C Release --output-on-failure
+
+      - name: Paquets
+        shell: pwsh
+        run: ./tools/package.ps1 -BuildDir build/ci/Release -Version "${{ steps.version.outputs.value }}" -Installer
+
+      - name: Artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: WallEnginePaper-${{ steps.version.outputs.value }}
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+
+      - name: Publication
+        if: github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.version.outputs.value }}"
+          gh release create "${{ github.ref_name }}" dist/*.zip "dist/WallEnginePaper-$v-setup.exe" `
+            --title "WallEnginePaper $v" --notes-file docs/release-notes.md

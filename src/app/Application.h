@@ -43,6 +43,7 @@ struct CommandLineOptions {
     uint32_t captureWidth = 960;              // --capture-width <px> (0 = taille de l'ecran)
     bool captureDone = false;
     bool gpuTiming = false;
+    bool forceHdr = false;                    // --force-hdr : sortie scRGB meme sur un ecran SDR (tests)
     std::wstring uiTab;                       // --ui-tab <onglet> : onglet affiche a l'ouverture
     std::filesystem::path editPath;           // --edit <fichier.hlsl> : ouvre l'editeur sur ce shader
     std::filesystem::path captureUiPath;      // --capture-ui <png> : capture de la fenetre apres --capture-delay
@@ -72,6 +73,8 @@ public:
     bool ExportPackage(const LibraryItem& item, const std::filesystem::path& output, const std::filesystem::path& preview,
                        std::wstring& error) override;
     void SetFileAssociation(bool enabled) override;
+    void SetLanguage(const std::string& language) override;
+    void SetHdrOutput(bool enabled) override;
     void SetLibraryFolders(std::vector<std::filesystem::path> folders) override;
     std::vector<MonitorEntry> Monitors() const override;
     std::vector<SurfaceStatusInfo> Surfaces() const override;

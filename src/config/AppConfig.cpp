@@ -825,6 +825,8 @@ std::string SerializeConfig(const AppConfig& config) {
     root["reducedMotion"] = kReducedMotionNames[static_cast<size_t>(config.reducedMotion)];
     root["integration"] = {{"media", config.integration.media}, {"systemStats", config.integration.systemStats}};
     root["associateWep"] = config.associateWep;
+    root["language"] = config.language;
+    root["hdrOutput"] = config.hdrOutput;
     root["startWithWindows"] = config.startWithWindows;
     root["libraryFolders"] = PathListToJson(config.libraryFolders);
     return root.dump(2);
@@ -938,6 +940,11 @@ bool DeserializeConfig(std::string_view text, AppConfig& out, std::string& error
         }
     }
     ReadValue(root, "associateWep", config.associateWep);
+    ReadValue(root, "language", config.language);
+    ReadValue(root, "hdrOutput", config.hdrOutput);
+    if (config.language != "fr" && config.language != "en") {
+        config.language = "auto";
+    }
     ReadValue(root, "startWithWindows", config.startWithWindows);
     config.libraryFolders = PathListFromJson(root, "libraryFolders");
 
