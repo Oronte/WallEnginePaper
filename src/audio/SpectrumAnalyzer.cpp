@@ -137,6 +137,9 @@ void SpectrumAnalyzer::Decay(float factor, float seconds) {
         band *= factor;
     }
     spectrum_.level *= factor;
+    for (auto& sample : spectrum_.waveform) {
+        sample = 0.5f + (sample - 0.5f) * factor;
+    }
     SmoothZones({0.0f, 0.0f, 0.0f}, seconds);
     beat_.Advance(seconds);
     PublishBeat();
@@ -209,6 +212,13 @@ void SpectrumAnalyzer::Analyze() {
         zones[z] = zoneCount[z] > 0.0f ? 0.6f * zoneMax[z] + 0.4f * zoneSum[z] / zoneCount[z] : 0.0f;
     }
     SmoothZones(zones, hopSeconds_);
+
+    // Forme d'onde : 64 echantillons des 1024 plus recents (gain automatique compris).
+    const float gainLinear = std::pow(10.0f, gainDb / 20.0f);
+    for (size_t i = 0; i < kAudioBandCount; ++i) {
+        const size_t index = (writePos_ + kFftSize - 1024 + i * 16) % kFftSize;
+        spectrum_.waveform[i] = std::clamp(0.5f + 0.5f * history_[index] * gainLinear, 0.0f, 1.0f);
+    }
 
     const float level = std::clamp((rmsDb + gainDb + 60.0f) / 54.0f, 0.0f, 1.0f);
     spectrum_.level = Smooth(spectrum_.level, level);

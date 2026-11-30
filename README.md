@@ -26,6 +26,9 @@ L'exécutable : `build\vs2026\Release\WallEnginePaper.exe` (garder le dossier `a
 | `--audio-debug` | force la capture audio et résume le signal chaque seconde dans le journal |
 | `--next-every <s>` | passe au fond suivant toutes les *s* secondes (tests des transitions ; modifie la config) |
 | `--gpu-timing` | ajoute l'utilisation GPU du processus (moteurs 3D et décodage vidéo, compteurs « GPU Engine ») à la ligne `Regime etabli` |
+| `--ui-tab <onglet>` | ouvre la fenêtre sur un onglet (`bibliotheque`, `ecrans`, `playlist`, `automatisation`, `editeur`, `parametres`) |
+| `--edit <fichier.hlsl>` | ouvre ce shader dans l'éditeur |
+| `--capture-ui <png>` | capture de la fenêtre après `--capture-delay` |
 | `--capture <png>` | enregistre une image du premier écran après `--capture-delay <s>` (4 s), réduite à `--capture-width <px>` (960 ; 0 = taille réelle) ; fonds web compris (WebView2 `CapturePreview`) |
 
 `tools/bench.sh [secondes] [fonds...]` lance chaque fond avec `--no-autopause --exit-after` et affiche la ligne
@@ -191,7 +194,8 @@ cmake --build --preset vs2022-release
 ```
 CMakeLists.txt, CMakePresets.json, cmake/      Build, dépendances FetchContent, version
 res/                                         app.ico (multi-tailles), logo.png, manifeste, ressources
-assets/shaders/                              aurora.hlsl, plasma_spectrum.hlsl, starfield.hlsl
+assets/shaders/                              aurora, plasma_spectrum, starfield + pack (ondes_de_choc, tunnel_spectral,
+                                             synthwave, nebuleuse, reaction_diffusion, encre, ocean, geode)
 src/
   main.cpp
   app/AppServices.h            Interface lue/pilotée par l'UI (découplage UI ⇄ moteur)
@@ -218,8 +222,11 @@ src/
   wallpaper/scene/             SceneBackend (images), GifAnimation (GIF animés)
   wallpaper/video/             VideoPlayer (Media Engine partagé), VideoBackend, VideoThumbnail
   wallpaper/web/               WebBackend (WebView2 verrouillé en local + pont JS)
-  ui/                          ControlPanel (fenêtre + ImGui), ControlPanelViews, UiStyle, TrayIcon, FileDialogs
-assets/web/                    constellation (Canvas, souris), nowplaying (morceau en cours), widgets (horloge, stats)
+  ui/                          ControlPanel (fenêtre + ImGui), ControlPanelViews, ShaderEditor, UiStyle, TrayIcon,
+                               FileDialogs
+  core/FileWatcher.*           Surveillance de dossier (ReadDirectoryChangesW, asynchrone)
+  wallpaper/shader/ShaderSource.*  Annotations (@param, @buffer, @channel), messages du compilateur
+assets/web/                    constellation, nowplaying, widgets, sphere (WebGL2), orbites (Canvas)
 tests/                         Tests (ctest)
 ```
 
@@ -271,6 +278,8 @@ du tempo, sensibilité. `LWE_BEAT_TRACE=1` affiche la nouveauté et le seuil ima
 valeurs aberrantes bornées, transition aléatoire toujours concrète.
 `tests/EffectsTest.cpp` : activité et animation des réglages d'effets, aller-retour JSON, ordre invalide remplacé,
 ondulations (8 au plus, durée de vie) et traînée (espacement, 24 points, effacement).
+`tests/ShaderSourceTest.cpp` : annotations `@param` / `@buffer` / `@channel` (feedback, résolution, image, audio,
+clavier, erreurs signalées), messages du compilateur ramenés à la ligne du fichier, modèle « Nouveau shader ».
 `tests/ControlTest.cpp` : lever / coucher du soleil (Paris été / hiver, New York, Sydney, Tromsø polaire),
 plages horaires (passage de minuit, trou, fin exclue), modes soleil et thème, format et lecture des raccourcis,
 correspondance d'exécutable, priorité des profils, réglages effectifs (profil, animations réduites).
@@ -325,9 +334,60 @@ Uniformes : `iResolution`, `iTime`, `iTimeDelta`, `iFrame`, `iFrameRate`, `iDate
 | `iBeatTime` | secondes depuis le dernier beat |
 | `iBeatCount` | nombre de beats depuis l'affichage du fond |
 
- Chaque `@param` (16 max) devient une macro et un réglage dans l'interface. Alias GLSL
-fournis (`vec2/3/4`, `fract`, `mix`, `mod`…). Sauvegarder le fichier le recompile à chaud ; une erreur garde
-la version précédente et part dans le journal.
+Chaque `@param` (16 max) devient une macro et un réglage dans l'interface. Alias GLSL fournis (`vec2/3/4`,
+`fract`, `mix`, `mod`, `texture`, `texelFetch`…). Le dossier du shader est surveillé (`ReadDirectoryChangesW`) :
+sauvegarder le fichier, un `#include` ou une image de canal, même depuis un autre éditeur, recompile à chaud ;
+une erreur garde la version précédente et part dans le journal.
+
+### Multi-passes et canaux
+
+Jusqu'à quatre buffers (A à D, flottants 16 bits) rendus dans l'ordre avant l'image, avec feedback : une passe
+qui lit son propre buffer, ou un buffer pas encore rendu, obtient l'image précédente (ping-pong).
+
+```hlsl
+// @buffer A half                      // passe mainBufferA, à mi-résolution (ou quarter, 0.1 à 1)
+// @channel A 0 A                      // iChannel0 de A = A à l'image précédente (feedback)
+// @channel A 1 audio                  // texture 64x2 : spectre (v = 0,25) et forme d'onde (v = 0,75)
+// @channel image 0 A                  // l'image lit le buffer A de cette image
+// @channel image 1 image bruit.png    // image (chemin relatif au shader), répétée ; « clamp » pour borner
+// @channel image 2 keyboard           // 256x3 : enfoncée, appuyée à cette image, bascule
+
+void mainBufferA(out float4 fragColor, in float2 fragCoord) { /* ... Channel0(uv) ... */ }
+void mainImage(out float4 fragColor, in float2 fragCoord) { fragColor = Channel0(fragCoord / iResolution.xy); }
+```
+
+Lecture des canaux dans la convention Shadertoy (v = 0 en bas) : `Channel0(uv)` … `Channel3(uv)`,
+`ChannelFetch(iChannel0, pixel)`, `iChannelResolution[n].xy`. Dans une passe de buffer, `iResolution` est la taille
+du buffer et la sortie est brute (ni teinte ni luminosité). Le clavier n'est lu que lorsque le bureau lui-même a le
+focus, et seulement pour quelques touches de jeu (flèches, ZQSD/WASD, espace, 1-5).
+
+### Éditeur intégré
+
+Onglet **Éditeur** (ou *Modifier dans l'éditeur* depuis la Bibliothèque) : coloration (mots-clés, types,
+fonctions, uniformes, annotations), numéros de ligne, erreurs HLSL surlignées à la ligne avec leur message,
+liste cliquable des erreurs, aperçu en direct recompilé 0,35 s après la dernière frappe (l'aperçu garde la
+dernière version valide), Ctrl+S, *Appliquer comme fond*. Un fichier modifié dans un autre éditeur est rechargé,
+ou signalé si le texte ouvert n'est pas enregistré. **Nouveau** part d'un modèle commenté (réglages, audio,
+pistes pour le multi-passes) enregistré dans la bibliothèque de l'utilisateur.
+
+### Pack de contenu
+
+| Fond | Type | Particularités |
+|---|---|---|
+| Ondes de choc | shader, son | un anneau par beat, cœur sur les graves, cercle de spectre |
+| Tunnel spectral | shader, son | parois = spectre, vitesse suivant le tempo |
+| Coucher synthwave | shader, son | ville = spectre, grille qui s'illumine au beat |
+| Nébuleuse pulsée | shader, son | étoiles sur les aigus, couleurs sur les médiums, cœur au beat |
+| Réaction-diffusion | shader multi-passes | Gray-Scott sur deux buffers (2 pas par image), souris et beats ensemencent |
+| Encre dans l'eau | shader multi-passes | encre transportée par un courant sans divergence, feedback |
+| Océan au crépuscule | shader | houle analytique, scintillement du soleil, nuages |
+| Géode | shader | cristaux de Voronoï en anneaux, facettes et éclats |
+| Sphère audio | web (WebGL2) | 18 000 points, latitude = bande de fréquence |
+| Orbites | web (Canvas) | planètes éclairées avec traînées, soleil au beat |
+
+Coût mesuré (RTX 3080, 2 écrans 1080p à 60 FPS, `docs/bench-phase6.txt`) : de 2,5 % (synthwave) à 11 %
+(nébuleuse) de GPU. Un écran 4K compte deux fois plus de pixels que ces deux écrans réunis : environ 5 à 22 %
+de ce GPU, soit une marge confortable pour 60 FPS en 4K sur une carte trois fois moins puissante.
 
 ## Configuration
 

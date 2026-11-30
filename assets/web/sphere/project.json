@@ -1,0 +1,14 @@
+{
+  "title": "Sphère audio",
+  "description": "Des milliers de points répartis sur une sphère (WebGL) : chaque latitude suit une bande du spectre, la sphère gonfle au beat et pivote avec la souris.",
+  "type": "web",
+  "file": "index.html",
+  "preview": "preview.png",
+  "properties": {
+    "points": { "type": "slider", "label": "Nombre de points", "value": 18000, "min": 3000, "max": 60000 },
+    "size": { "type": "slider", "label": "Taille des points", "value": 1.0, "min": 0.3, "max": 3.0 },
+    "reactivity": { "type": "slider", "label": "Réaction au son", "value": 1.0, "min": 0.0, "max": 2.5 },
+    "rotation": { "type": "slider", "label": "Rotation", "value": 0.6, "min": 0.0, "max": 3.0 },
+    "color": { "type": "color", "label": "Couleur de l'équateur", "value": [0.55, 0.42, 1.0] }
+  }
+}

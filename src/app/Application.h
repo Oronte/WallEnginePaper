@@ -42,7 +42,11 @@ struct CommandLineOptions {
     double captureDelaySeconds = 4.0;
     uint32_t captureWidth = 960;              // --capture-width <px> (0 = taille de l'ecran)
     bool captureDone = false;
-    bool gpuTiming = false;                   // --gpu-timing : temps GPU par image dans le journal (mesures)
+    bool gpuTiming = false;
+    std::wstring uiTab;                       // --ui-tab <onglet> : onglet affiche a l'ouverture
+    std::filesystem::path editPath;           // --edit <fichier.hlsl> : ouvre l'editeur sur ce shader
+    std::filesystem::path captureUiPath;      // --capture-ui <png> : capture de la fenetre apres --capture-delay
+    bool captureUiDone = false;                   // --gpu-timing : temps GPU par image dans le journal (mesures)
 };
 
 CommandLineOptions ParseCommandLine();

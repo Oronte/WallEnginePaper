@@ -1,0 +1,10 @@
+aurora.hlsl | 7.0 s, 55.7 FPS, CPU processus 75.5 ms/s (7.55 % d'un coeur), GPU 3D 10.91 %, decodage video 0.00 %
+ondes_de_choc.hlsl | 7.0 s, 58.7 FPS, CPU processus 44.5 ms/s (4.45 % d'un coeur), GPU 3D 5.26 %, decodage video 0.00 %
+tunnel_spectral.hlsl | 7.0 s, 58.9 FPS, CPU processus 53.4 ms/s (5.34 % d'un coeur), GPU 3D 2.62 %, decodage video 0.00 %
+synthwave.hlsl | 7.1 s, 58.9 FPS, CPU processus 37.6 ms/s (3.76 % d'un coeur), GPU 3D 2.47 %, decodage video 0.00 %
+nebuleuse.hlsl | 7.0 s, 58.7 FPS, CPU processus 60.1 ms/s (6.01 % d'un coeur), GPU 3D 11.15 %, decodage video 0.00 %
+reaction_diffusion.hlsl | 7.0 s, 58.6 FPS, CPU processus 73.7 ms/s (7.37 % d'un coeur), GPU 3D 4.87 %, decodage video 0.00 %
+encre.hlsl | 7.0 s, 58.7 FPS, CPU processus 66.7 ms/s (6.67 % d'un coeur), GPU 3D 4.87 %, decodage video 0.00 %
+ocean.hlsl | 7.0 s, 58.6 FPS, CPU processus 55.6 ms/s (5.56 % d'un coeur), GPU 3D 5.76 %, decodage video 0.00 %
+geode.hlsl | 7.0 s, 58.6 FPS, CPU processus 68.7 ms/s (6.87 % d'un coeur), GPU 3D 5.47 %, decodage video 0.00 %
+nebuleuse.hlsl | 7.0 s, 58.6 FPS, CPU processus 68.9 ms/s (6.89 % d'un coeur), GPU 3D 10.81 %, decodage video 0.00 %

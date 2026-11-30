@@ -1,8 +1,6 @@
 #include "wallpaper/shader/ShaderBackend.h"
 
 #include <algorithm>
-#include <cctype>
-#include <charconv>
 #include <cstring>
 #include <format>
 #include <fstream>
@@ -13,12 +11,17 @@
 #include "core/Log.h"
 #include "core/StringUtil.h"
 #include "core/Win32Util.h"
+#include "desktop/DesktopHost.h"
 #include "render/RenderDevice.h"
 
 namespace lwe {
 namespace {
 
 using Microsoft::WRL::ComPtr;
+
+constexpr size_t kImagePass = kShaderBufferCount;
+constexpr uint32_t kMaxChannelImage = 2048;
+constexpr DXGI_FORMAT kBufferFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
 
 // Miroir exact du cbuffer LweGlobals (regles d'empaquetage HLSL : registres de 16 octets).
 struct ShaderConstants {
@@ -45,13 +48,14 @@ struct ShaderConstants {
     float iBeatTime;
     float iBeatCount;
     float iLweReserved0;
+    float iChannelResolution[kShaderChannelCount][4];
     float iAudioSpectrum[kAudioBandCount];
-    float iParams[ShaderBackend::kMaxShaderParams][4];
+    float iParams[kMaxShaderParams][4];
 };
-static_assert(sizeof(ShaderConstants) == 656, "ShaderConstants doit correspondre au cbuffer HLSL");
+static_assert(sizeof(ShaderConstants) == 720, "ShaderConstants doit correspondre au cbuffer HLSL");
 static_assert(sizeof(ShaderConstants) % 16 == 0, "Un constant buffer doit etre un multiple de 16 octets");
 
-constexpr char kPreludeCore[] = R"hlsl(
+constexpr char kPreludeCore[] = R"hlsl(#line 1 "lwe_prelude"
 // ---- WallEnginePaper : prelude genere ----
 cbuffer LweGlobals : register(b0)
 {
@@ -78,9 +82,34 @@ cbuffer LweGlobals : register(b0)
     float  iBeatTime;    // secondes depuis le dernier beat
     float  iBeatCount;   // nombre de beats depuis le lancement du fond
     float  iLweReserved0;
+    float4 iChannelResolution[4];  // xy : taille en pixels de iChannelN
     float4 iAudioSpectrum[16];
     float4 iParams[16];
 };
+
+// Entrees des passes (@channel) : buffers, images, audio (64x2), clavier (256x3).
+Texture2D iChannel0 : register(t0);
+Texture2D iChannel1 : register(t1);
+Texture2D iChannel2 : register(t2);
+Texture2D iChannel3 : register(t3);
+SamplerState iChannel0Sampler : register(s0);
+SamplerState iChannel1Sampler : register(s1);
+SamplerState iChannel2Sampler : register(s2);
+SamplerState iChannel3Sampler : register(s3);
+
+// Lecture des canaux dans la convention Shadertoy (v = 0 en bas) : Channel0(uv) ... Channel3(uv),
+// ChannelFetch(iChannelN, int2 pixel) ; en GLSL : texture(iChannelN, uv), texelFetch(iChannelN, p, 0).
+float4 LweSample(Texture2D t, SamplerState s, float2 uv) { return t.Sample(s, float2(uv.x, 1.0 - uv.y)); }
+float4 ChannelFetch(Texture2D t, int2 p)
+{
+    uint w, h;
+    t.GetDimensions(w, h);
+    return t.Load(int3(p.x, (int)h - 1 - p.y, 0));
+}
+float4 Channel0(float2 uv) { return LweSample(iChannel0, iChannel0Sampler, uv); }
+float4 Channel1(float2 uv) { return LweSample(iChannel1, iChannel1Sampler, uv); }
+float4 Channel2(float2 uv) { return LweSample(iChannel2, iChannel2Sampler, uv); }
+float4 Channel3(float2 uv) { return LweSample(iChannel3, iChannel3Sampler, uv); }
 
 float AudioBand(int band)
 {
@@ -135,9 +164,11 @@ typedef float4x4 mat4;
 #define mix lerp
 #define inversesqrt rsqrt
 #define mod(x, y) ((x) - (y) * floor((x) / (y)))
+#define texture(t, uv) LweSample(t, t##Sampler, (uv))
+#define texelFetch(t, p, lod) ChannelFetch(t, (p))
 )hlsl";
 
-constexpr char kEpilogue[] = R"hlsl(
+constexpr char kImageEpilogue[] = R"hlsl(
 float4 LwePixelMain(float4 lwePosition : SV_Position) : SV_Target
 {
     // SV_Position a son origine en haut a gauche ; Shadertoy en bas a gauche.
@@ -147,6 +178,17 @@ float4 LwePixelMain(float4 lwePosition : SV_Position) : SV_Target
     float3 lweRgb = LweHueShift(lweColor.rgb, iHueShift) * iTint.rgb * iBrightness;
     return float4(saturate(lweRgb), 1.0);
 }
+)hlsl";
+
+// Passe d'un buffer : valeurs brutes (flottants 16 bits), sans reglages de couleur.
+constexpr char kBufferEpilogue[] = R"hlsl(
+float4 LweBuffer{0}(float4 lwePosition : SV_Position) : SV_Target
+{{
+    float2 lweFragCoord = float2(lwePosition.x, iResolution.y - lwePosition.y);
+    float4 lweColor = float4(0.0, 0.0, 0.0, 0.0);
+    mainBuffer{0}(lweColor, lweFragCoord);
+    return lweColor;
+}}
 )hlsl";
 
 // Utilise si le fichier configure est introuvable ou ne compile pas : un degrade sobre et anime.
@@ -175,11 +217,6 @@ const std::vector<ParamDescriptor>& EngineParameters() {
     return params;
 }
 
-bool IsEngineParameter(std::string_view name) {
-    const auto& params = EngineParameters();
-    return std::any_of(params.begin(), params.end(), [&](const ParamDescriptor& p) { return p.name == name; });
-}
-
 bool AssignFloat(const ParamValue& value, float& out) {
     if (const auto* f = std::get_if<float>(&value)) {
         out = *f;
@@ -192,88 +229,27 @@ bool AssignFloat(const ParamValue& value, float& out) {
     return false;
 }
 
-struct Token {
-    std::string text;
-    bool quoted = false;
-};
-
-std::vector<Token> Tokenize(std::string_view line) {
-    std::vector<Token> tokens;
-    size_t i = 0;
-    while (i < line.size()) {
-        while (i < line.size() && std::isspace(static_cast<unsigned char>(line[i]))) {
-            ++i;
-        }
-        if (i >= line.size()) {
-            break;
-        }
-        Token token;
-        if (line[i] == '"') {
-            const size_t end = line.find('"', i + 1);
-            token.text = std::string(line.substr(i + 1, end == std::string_view::npos ? std::string_view::npos
-                                                                                       : end - i - 1));
-            token.quoted = true;
-            i = end == std::string_view::npos ? line.size() : end + 1;
-        } else {
-            const size_t start = i;
-            while (i < line.size() && !std::isspace(static_cast<unsigned char>(line[i]))) {
-                ++i;
-            }
-            token.text = std::string(line.substr(start, i - start));
-        }
-        tokens.push_back(std::move(token));
-    }
-    return tokens;
-}
-
-bool ParseFloat(std::string_view text, float& out) {
-    if (!text.empty() && text.front() == '+') {
-        text.remove_prefix(1);
-    }
-    const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), out);
-    return ec == std::errc{} && end == text.data() + text.size();
-}
-
-bool ParseBool(std::string_view text, bool& out) {
-    if (text == "true" || text == "1" || text == "on") {
-        out = true;
-        return true;
-    }
-    if (text == "false" || text == "0" || text == "off") {
-        out = false;
-        return true;
-    }
-    return false;
-}
-
-bool IsIdentifier(std::string_view name) {
-    if (name.empty() || !(std::isalpha(static_cast<unsigned char>(name[0])) || name[0] == '_')) {
-        return false;
-    }
-    return std::all_of(name.begin(), name.end(),
-                       [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; });
-}
-
 // Cache de bytecode partage par toutes les surfaces : le meme fond affiche sur N ecrans n'est
 // compile qu'une fois (~0,4 s de CPU economisees par ecran supplementaire). La cle est la source
-// complete generee ; les shaders utilisant #include ne sont pas mis en cache (dependances non suivies).
-ComPtr<ID3DBlob> CompilePixelShaderCached(const std::string& fullSource, const std::string& name,
+// complete generee et le point d'entree ; les shaders utilisant #include ne sont pas mis en cache.
+ComPtr<ID3DBlob> CompilePixelShaderCached(const std::string& fullSource, const std::string& name, const std::string& entry,
                                           std::string& diagnostics) {
-    constexpr size_t kCapacity = 16;
+    constexpr size_t kCapacity = 24;
     static std::map<std::string, ComPtr<ID3DBlob>, std::less<>> cache;
     const bool cacheable = fullSource.find("#include") == std::string::npos;
+    const std::string key = entry + '\n' + fullSource;
     if (cacheable) {
-        if (const auto it = cache.find(fullSource); it != cache.end()) {
+        if (const auto it = cache.find(key); it != cache.end()) {
             diagnostics.clear();
             return it->second;
         }
     }
-    ComPtr<ID3DBlob> code = RenderDevice::CompileShader(fullSource, name, "LwePixelMain", "ps_5_0", diagnostics);
+    ComPtr<ID3DBlob> code = RenderDevice::CompileShader(fullSource, name, entry.c_str(), "ps_5_0", diagnostics);
     if (code && cacheable) {
         if (cache.size() >= kCapacity) {
             cache.clear();
         }
-        cache.emplace(fullSource, code);
+        cache.emplace(key, code);
     }
     return code;
 }
@@ -291,142 +267,7 @@ bool ReadTextFile(const std::filesystem::path& file, std::string& out) {
     return !stream.bad();
 }
 
-}  // namespace
-
-bool ShaderBackend::Initialize(const BackendInitContext& context, std::wstring& error) {
-    device_ = &context.device;
-    width_ = std::max<uint32_t>(1, context.width);
-    height_ = std::max<uint32_t>(1, context.height);
-    sourcePath_ = context.desc.source;
-    overrides_ = context.desc.params;
-
-    D3D11_BUFFER_DESC desc{};
-    desc.ByteWidth = sizeof(ShaderConstants);
-    desc.Usage = D3D11_USAGE_DYNAMIC;
-    desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
-    desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-    const HRESULT hr = device_->Device()->CreateBuffer(&desc, nullptr, &constants_);
-    if (FAILED(hr)) {
-        error = L"CreateBuffer (constantes) : " + HResultToString(hr);
-        return false;
-    }
-
-    if (sourcePath_.empty()) {
-        return Compile(kBuiltinFallback, "lwe_builtin_fallback", error);
-    }
-    return LoadAndCompile(error);
-}
-
-void ShaderBackend::Resize(uint32_t width, uint32_t height) {
-    width_ = std::max<uint32_t>(1, width);
-    height_ = std::max<uint32_t>(1, height);
-}
-
-bool ShaderBackend::LoadAndCompile(std::wstring& error) {
-    std::error_code ec;
-    lastWriteTime_ = std::filesystem::last_write_time(sourcePath_, ec);
-    std::string source;
-    if (ec || !ReadTextFile(sourcePath_, source)) {
-        error = std::format(L"lecture impossible de {}", sourcePath_.wstring());
-        return false;
-    }
-    return Compile(source, PathToUtf8(sourcePath_), error);
-}
-
-std::vector<ShaderBackend::ShaderParam> ShaderBackend::ParseAnnotations(const std::string& source,
-                                                                        std::vector<std::string>& warnings) {
-    std::vector<ShaderParam> params;
-    size_t lineStart = 0;
-    while (lineStart < source.size()) {
-        size_t lineEnd = source.find('\n', lineStart);
-        if (lineEnd == std::string::npos) {
-            lineEnd = source.size();
-        }
-        const std::string_view line(source.data() + lineStart, lineEnd - lineStart);
-        lineStart = lineEnd + 1;
-
-        const size_t tag = line.find("@param");
-        if (tag == std::string_view::npos) {
-            continue;
-        }
-        const std::vector<Token> tokens = Tokenize(line.substr(tag + 6));
-        if (tokens.size() < 2) {
-            warnings.push_back(std::format("@param incomplet : {}", line));
-            continue;
-        }
-        const std::string& kind = tokens[0].text;
-        const std::string& name = tokens[1].text;
-        if (!IsIdentifier(name) || IsEngineParameter(name)) {
-            warnings.push_back(std::format("@param : nom invalide ou reserve \"{}\"", name));
-            continue;
-        }
-        if (std::any_of(params.begin(), params.end(), [&](const ShaderParam& p) { return p.desc.name == name; })) {
-            warnings.push_back(std::format("@param : \"{}\" declare deux fois", name));
-            continue;
-        }
-        if (params.size() >= kMaxShaderParams) {
-            warnings.push_back(std::format("@param : limite de {} parametres atteinte", kMaxShaderParams));
-            break;
-        }
-
-        // Valeurs numeriques jusqu'au libelle optionnel (entre guillemets).
-        std::vector<std::string> values;
-        std::string label = name;
-        for (size_t i = 2; i < tokens.size(); ++i) {
-            if (tokens[i].quoted) {
-                label = tokens[i].text;
-                break;
-            }
-            values.push_back(tokens[i].text);
-        }
-
-        ShaderParam param;
-        param.desc.name = name;
-        param.desc.label = label;
-        param.slot = static_cast<uint32_t>(params.size());
-        bool ok = true;
-        if (kind == "float") {
-            float def = 0.0f;
-            float lo = 0.0f;
-            float hi = 1.0f;
-            ok = !values.empty() && ParseFloat(values[0], def);
-            if (ok && values.size() >= 3) {
-                ok = ParseFloat(values[1], lo) && ParseFloat(values[2], hi);
-            } else if (ok) {
-                lo = std::min(0.0f, def);
-                hi = std::max(1.0f, def * 2.0f);
-            }
-            param.desc.kind = ParamKind::Float;
-            param.desc.defaultValue = def;
-            param.desc.minValue = std::min(lo, hi);
-            param.desc.maxValue = std::max(lo, hi);
-        } else if (kind == "bool") {
-            bool def = false;
-            ok = !values.empty() && ParseBool(values[0], def);
-            param.desc.kind = ParamKind::Bool;
-            param.desc.defaultValue = def;
-        } else if (kind == "color") {
-            Color def{0.0f, 0.0f, 0.0f, 1.0f};
-            ok = values.size() == 3 || values.size() == 4;
-            for (size_t i = 0; ok && i < values.size(); ++i) {
-                ok = ParseFloat(values[i], def[i]);
-            }
-            param.desc.kind = ParamKind::Color;
-            param.desc.defaultValue = def;
-        } else {
-            ok = false;
-        }
-        if (!ok) {
-            warnings.push_back(std::format("@param \"{}\" : syntaxe invalide (type float|bool|color)", name));
-            continue;
-        }
-        param.value = param.desc.defaultValue;
-        params.push_back(std::move(param));
-    }
-    return params;
-}
-
-std::string ShaderBackend::BuildPrelude(const std::vector<ShaderParam>& params, bool glslCompatibility) {
+std::string BuildPrelude(const std::vector<ShaderParamSpec>& params, bool glslCompatibility) {
     std::string prelude = kPreludeCore;
     if (glslCompatibility) {
         prelude += kPreludeGlslCompat;
@@ -434,6 +275,7 @@ std::string ShaderBackend::BuildPrelude(const std::vector<ShaderParam>& params, 
     for (const auto& param : params) {
         switch (param.desc.kind) {
         case ParamKind::Float:
+        case ParamKind::Choice:
             prelude += std::format("#define {} (iParams[{}].x)\n", param.desc.name, param.slot);
             break;
         case ParamKind::Bool:
@@ -447,18 +289,101 @@ std::string ShaderBackend::BuildPrelude(const std::vector<ShaderParam>& params, 
     return prelude;
 }
 
-bool ShaderBackend::Compile(const std::string& userSource, const std::string& displayName, std::wstring& error) {
-    std::vector<std::string> warnings;
-    std::vector<ShaderParam> parsed = ParseAnnotations(userSource, warnings);
-    for (const auto& warning : warnings) {
-        log::Warn(L"{} : {}", Utf8ToWide(displayName), Utf8ToWide(warning));
+bool SameTargets(const ShaderLayout& a, const ShaderLayout& b) {
+    for (size_t i = 0; i < kShaderBufferCount; ++i) {
+        if (a.buffers[i].enabled != b.buffers[i].enabled || a.buffers[i].scale != b.buffers[i].scale) {
+            return false;
+        }
     }
-    // Rechargement a chaud : les valeurs reglees par l'utilisateur survivent a la recompilation.
-    for (auto& param : parsed) {
-        for (const auto& previous : params_) {
-            if (previous.desc.name == param.desc.name && previous.desc.kind == param.desc.kind) {
-                param.value = previous.value;
-            }
+    return true;
+}
+
+}  // namespace
+
+bool ShaderBackend::Initialize(const BackendInitContext& context, std::wstring& error) {
+    device_ = &context.device;
+    width_ = std::max<uint32_t>(1, context.width);
+    height_ = std::max<uint32_t>(1, context.height);
+    sourcePath_ = context.desc.source;
+    baseFolder_ = sourcePath_.parent_path();
+    overrides_ = context.desc.params;
+
+    D3D11_BUFFER_DESC desc{};
+    desc.ByteWidth = sizeof(ShaderConstants);
+    desc.Usage = D3D11_USAGE_DYNAMIC;
+    desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    HRESULT hr = device_->Device()->CreateBuffer(&desc, nullptr, &constants_);
+    D3D11_SAMPLER_DESC sampler{};
+    sampler.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+    sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+    sampler.MaxLOD = D3D11_FLOAT32_MAX;
+    if (SUCCEEDED(hr)) {
+        hr = device_->Device()->CreateSamplerState(&sampler, &clampSampler_);
+    }
+    sampler.AddressU = sampler.AddressV = sampler.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+    if (SUCCEEDED(hr)) {
+        hr = device_->Device()->CreateSamplerState(&sampler, &wrapSampler_);
+    }
+    if (FAILED(hr)) {
+        error = L"ressources du shader : " + HResultToString(hr);
+        return false;
+    }
+
+    if (sourcePath_.empty()) {
+        return Compile(kBuiltinFallback, "lwe_builtin_fallback", error);
+    }
+    if (!LoadAndCompile(error)) {
+        return false;
+    }
+    WatchSourceFolder();
+    return true;
+}
+
+void ShaderBackend::WatchSourceFolder() {
+    if (editorMode_ || baseFolder_.empty()) {
+        return;
+    }
+    if (!watcher_.Watch(baseFolder_)) {
+        log::Warn(L"Surveillance de {} impossible : rechargement a chaud par sondage", baseFolder_.wstring());
+    }
+}
+
+void ShaderBackend::Resize(uint32_t width, uint32_t height) {
+    width_ = std::max<uint32_t>(1, width);
+    height_ = std::max<uint32_t>(1, height);
+    CreatePassTargets();
+}
+
+bool ShaderBackend::LoadAndCompile(std::wstring& error) {
+    std::string source;
+    if (!ReadTextFile(sourcePath_, source)) {
+        error = std::format(L"lecture impossible de {}", sourcePath_.wstring());
+        return false;
+    }
+    return Compile(source, PathToUtf8(sourcePath_), error);
+}
+
+bool ShaderBackend::CompileText(const std::string& text, const std::filesystem::path& virtualPath,
+                                std::vector<CompileMessage>& messages) {
+    editorMode_ = true;
+    watcher_.Stop();
+    sourcePath_ = virtualPath;
+    baseFolder_ = virtualPath.parent_path();
+    std::wstring error;
+    return Compile(text, PathToUtf8(virtualPath), error, &messages);
+}
+
+bool ShaderBackend::Compile(const std::string& userSource, const std::string& displayName, std::wstring& error,
+                            std::vector<CompileMessage>* messages) {
+    std::vector<std::string> warnings;
+    std::vector<ShaderParamSpec> parsed = ParseShaderParams(userSource, warnings);
+    ShaderLayout layout = ParseShaderLayout(userSource, warnings);
+    for (const auto& warning : warnings) {
+        if (messages) {
+            messages->push_back(CompileMessage{0, 0, false, warning});
+        } else {
+            log::Warn(L"{} : {}", Utf8ToWide(displayName), Utf8ToWide(warning));
         }
     }
 
@@ -467,32 +392,191 @@ bool ShaderBackend::Compile(const std::string& userSource, const std::string& di
     fullSource += std::format("#line 1 \"{}\"\n", displayName);
     fullSource += userSource;
     fullSource += "\n#line 1 \"lwe_epilogue\"\n";
-    fullSource += kEpilogue;
-
-    std::string diagnostics;
-    ComPtr<ID3DBlob> code = CompilePixelShaderCached(fullSource, displayName, diagnostics);
-    if (!code) {
-        error = Utf8ToWide(diagnostics);
-        return false;
-    }
-    if (!diagnostics.empty()) {
-        log::Warn(L"Avertissements de compilation :\n{}", Utf8ToWide(diagnostics));
+    fullSource += kImageEpilogue;
+    for (size_t i = 0; i < kShaderBufferCount; ++i) {
+        if (layout.buffers[i].enabled) {
+            fullSource += std::format(kBufferEpilogue, static_cast<char>('A' + i));
+        }
     }
 
-    ComPtr<ID3D11PixelShader> shader;
-    const HRESULT hr = device_->Device()->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr,
-                                                            &shader);
-    if (FAILED(hr)) {
-        error = L"CreatePixelShader : " + HResultToString(hr);
-        return false;
+    // Une passe par point d'entree ; toutes doivent compiler pour remplacer la version courante.
+    std::array<ComPtr<ID3D11PixelShader>, kShaderBufferCount + 1> shaders;
+    for (size_t i = 0; i <= kShaderBufferCount; ++i) {
+        if (i < kShaderBufferCount && !layout.buffers[i].enabled) {
+            continue;
+        }
+        const std::string entry = i == kImagePass ? std::string("LwePixelMain") : std::format("LweBuffer{}", static_cast<char>('A' + i));
+        std::string diagnostics;
+        ComPtr<ID3DBlob> code = CompilePixelShaderCached(fullSource, displayName, entry, diagnostics);
+        if (messages && !diagnostics.empty()) {
+            for (auto& message : ParseCompileMessages(diagnostics, displayName)) {
+                const bool duplicate = std::any_of(messages->begin(), messages->end(), [&](const CompileMessage& m) {
+                    return m.line == message.line && m.text == message.text;
+                });
+                if (!duplicate) {
+                    messages->push_back(std::move(message));
+                }
+            }
+        }
+        if (!code) {
+            error = Utf8ToWide(diagnostics);
+            return false;
+        }
+        if (!diagnostics.empty() && !messages) {
+            log::Warn(L"Avertissements de compilation :\n{}", Utf8ToWide(diagnostics));
+        }
+        const HRESULT hr =
+            device_->Device()->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &shaders[i]);
+        if (FAILED(hr)) {
+            error = L"CreatePixelShader : " + HResultToString(hr);
+            return false;
+        }
     }
 
-    pixelShader_ = std::move(shader);
+    // Rechargement a chaud : les valeurs reglees par l'utilisateur survivent a la recompilation.
     params_ = std::move(parsed);
+    const bool targetsChanged = !SameTargets(layout, layout_) || !passes_[kImagePass].shader;
+    layout_ = std::move(layout);
+    for (size_t i = 0; i <= kShaderBufferCount; ++i) {
+        passes_[i].shader = std::move(shaders[i]);
+        passes_[i].spec = i == kImagePass ? layout_.image : layout_.buffers[i];
+    }
+    if (targetsChanged) {
+        CreatePassTargets();
+    }
+    LoadChannelImages();
     for (const auto& [name, value] : overrides_) {
         ApplyParameter(name, value);
     }
     return true;
+}
+
+void ShaderBackend::CreatePassTargets() {
+    for (size_t i = 0; i < kShaderBufferCount; ++i) {
+        Pass& pass = passes_[i];
+        for (auto& target : pass.targets) {
+            target.Reset();
+        }
+        pass.width = pass.height = 0;
+        pass.latest = 0;
+        if (!pass.spec.enabled || !device_) {
+            continue;
+        }
+        pass.width = std::max<uint32_t>(1, static_cast<uint32_t>(static_cast<float>(width_) * pass.spec.scale));
+        pass.height = std::max<uint32_t>(1, static_cast<uint32_t>(static_cast<float>(height_) * pass.spec.scale));
+        const float zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        for (auto& target : pass.targets) {
+            if (target.Create(device_->Device(), pass.width, pass.height, kBufferFormat)) {
+                device_->Context()->ClearRenderTargetView(target.rtv.Get(), zero);
+            } else {
+                log::Error(L"Buffer {} : texture {}x{} impossible", static_cast<wchar_t>(L'A' + i), pass.width, pass.height);
+            }
+        }
+    }
+}
+
+void ShaderBackend::LoadChannelImages() {
+    std::vector<std::pair<std::filesystem::path, LoadedTexture>> images;
+    const auto load = [&](const PassSpec& pass) {
+        if (!pass.enabled) {
+            return;
+        }
+        for (const auto& channel : pass.channels) {
+            if (channel.kind != ChannelKind::Image ||
+                std::any_of(images.begin(), images.end(), [&](const auto& e) { return e.first == channel.image; })) {
+                continue;
+            }
+            const std::filesystem::path file = channel.image.is_absolute() ? channel.image : baseFolder_ / channel.image;
+            LoadedTexture texture = LoadTextureFromFile(device_->Device(), file, kMaxChannelImage);
+            if (!texture) {
+                log::Warn(L"Canal image introuvable ou illisible : {}", file.wstring());
+            }
+            images.emplace_back(channel.image, std::move(texture));
+        }
+    };
+    for (const auto& buffer : layout_.buffers) {
+        load(buffer);
+    }
+    load(layout_.image);
+    images_ = std::move(images);
+}
+
+void ShaderBackend::UpdateAudioTexture(const AudioSpectrum& audio) {
+    if (!audioTexture_) {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = static_cast<UINT>(kAudioBandCount);
+        desc.Height = 2;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R32_FLOAT;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DYNAMIC;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        if (FAILED(device_->Device()->CreateTexture2D(&desc, nullptr, &audioTexture_)) ||
+            FAILED(device_->Device()->CreateShaderResourceView(audioTexture_.Get(), nullptr, &audioView_))) {
+            audioTexture_.Reset();
+            return;
+        }
+    }
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (SUCCEEDED(device_->Context()->Map(audioTexture_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+        // Convention Shadertoy : ligne 0 (en bas, v = 0,25) = spectre, ligne 1 (v = 0,75) = forme d'onde.
+        auto* wave = static_cast<float*>(mapped.pData);
+        auto* spectrum = reinterpret_cast<float*>(static_cast<uint8_t*>(mapped.pData) + mapped.RowPitch);
+        for (size_t i = 0; i < kAudioBandCount; ++i) {
+            spectrum[i] = std::min(1.0f, audio.bands[i] * audioSensitivity_);
+            wave[i] = audio.waveform[i];
+        }
+        device_->Context()->Unmap(audioTexture_.Get(), 0);
+    }
+}
+
+void ShaderBackend::UpdateKeyboardTexture() {
+    if (!keyboardTexture_) {
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = 256;
+        desc.Height = 3;
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_R8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DYNAMIC;
+        desc.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        if (FAILED(device_->Device()->CreateTexture2D(&desc, nullptr, &keyboardTexture_)) ||
+            FAILED(device_->Device()->CreateShaderResourceView(keyboardTexture_.Get(), nullptr, &keyboardView_))) {
+            keyboardTexture_.Reset();
+            return;
+        }
+    }
+    // Vie privee : le clavier n'est lu que lorsque le bureau lui-meme a le focus (jamais pendant la saisie
+    // dans une autre application), et seulement pour les touches de jeu courantes.
+    std::array<uint8_t, 256> down{};
+    HWND foreground = GetForegroundWindow();
+    if (foreground && DesktopHost::IsShellDesktopWindow(GetAncestor(foreground, GA_ROOT))) {
+        static constexpr uint8_t kKeys[] = {VK_SPACE, VK_SHIFT, VK_CONTROL, VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN,
+                                            'A', 'D', 'E', 'Q', 'R', 'S', 'W', 'Z', '1', '2', '3', '4', '5'};
+        for (const uint8_t key : kKeys) {
+            down[key] = (GetAsyncKeyState(key) & 0x8000) ? 255 : 0;
+        }
+    }
+    D3D11_MAPPED_SUBRESOURCE mapped{};
+    if (SUCCEEDED(device_->Context()->Map(keyboardTexture_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+        auto* rows = static_cast<uint8_t*>(mapped.pData);
+        for (size_t key = 0; key < 256; ++key) {
+            const bool pressed = down[key] && !keyDown_[key];
+            if (pressed) {
+                keyToggle_[key] = keyToggle_[key] ? 0 : 255;
+            }
+            // Lignes Shadertoy (0 = en bas) : 0 enfoncee, 1 appuyee a cette image, 2 bascule.
+            rows[2 * mapped.RowPitch + key] = down[key];
+            rows[mapped.RowPitch + key] = pressed ? 255 : 0;
+            rows[key] = keyToggle_[key];
+        }
+        device_->Context()->Unmap(keyboardTexture_.Get(), 0);
+    }
+    keyDown_ = down;
 }
 
 bool ShaderBackend::ApplyParameter(std::string_view name, const ParamValue& value) {
@@ -523,12 +607,13 @@ bool ShaderBackend::ApplyParameter(std::string_view name, const ParamValue& valu
             continue;
         }
         switch (param.desc.kind) {
-        case ParamKind::Float: {
+        case ParamKind::Float:
+        case ParamKind::Choice: {
             float f = 0.0f;
             if (!AssignFloat(value, f)) {
                 return false;
             }
-            param.value = std::clamp(f, param.desc.minValue, param.desc.maxValue);
+            overrides_.insert_or_assign(param.desc.name, std::clamp(f, param.desc.minValue, param.desc.maxValue));
             return true;
         }
         case ParamKind::Bool: {
@@ -536,12 +621,12 @@ bool ShaderBackend::ApplyParameter(std::string_view name, const ParamValue& valu
             if (!AssignFloat(value, f)) {
                 return false;
             }
-            param.value = f > 0.5f;
+            overrides_.insert_or_assign(param.desc.name, f > 0.5f);
             return true;
         }
         case ParamKind::Color:
-            if (const auto* color = std::get_if<Color>(&value)) {
-                param.value = *color;
+            if (std::holds_alternative<Color>(value)) {
+                overrides_.insert_or_assign(param.desc.name, value);
                 return true;
             }
             return false;
@@ -567,24 +652,49 @@ ParamMap ShaderBackend::ParameterValues() const {
     values["audioSensitivity"] = audioSensitivity_;
     values["parallax"] = parallax_;
     for (const auto& param : params_) {
-        values[param.desc.name] = param.value;
+        const auto it = overrides_.find(param.desc.name);
+        values[param.desc.name] = it != overrides_.end() ? it->second : param.desc.defaultValue;
     }
     return values;
 }
 
 void ShaderBackend::SetParameter(std::string_view name, const ParamValue& value) {
-    if (ApplyParameter(name, value)) {
+    if (!ApplyParameter(name, value)) {
+        return;
+    }
+    // Les reglages du moteur sont aussi memorises (rechargement a chaud) ; ceux du shader l'ont ete par ApplyParameter.
+    if (std::any_of(EngineParameters().begin(), EngineParameters().end(),
+                    [&](const ParamDescriptor& p) { return p.name == name; })) {
         overrides_.insert_or_assign(std::string(name), value);
     }
 }
 
 void ShaderBackend::MaintenanceTick() {
-    if (sourcePath_.empty()) {
+    if (sourcePath_.empty() || editorMode_) {
         return;
     }
-    std::error_code ec;
-    const auto writeTime = std::filesystem::last_write_time(sourcePath_, ec);
-    if (ec || writeTime == lastWriteTime_) {
+    bool reload = false;
+    if (watcher_.IsWatching()) {
+        // Le shader, un fichier inclus (.hlsl, .hlsli) ou une image de canal du meme dossier.
+        const std::wstring name = ToLower(sourcePath_.filename().wstring());
+        for (const auto& changed : watcher_.Poll()) {
+            const std::wstring file = ToLower(changed.wstring());
+            const std::wstring extension = ToLower(changed.extension().wstring());
+            const bool image = std::any_of(images_.begin(), images_.end(), [&](const auto& entry) {
+                return ToLower(entry.first.filename().wstring()) == ToLower(changed.filename().wstring());
+            });
+            reload = reload || file.empty() || file == name || extension == L".hlsl" || extension == L".hlsli" || image;
+        }
+    } else {
+        // Repli : sondage de la date de modification.
+        static thread_local std::map<std::wstring, std::filesystem::file_time_type> lastWrites;
+        std::error_code ec;
+        const auto writeTime = std::filesystem::last_write_time(sourcePath_, ec);
+        auto& last = lastWrites[sourcePath_.wstring()];
+        reload = !ec && last != std::filesystem::file_time_type{} && writeTime != last;
+        last = ec ? last : writeTime;
+    }
+    if (!reload) {
         return;
     }
     std::wstring error;
@@ -595,24 +705,50 @@ void ShaderBackend::MaintenanceTick() {
     }
 }
 
+void ShaderBackend::BindChannels(const Pass& pass) {
+    ID3D11ShaderResourceView* views[kShaderChannelCount] = {};
+    ID3D11SamplerState* samplers[kShaderChannelCount] = {};
+    for (size_t i = 0; i < kShaderChannelCount; ++i) {
+        const ChannelSpec& channel = pass.spec.channels[i];
+        samplers[i] = channel.repeat ? wrapSampler_.Get() : clampSampler_.Get();
+        switch (channel.kind) {
+        case ChannelKind::Buffer: {
+            const Pass& source = passes_[channel.buffer];
+            // `latest` : image courante si le buffer a deja ete rendu, sinon l'image precedente (feedback).
+            // Une passe qui se lit elle-meme lit donc toujours l'image precedente (elle ecrit dans l'autre).
+            views[i] = source.targets[source.latest].srv.Get();
+            break;
+        }
+        case ChannelKind::Image:
+            for (const auto& [path, texture] : images_) {
+                if (path == channel.image) {
+                    views[i] = texture.view.Get();
+                }
+            }
+            break;
+        case ChannelKind::Audio: views[i] = audioView_.Get(); break;
+        case ChannelKind::Keyboard: views[i] = keyboardView_.Get(); break;
+        case ChannelKind::None: break;
+        }
+    }
+    device_->Context()->PSSetShaderResources(0, static_cast<UINT>(kShaderChannelCount), views);
+    device_->Context()->PSSetSamplers(0, static_cast<UINT>(kShaderChannelCount), samplers);
+}
+
 bool ShaderBackend::Render(ID3D11RenderTargetView* target, const FrameContext& frame) {
-    if (!pixelShader_ || !target) {
+    Pass& image = passes_[kImagePass];
+    if (!image.shader || !target) {
         return false;
     }
     shaderTime_ += static_cast<double>(frame.deltaTime) * speed_;
 
     ShaderConstants c{};
-    c.iResolution[0] = static_cast<float>(width_);
-    c.iResolution[1] = static_cast<float>(height_);
-    c.iResolution[2] = 1.0f;
     c.iTime = static_cast<float>(shaderTime_);
-
     const MouseState& mouse = frame.mouse;
     c.iMouse[0] = mouse.x;
     c.iMouse[1] = mouse.y;
     c.iMouse[2] = mouse.pressed ? mouse.clickX : -mouse.clickX;  // convention Shadertoy : signe = bouton
     c.iMouse[3] = mouse.pressed ? mouse.clickY : -mouse.clickY;
-
     c.iTimeDelta = frame.deltaTime * speed_;
     c.iFrame = static_cast<float>(localFrame_++);
     c.iFrameRate = frame.frameRate;
@@ -646,14 +782,24 @@ bool ShaderBackend::Render(ID3D11RenderTargetView* target, const FrameContext& f
             beatCountBase_ = audio.beatCount;
         }
         c.iBeatCount = static_cast<float>(audio.beatCount - beatCountBase_);
-        c.iAudioLevel = std::min(1.0f, frame.audio->level * audioSensitivity_);
+        c.iAudioLevel = std::min(1.0f, audio.level * audioSensitivity_);
         for (size_t i = 0; i < kAudioBandCount; ++i) {
-            c.iAudioSpectrum[i] = std::min(1.0f, frame.audio->bands[i] * audioSensitivity_);
+            c.iAudioSpectrum[i] = std::min(1.0f, audio.bands[i] * audioSensitivity_);
         }
+        if (layout_.UsesKind(ChannelKind::Audio)) {
+            UpdateAudioTexture(audio);
+        }
+    } else if (layout_.UsesKind(ChannelKind::Audio)) {
+        UpdateAudioTexture(AudioSpectrum{});
+    }
+    if (layout_.UsesKind(ChannelKind::Keyboard)) {
+        UpdateKeyboardTexture();
     }
 
     for (const auto& param : params_) {
         float* slot = c.iParams[param.slot];
+        const auto it = overrides_.find(param.desc.name);
+        const ParamValue& value = it != overrides_.end() ? it->second : param.desc.defaultValue;
         std::visit(
             [slot](const auto& v) {
                 using T = std::decay_t<decltype(v)>;
@@ -665,26 +811,73 @@ bool ShaderBackend::Render(ID3D11RenderTargetView* target, const FrameContext& f
                     slot[0] = v;
                 }
             },
-            param.value);
+            value);
     }
 
     ID3D11DeviceContext* context = device_->Context();
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (SUCCEEDED(context->Map(constants_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
-        std::memcpy(mapped.pData, &c, sizeof(c));
-        context->Unmap(constants_.Get(), 0);
-    }
-
-    const D3D11_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width_), static_cast<float>(height_), 0.0f, 1.0f};
     ID3D11Buffer* constantBuffer = constants_.Get();
-    context->OMSetRenderTargets(1, &target, nullptr);
-    context->RSSetViewports(1, &viewport);
     context->IASetInputLayout(nullptr);
     context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     context->VSSetShader(device_->FullscreenVertexShader(), nullptr, 0);
-    context->PSSetShader(pixelShader_.Get(), nullptr, 0);
     context->PSSetConstantBuffers(0, 1, &constantBuffer);
-    context->Draw(3, 0);
+    ID3D11ShaderResourceView* noViews[kShaderChannelCount] = {};
+
+    const auto drawPass = [&](Pass& pass, ID3D11RenderTargetView* output, uint32_t width, uint32_t height) {
+        c.iResolution[0] = static_cast<float>(width);
+        c.iResolution[1] = static_cast<float>(height);
+        c.iResolution[2] = 1.0f;
+        for (size_t i = 0; i < kShaderChannelCount; ++i) {
+            const ChannelSpec& channel = pass.spec.channels[i];
+            float w = 0.0f;
+            float h = 0.0f;
+            if (channel.kind == ChannelKind::Buffer) {
+                w = static_cast<float>(passes_[channel.buffer].width);
+                h = static_cast<float>(passes_[channel.buffer].height);
+            } else if (channel.kind == ChannelKind::Image) {
+                for (const auto& [path, texture] : images_) {
+                    if (path == channel.image) {
+                        w = static_cast<float>(texture.width);
+                        h = static_cast<float>(texture.height);
+                    }
+                }
+            } else if (channel.kind == ChannelKind::Audio) {
+                w = static_cast<float>(kAudioBandCount);
+                h = 2.0f;
+            } else if (channel.kind == ChannelKind::Keyboard) {
+                w = 256.0f;
+                h = 3.0f;
+            }
+            c.iChannelResolution[i][0] = w;
+            c.iChannelResolution[i][1] = h;
+            c.iChannelResolution[i][2] = 1.0f;
+            c.iChannelResolution[i][3] = 0.0f;
+        }
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (SUCCEEDED(context->Map(constants_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+            std::memcpy(mapped.pData, &c, sizeof(c));
+            context->Unmap(constants_.Get(), 0);
+        }
+        context->PSSetShaderResources(0, static_cast<UINT>(kShaderChannelCount), noViews);
+        context->OMSetRenderTargets(1, &output, nullptr);
+        const D3D11_VIEWPORT viewport{0.0f, 0.0f, static_cast<float>(width), static_cast<float>(height), 0.0f, 1.0f};
+        context->RSSetViewports(1, &viewport);
+        BindChannels(pass);
+        context->PSSetShader(pass.shader.Get(), nullptr, 0);
+        context->Draw(3, 0);
+    };
+
+    // Buffers A a D, dans l'ordre : chacun ecrit dans sa texture libre, puis devient la plus recente.
+    for (size_t i = 0; i < kShaderBufferCount; ++i) {
+        Pass& pass = passes_[i];
+        if (!pass.spec.enabled || !pass.shader || !pass.targets[0].rtv || !pass.targets[1].rtv) {
+            continue;
+        }
+        const uint32_t write = 1 - pass.latest;
+        drawPass(pass, pass.targets[write].rtv.Get(), pass.width, pass.height);
+        pass.latest = write;
+    }
+    drawPass(image, target, width_, height_);
+    context->PSSetShaderResources(0, static_cast<UINT>(kShaderChannelCount), noViews);
     return true;
 }
 

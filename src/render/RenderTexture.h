@@ -15,7 +15,7 @@ struct RenderTexture {
     uint32_t width = 0;
     uint32_t height = 0;
 
-    bool Create(ID3D11Device* device, uint32_t w, uint32_t h);
+    bool Create(ID3D11Device* device, uint32_t w, uint32_t h, DXGI_FORMAT format = DXGI_FORMAT_B8G8R8A8_UNORM);
     void Reset() noexcept;
     explicit operator bool() const noexcept { return srv != nullptr; }
 };

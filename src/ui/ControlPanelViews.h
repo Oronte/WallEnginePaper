@@ -12,6 +12,7 @@
 #include "render/EffectsRenderer.h"
 #include "render/RenderTexture.h"
 #include "render/TextureLoader.h"
+#include "ui/ShaderEditor.h"
 #include "ui/UiStyle.h"
 #include "wallpaper/IWallpaperBackend.h"
 
@@ -32,9 +33,12 @@ public:
     void Draw(float deltaSeconds);
     // Touche enfoncee dans la fenetre : true si elle a ete consommee par la saisie d'un raccourci.
     bool OnKeyDown(unsigned int virtualKey);
+    // Ligne de commande (--ui-tab, --edit).
+    void SelectTab(std::wstring_view tab);
+    void EditShader(const std::filesystem::path& file);
 
 private:
-    enum class Tab { Library, Screens, Playlist, Automation, Settings };
+    enum class Tab { Library, Screens, Playlist, Automation, Editor, Settings };
     enum class Filter { All, Shader, Video, Web, Scene };
 
     struct Thumbnail {
@@ -55,6 +59,8 @@ private:
     void DrawPlaylist();
     void DrawSettings();
     void DrawAutomation();
+    void DrawEditor(float deltaSeconds);
+    void OpenInEditor(const LibraryItem& item);
     void DrawHotkeys();
     void DrawSchedule();
     void DrawProfiles();
@@ -117,6 +123,7 @@ private:
     AudioSpectrum silence_;       // miniatures : instantane sans son
     AudioSpectrum previewAudio_;  // apercu en direct : spectre courant
 
+    std::unique_ptr<ShaderEditor> editor_;  // cree a la premiere ouverture de l'onglet
     int capturingHotkey_ = -1;  // action en cours de saisie (-1 : aucune)
     char ruleExecutable_[260] = {};
 

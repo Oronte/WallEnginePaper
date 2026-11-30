@@ -2,14 +2,14 @@
 
 namespace lwe {
 
-bool RenderTexture::Create(ID3D11Device* device, uint32_t w, uint32_t h) {
+bool RenderTexture::Create(ID3D11Device* device, uint32_t w, uint32_t h, DXGI_FORMAT format) {
     Reset();
     D3D11_TEXTURE2D_DESC desc{};
     desc.Width = w;
     desc.Height = h;
     desc.MipLevels = 1;
     desc.ArraySize = 1;
-    desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+    desc.Format = format;
     desc.SampleDesc.Count = 1;
     desc.Usage = D3D11_USAGE_DEFAULT;
     desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;

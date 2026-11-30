@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Orbites</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05050b; }
+  canvas { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<script>
+(() => {
+  // Systeme planetaire stylise (Canvas 2D) : orbites en perspective, planetes avec traine, ceinture de
+  // poussiere. Le soleil pulse au beat, les graves accelerent les orbites, la souris incline le plan.
+  const wep = window.wallEnginePaper;
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  const settings = { speed: 1.0, trails: true, belt: true, tilt: 0.55 };
+  let accent = '140, 98, 255';
+
+  const palette = ['#7fd0ff', '#ffb36b', '#9cf2c4', '#ff7fa8', '#d7b6ff', '#ffe07a', '#8fa8ff'];
+  const planets = Array.from({ length: 7 }, (_, i) => ({
+    radius: 0.12 + i * 0.075 + Math.random() * 0.015,
+    size: 5 + Math.random() * 8 + (i === 4 ? 7 : 0),
+    period: 4 + Math.pow(i + 1, 1.5) * 3.2,
+    phase: Math.random() * Math.PI * 2,
+    color: palette[i],
+    ring: i === 4,
+    trail: [],
+  }));
+  const belt = Array.from({ length: 900 }, () => ({
+    r: 0.47 + (Math.random() - 0.5) * 0.06, a: Math.random() * Math.PI * 2, s: 0.4 + Math.random() * 1.1,
+  }));
+  const stars = Array.from({ length: 260 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() }));
+
+  function resize() {
+    canvas.width = Math.round(innerWidth * devicePixelRatio);
+    canvas.height = Math.round(innerHeight * devicePixelRatio);
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  let time = 0, last = performance.now(), tilt = 0.55;
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (wep.paused) { requestAnimationFrame(frame); return; }
+    const bass = wep.audioBands.bass || 0, beat = wep.beat || 0;
+    time += dt * settings.speed * (1 + bass * 0.8);
+    tilt += ((settings.tilt + wep.mouse.ny * 0.25) - tilt) * Math.min(1, dt * 2);
+
+    const w = canvas.width, h = canvas.height, unit = Math.min(w, h) * 1.25;
+    const cx = w / 2 + wep.mouse.nx * w * 0.02, cy = h / 2;
+    ctx.fillStyle = 'rgba(5, 5, 11, 1)';
+    ctx.fillRect(0, 0, w, h);
+
+    // Etoiles fixes, scintillement sur les aigus.
+    const treble = wep.audioBands.treble || 0;
+    for (const s of stars) {
+      const tw = 0.4 + 0.6 * Math.abs(Math.sin(now / 1000 * (0.5 + s.s) + s.s * 40)) + treble * 0.5;
+      ctx.fillStyle = `rgba(255,255,255,${0.15 + 0.5 * s.s * tw})`;
+      ctx.fillRect(s.x * w, s.y * h, 1.2 * devicePixelRatio, 1.2 * devicePixelRatio);
+    }
+
+    const project = (r, a) => [cx + Math.cos(a) * r * unit, cy + Math.sin(a) * r * unit * tilt];
+
+    // Orbites.
+    ctx.lineWidth = 1 * devicePixelRatio;
+    for (const p of planets) {
+      ctx.strokeStyle = `rgba(${accent}, 0.12)`;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, p.radius * unit, p.radius * unit * tilt, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    // Ceinture de poussiere.
+    if (settings.belt) {
+      for (const d of belt) {
+        const [x, y] = project(d.r, d.a + time * 0.02 * d.s);
+        ctx.fillStyle = `rgba(220, 210, 255, ${0.15 + 0.25 * d.s})`;
+        ctx.fillRect(x, y, d.s * devicePixelRatio, d.s * devicePixelRatio);
+      }
+    }
+    // Soleil : halo qui pulse au beat.
+    const sunR = unit * (0.03 + 0.008 * beat + 0.006 * bass);
+    const haloR = sunR * (3.2 + beat * 1.5);
+    const halo = ctx.createRadialGradient(cx, cy, sunR * 0.6, cx, cy, haloR);
+    halo.addColorStop(0, `rgba(255, 214, 140, ${0.55 + beat * 0.3})`);
+    halo.addColorStop(0.35, 'rgba(255, 150, 70, 0.18)');
+    halo.addColorStop(1, 'rgba(255, 110, 50, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+    ctx.fill();
+    const core = ctx.createRadialGradient(cx - sunR * 0.3, cy - sunR * 0.3, 0, cx, cy, sunR);
+    core.addColorStop(0, '#fffaf0');
+    core.addColorStop(0.6, '#ffd27a');
+    core.addColorStop(1, '#ff9a3c');
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(cx, cy, sunR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Planetes (de l'arriere vers l'avant pour le recouvrement), avec traine.
+    const placed = planets.map(p => {
+      const a = p.phase + time * Math.PI * 2 / p.period;
+      const [x, y] = project(p.radius, a);
+      return { p, x, y, depth: Math.sin(a) };
+    }).sort((u, v) => u.depth - v.depth);
+    for (const { p, x, y, depth } of placed) {
+      const scale = (0.75 + 0.25 * (depth + 1) / 2) * devicePixelRatio;
+      if (settings.trails) {
+        p.trail.unshift([x, y]);
+        if (p.trail.length > 40) p.trail.pop();
+        for (let i = 1; i < p.trail.length; i++) {
+          ctx.strokeStyle = p.color + Math.round(80 * (1 - i / p.trail.length)).toString(16).padStart(2, '0');
+          ctx.lineWidth = p.size * scale * (1 - i / p.trail.length) * 0.8;
+          ctx.beginPath();
+          ctx.moveTo(p.trail[i - 1][0], p.trail[i - 1][1]);
+          ctx.lineTo(p.trail[i][0], p.trail[i][1]);
+          ctx.stroke();
+        }
+      }
+      // Eclairage depuis le soleil : face eclairee + ombre.
+      const angle = Math.atan2(cy - y, cx - x);
+      const grad = ctx.createRadialGradient(x + Math.cos(angle) * p.size * scale * 0.5, y + Math.sin(angle) * p.size * scale * 0.5,
+                                            0, x, y, p.size * scale * 1.2);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.25, p.color);
+      grad.addColorStop(1, 'rgba(0,0,0,0.9)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, p.size * scale, 0, Math.PI * 2);
+      ctx.fill();
+      if (p.ring) {
+        ctx.strokeStyle = 'rgba(255, 220, 170, 0.55)';
+        ctx.lineWidth = 1.5 * devicePixelRatio;
+        ctx.beginPath();
+        ctx.ellipse(x, y, p.size * scale * 2.1, p.size * scale * 0.6, -0.3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  wep.on('theme', t => { accent = t.accentRgb.join(', '); });
+  wep.on('params', p => Object.assign(settings, p));
+})();
+</script>
+</body>
+</html>

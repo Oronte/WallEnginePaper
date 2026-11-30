@@ -95,6 +95,14 @@ Fonts BuildFonts(float scale) {
     if (!fonts.glyphs) {
         fonts.glyphs = fonts.display;
     }
+    if (const std::string consolas = existing(L"consola.ttf"); !consolas.empty()) {
+        fonts.mono = io.Fonts->AddFontFromFileTTF(consolas.c_str(), 15.0f * scale, nullptr, kTextRanges);
+    }
+    if (!fonts.mono) {
+        ImFontConfig config;
+        config.SizePixels = 13.0f * scale;
+        fonts.mono = io.Fonts->AddFontDefault(&config);
+    }
     io.FontDefault = fonts.body;
     return fonts;
 }

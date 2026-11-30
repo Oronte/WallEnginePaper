@@ -63,6 +63,7 @@ struct Fonts {
     ImFont* heading = nullptr;
     ImFont* display = nullptr;
     ImFont* glyphs = nullptr;  // icones seules, grande taille (vignettes vides)
+    ImFont* mono = nullptr;    // chasse fixe (editeur de shader) : Consolas, sinon la police d'ImGui
 };
 
 // (Re)construit les polices pour l'echelle DPI donnee (Segoe UI + Segoe MDL2 Assets).

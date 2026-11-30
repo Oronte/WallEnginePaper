@@ -49,6 +49,8 @@ set(LWE_SOURCES
     src/core/StringUtil.cpp
     src/core/Win32Util.h
     src/core/Win32Util.cpp
+    src/core/FileWatcher.h
+    src/core/FileWatcher.cpp
 
     src/config/AppConfig.h
     src/config/AppConfig.cpp
@@ -115,6 +117,8 @@ set(LWE_SOURCES
     src/wallpaper/WallpaperFactory.cpp
     src/wallpaper/shader/ShaderBackend.h
     src/wallpaper/shader/ShaderBackend.cpp
+    src/wallpaper/shader/ShaderSource.h
+    src/wallpaper/shader/ShaderSource.cpp
     src/wallpaper/media/MediaCompositor.h
     src/wallpaper/media/MediaCompositor.cpp
     src/wallpaper/scene/GifAnimation.h
@@ -138,6 +142,8 @@ set(LWE_SOURCES
     src/ui/ControlPanel.cpp
     src/ui/ControlPanelViews.h
     src/ui/ControlPanelViews.cpp
+    src/ui/ShaderEditor.h
+    src/ui/ShaderEditor.cpp
 )
 
 add_executable(WallEnginePaper WIN32
@@ -203,6 +209,8 @@ add_executable(WallEnginePaperTests
     tests/ConfigTest.cpp
     tests/ControlTest.cpp
     tests/EffectsTest.cpp
+    tests/ShaderSourceTest.cpp
+    src/wallpaper/shader/ShaderSource.cpp
     src/effects/Interaction.cpp
     src/control/SunTimes.cpp
     src/control/Scheduler.cpp

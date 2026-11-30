@@ -197,14 +197,16 @@ void ControlPanelViews::Draw(float deltaSeconds) {
     const float padding = 20.0f * scale_;
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(padding, padding));
     ImGui::BeginChild("##body", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding,
-                      tab_ == Tab::Library ? ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse
-                                           : ImGuiWindowFlags_None);
+                      tab_ == Tab::Library || tab_ == Tab::Editor
+                          ? ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse
+                          : ImGuiWindowFlags_None);
     ImGui::PopStyleVar();
     switch (tab_) {
     case Tab::Library: DrawLibrary(deltaSeconds); break;
     case Tab::Screens: DrawScreens(); break;
     case Tab::Playlist: DrawPlaylist(); break;
     case Tab::Automation: DrawAutomation(); break;
+    case Tab::Editor: DrawEditor(deltaSeconds); break;
     case Tab::Settings: DrawSettings(); break;
     }
     ImGui::EndChild();
@@ -257,6 +259,7 @@ void ControlPanelViews::DrawHeader() {
         {Tab::Screens, icon::kMonitor, "Écrans"},
         {Tab::Playlist, icon::kPlaylist, "Playlist"},
         {Tab::Automation, icon::kTimer, "Automatisation"},
+        {Tab::Editor, icon::kCode, "Éditeur"},
         {Tab::Settings, icon::kSettings, "Paramètres"},
     };
     const float tabHeight = ImGui::GetFrameHeight() + 4 * s;
@@ -530,6 +533,9 @@ void ControlPanelViews::DrawCardContextMenu(const LibraryItem& item) {
     }
     ImGui::EndDisabled();
     ImGui::Separator();
+    if (item.type == WallpaperType::Shader && ImGui::MenuItem("Modifier dans l'éditeur")) {
+        OpenInEditor(item);
+    }
     if (ImGui::MenuItem("Ouvrir l'emplacement du fichier")) {
         OpenInShell(item.source.parent_path());
     }
@@ -778,6 +784,45 @@ bool ControlPanelViews::DrawParameter(const ParamDescriptor& desc, ParamValue& v
         return true;
     }
     return false;
+}
+
+void ControlPanelViews::DrawEditor(float deltaSeconds) {
+    if (!editor_) {
+        editor_ = std::make_unique<ShaderEditor>(services_, owner_);
+    }
+    editor_->Draw(deltaSeconds, fonts_, scale_);
+    if (std::string notice = editor_->TakeNotice(); !notice.empty()) {
+        Toast(std::move(notice));
+    }
+}
+
+void ControlPanelViews::SelectTab(std::wstring_view tab) {
+    static constexpr std::pair<std::wstring_view, Tab> kNames[] = {
+        {L"bibliotheque", Tab::Library}, {L"ecrans", Tab::Screens},      {L"playlist", Tab::Playlist},
+        {L"automatisation", Tab::Automation}, {L"editeur", Tab::Editor}, {L"parametres", Tab::Settings}};
+    for (const auto& [name, value] : kNames) {
+        if (tab == name) {
+            tab_ = value;
+        }
+    }
+}
+
+void ControlPanelViews::EditShader(const std::filesystem::path& file) {
+    if (!editor_) {
+        editor_ = std::make_unique<ShaderEditor>(services_, owner_);
+    }
+    if (editor_->Open(file)) {
+        tab_ = Tab::Editor;
+    }
+}
+
+void ControlPanelViews::OpenInEditor(const LibraryItem& item) {
+    if (!editor_) {
+        editor_ = std::make_unique<ShaderEditor>(services_, owner_);
+    }
+    if (editor_->Open(item.source)) {
+        tab_ = Tab::Editor;
+    }
 }
 
 void ControlPanelViews::DrawEffects(const LibraryItem& item) {
@@ -1093,6 +1138,11 @@ void ControlPanelViews::DrawDetails(float deltaSeconds) {
         ImGui::PopFont();
     }
 
+    if (item->type == WallpaperType::Shader) {
+        if (ImGui::Button(WithIcon(icon::kCode, "Modifier dans l'éditeur").c_str(), ImVec2(-FLT_MIN, 0))) {
+            OpenInEditor(*item);
+        }
+    }
     ImGui::Spacing();
     DrawParameters(*item);
     DrawEffects(*item);

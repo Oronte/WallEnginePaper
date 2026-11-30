@@ -32,6 +32,14 @@ struct AudioSpectrum {
     float bpm = 0.0f;        // tempo estime (0 = inconnu)
     float beatTime = 1e6f;   // secondes depuis le dernier beat
     uint32_t beatCount = 0;  // incremente a chaque beat (detection de front)
+    // Forme d'onde recente (~21 ms), 0,5 = silence : ligne 1 de la texture audio des shaders.
+    std::array<float, kAudioBandCount> waveform = MakeSilentWaveform();
+
+    static std::array<float, kAudioBandCount> MakeSilentWaveform() noexcept {
+        std::array<float, kAudioBandCount> silent{};
+        silent.fill(0.5f);
+        return silent;
+    }
 };
 
 // Etat du pointeur vu depuis une surface donnee (calcule par MonitorContext a partir de InputForwarder).

@@ -118,6 +118,14 @@ CommandLineOptions ParseCommandLine() {
             options.captureWidth = static_cast<uint32_t>(std::wcstoul(argv[++i], nullptr, 10));
         } else if (arg == L"--next-every" && i + 1 < argc) {
             options.nextEverySeconds = std::wcstod(argv[++i], nullptr);
+        } else if (arg == L"--ui-tab" && i + 1 < argc) {
+            options.uiTab = argv[++i];
+        } else if (arg == L"--edit" && i + 1 < argc) {
+            std::error_code ec;
+            options.editPath = std::filesystem::absolute(argv[++i], ec);
+        } else if (arg == L"--capture-ui" && i + 1 < argc) {
+            std::error_code ec;
+            options.captureUiPath = std::filesystem::absolute(argv[++i], ec);
         } else if (arg == L"--gpu-timing") {
             options.gpuTiming = true;
         } else if (arg == L"--no-autopause") {
@@ -774,6 +782,11 @@ void Application::MaintenanceTick() {
         options_.captureDone = true;
         surfaces_.front()->RequestCapture(options_.capturePath, options_.captureWidth);
     }
+    if (!options_.captureUiPath.empty() && !options_.captureUiDone && panel_ &&
+        static_cast<double>(GetTickCount64() - startTickMs_) / 1000.0 >= options_.captureDelaySeconds) {
+        options_.captureUiDone = true;
+        panel_->RequestCapture(options_.captureUiPath);
+    }
     SystemFeedsTick();
     ScheduleTick(false);
     PlaylistTick();
@@ -1407,6 +1420,12 @@ void Application::OpenControlPanel() {
             return;
         }
         panel_ = std::move(panel);
+        if (!options_.uiTab.empty()) {
+            panel_->SelectTab(options_.uiTab);
+        }
+        if (!options_.editPath.empty()) {
+            panel_->EditShader(options_.editPath);
+        }
     }
     panel_->Show();
     uiLimiter_.Reset();

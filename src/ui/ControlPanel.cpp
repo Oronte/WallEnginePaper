@@ -15,6 +15,7 @@
 #include "core/Paths.h"
 #include "core/Win32Util.h"
 #include "render/RenderDevice.h"
+#include "render/TextureWriter.h"
 #include "resource.h"
 #include "ui/ControlPanelViews.h"
 
@@ -206,6 +207,18 @@ bool ControlPanel::IsVisible() const {
     return window_ && IsWindowVisible(window_) && !IsIconic(window_);
 }
 
+void ControlPanel::SelectTab(std::wstring_view tab) {
+    if (views_) {
+        views_->SelectTab(tab);
+    }
+}
+
+void ControlPanel::EditShader(const std::filesystem::path& file) {
+    if (views_) {
+        views_->EditShader(file);
+    }
+}
+
 bool ControlPanel::RenderFrame(float deltaSeconds) {
     if (!window_ || !imguiReady_ || inFrame_) {
         return true;
@@ -234,6 +247,17 @@ bool ControlPanel::RenderFrame(float deltaSeconds) {
     const float clear[4] = {ui::color::kBackground.x, ui::color::kBackground.y, ui::color::kBackground.z, 1.0f};
     context->ClearRenderTargetView(target, clear);
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    if (!capturePath_.empty()) {
+        Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
+        std::wstring error;
+        if (SUCCEEDED(swapChain_->GetBuffer(0, IID_PPV_ARGS(&backBuffer))) &&
+            SaveTextureToPng(services_.Device(), backBuffer.Get(), capturePath_, 0, error)) {
+            log::Info(L"Capture de l'interface : {}", capturePath_.wstring());
+        } else {
+            log::Error(L"Capture de l'interface impossible : {}", error);
+        }
+        capturePath_.clear();
+    }
     const HRESULT hr = swapChain_->Present(0, 0);
     inFrame_ = false;
     return !IsDeviceLost(hr);

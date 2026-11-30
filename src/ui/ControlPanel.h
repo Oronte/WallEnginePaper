@@ -5,8 +5,10 @@
 #include <dxgi1_2.h>
 #include <wrl/client.h>
 
+#include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "ui/UiStyle.h"
 
@@ -34,6 +36,12 @@ public:
     // Construit et presente une image de l'interface. Retourne false si le GPU a ete perdu.
     bool RenderFrame(float deltaSeconds);
 
+    // Outils (captures du README, tests) : onglet a afficher, shader a ouvrir dans l'editeur, capture PNG
+    // de la prochaine image de la fenetre.
+    void SelectTab(std::wstring_view tab);
+    void EditShader(const std::filesystem::path& file);
+    void RequestCapture(std::filesystem::path file) { capturePath_ = std::move(file); }
+
 private:
     static LRESULT CALLBACK StaticWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
     LRESULT WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
@@ -57,6 +65,7 @@ private:
     bool dpiPending_ = false;
     bool inFrame_ = false;
     bool inSizeMove_ = false;
+    std::filesystem::path capturePath_;
 };
 
 }  // namespace lwe

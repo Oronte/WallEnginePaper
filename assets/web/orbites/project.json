@@ -1,0 +1,13 @@
+{
+  "title": "Orbites",
+  "description": "Un système planétaire stylisé vu en perspective : planètes éclairées avec traînées, ceinture de poussière, soleil qui pulse au beat. La souris incline le plan des orbites.",
+  "type": "web",
+  "file": "index.html",
+  "preview": "preview.png",
+  "properties": {
+    "speed": { "type": "slider", "label": "Vitesse", "value": 1.0, "min": 0.0, "max": 4.0 },
+    "tilt": { "type": "slider", "label": "Inclinaison", "value": 0.55, "min": 0.15, "max": 1.0 },
+    "trails": { "type": "bool", "label": "Traînées", "value": true },
+    "belt": { "type": "bool", "label": "Ceinture de poussière", "value": true }
+  }
+}
