@@ -731,6 +731,36 @@ std::string WallpaperSettingsKey(const std::filesystem::path& source) {
     return WideToUtf8(ToLower(source.lexically_normal().generic_wstring()));
 }
 
+std::string SerializeParams(const ParamMap& params) {
+    json values = json::object();
+    for (const auto& [name, value] : params) {
+        values[name] = ParamToJson(value);
+    }
+    return values.dump();
+}
+
+ParamMap ParseParams(std::string_view text) {
+    ParamMap params;
+    const json root = json::parse(text.begin(), text.end(), nullptr, false, true);
+    if (root.is_object()) {
+        for (const auto& [name, raw] : root.items()) {
+            ParamValue value;
+            if (ParamFromJson(raw, value)) {
+                params[name] = value;
+            }
+        }
+    }
+    return params;
+}
+
+std::string SerializeEffects(const EffectSettings& effects) {
+    return EffectsToJson(effects).dump();
+}
+
+EffectSettings ParseEffects(std::string_view text) {
+    return EffectsFromJson(json::parse(text.begin(), text.end(), nullptr, false, true));
+}
+
 std::string SerializeConfig(const AppConfig& config) {
     json root;
     root["version"] = config.version;
@@ -794,6 +824,7 @@ std::string SerializeConfig(const AppConfig& config) {
     root["profiles"] = ProfilesToJson(config.profiles);
     root["reducedMotion"] = kReducedMotionNames[static_cast<size_t>(config.reducedMotion)];
     root["integration"] = {{"media", config.integration.media}, {"systemStats", config.integration.systemStats}};
+    root["associateWep"] = config.associateWep;
     root["startWithWindows"] = config.startWithWindows;
     root["libraryFolders"] = PathListToJson(config.libraryFolders);
     return root.dump(2);
@@ -906,6 +937,7 @@ bool DeserializeConfig(std::string_view text, AppConfig& out, std::string& error
             config.reducedMotion = static_cast<ReducedMotion>(i);
         }
     }
+    ReadValue(root, "associateWep", config.associateWep);
     ReadValue(root, "startWithWindows", config.startWithWindows);
     config.libraryFolders = PathListFromJson(root, "libraryFolders");
 

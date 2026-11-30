@@ -4,6 +4,7 @@
 
 #include <filesystem>
 #include <optional>
+#include <string>
 
 namespace lwe {
 
@@ -11,6 +12,8 @@ namespace lwe {
 std::optional<std::filesystem::path> PickWallpaperFile(HWND owner);
 std::optional<std::filesystem::path> PickFolder(HWND owner);
 std::optional<std::filesystem::path> PickExecutable(HWND owner);  // regles de profils
+// Enregistrement d'un paquet .wep (nom propose : defaultName).
+std::optional<std::filesystem::path> PickPackageDestination(HWND owner, const std::wstring& defaultName);
 
 // Ouvre un dossier ou un fichier avec l'application associee (Explorateur, Bloc-notes...).
 void OpenInShell(const std::filesystem::path& path);

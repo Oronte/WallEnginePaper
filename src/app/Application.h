@@ -46,7 +46,8 @@ struct CommandLineOptions {
     std::wstring uiTab;                       // --ui-tab <onglet> : onglet affiche a l'ouverture
     std::filesystem::path editPath;           // --edit <fichier.hlsl> : ouvre l'editeur sur ce shader
     std::filesystem::path captureUiPath;      // --capture-ui <png> : capture de la fenetre apres --capture-delay
-    bool captureUiDone = false;                   // --gpu-timing : temps GPU par image dans le journal (mesures)
+    bool captureUiDone = false;
+    std::filesystem::path importPath;         // --import <fichier> : importe (double-clic sur un .wep)                   // --gpu-timing : temps GPU par image dans le journal (mesures)
 };
 
 CommandLineOptions ParseCommandLine();
@@ -68,6 +69,9 @@ public:
     const Library& GetLibrary() const override { return library_; }
     void RescanLibrary() override;
     bool ImportIntoLibrary(const std::filesystem::path& file, std::wstring& error) override;
+    bool ExportPackage(const LibraryItem& item, const std::filesystem::path& output, const std::filesystem::path& preview,
+                       std::wstring& error) override;
+    void SetFileAssociation(bool enabled) override;
     void SetLibraryFolders(std::vector<std::filesystem::path> folders) override;
     std::vector<MonitorEntry> Monitors() const override;
     std::vector<SurfaceStatusInfo> Surfaces() const override;
@@ -163,6 +167,7 @@ private:
     bool ScheduleOwnsWallpaper() const;
     void OnHotkey(HotkeyAction action);
     void ToggleControlPanel();
+    void ImportFromCommandLine();
     // Donnees systeme des fonds web : collectees seulement si une page visible s'y abonne.
     void SystemFeedsTick();
     void RefreshTheme();

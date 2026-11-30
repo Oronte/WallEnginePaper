@@ -47,7 +47,11 @@ public:
     // Bibliotheque
     virtual const Library& GetLibrary() const = 0;
     virtual void RescanLibrary() = 0;
+    // Fond (fichier, dossier project.json) ou paquet .wep ; reglages et effets du paquet repris.
     virtual bool ImportIntoLibrary(const std::filesystem::path& file, std::wstring& error) = 0;
+    virtual bool ExportPackage(const LibraryItem& item, const std::filesystem::path& output,
+                               const std::filesystem::path& preview, std::wstring& error) = 0;
+    virtual void SetFileAssociation(bool enabled) = 0;
     virtual void SetLibraryFolders(std::vector<std::filesystem::path> folders) = 0;
 
     // Ecrans et fonds affiches

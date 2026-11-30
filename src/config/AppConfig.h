@@ -236,6 +236,7 @@ struct AppConfig {
     ProfileSettings profiles;
     ReducedMotion reducedMotion = ReducedMotion::Auto;
     IntegrationSettings integration;
+    bool associateWep = false;  // double-clic sur un .wep -> WallEnginePaper (HKCU, facultatif)
     bool startWithWindows = true;
     std::vector<std::filesystem::path> libraryFolders;
 
@@ -246,6 +247,11 @@ struct AppConfig {
 std::string WallpaperSettingsKey(const std::filesystem::path& source);
 
 std::string SerializeConfig(const AppConfig& config);
+// Morceaux de configuration echanges dans les paquets .wep (project.json : "settings", "effects").
+std::string SerializeParams(const ParamMap& params);
+ParamMap ParseParams(std::string_view json);
+std::string SerializeEffects(const EffectSettings& effects);
+EffectSettings ParseEffects(std::string_view json);
 bool DeserializeConfig(std::string_view text, AppConfig& out, std::string& error);
 
 }  // namespace lwe

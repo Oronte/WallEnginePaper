@@ -73,3 +73,21 @@ if(LWE_ENABLE_WEBVIEW2)
         version)
     add_library(lwe::webview2 ALIAS lwe_webview2)
 endif()
+
+# --- miniz : archives .wep (zip) ------------------------------------------------------------
+# Un seul fichier C (miniz.c + miniz.h, licence MIT) : lecture / ecriture des paquets de fonds.
+block()
+    FetchContent_Declare(lwe_miniz_src
+        URL      https://github.com/richgel999/miniz/releases/download/3.0.2/miniz-3.0.2.zip
+        URL_HASH SHA256=ada38db0b703a56d3dd6d57bf84a9c5d664921d870d8fea4db153979fb5332c5
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        SOURCE_SUBDIR _lwe_no_cmake)
+    FetchContent_MakeAvailable(lwe_miniz_src)
+
+    add_library(lwe_miniz STATIC "${lwe_miniz_src_SOURCE_DIR}/miniz.c")
+    target_include_directories(lwe_miniz SYSTEM PUBLIC "${lwe_miniz_src_SOURCE_DIR}")
+    # Pas de fonctions de fichiers stdio non sures (les chemins sont geres en wchar_t par l'application).
+    target_compile_definitions(lwe_miniz PUBLIC MINIZ_NO_STDIO MINIZ_NO_TIME _CRT_SECURE_NO_WARNINGS)
+    target_compile_options(lwe_miniz PRIVATE /W0)
+    add_library(lwe::miniz ALIAS lwe_miniz)
+endblock()

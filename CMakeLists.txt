@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.26)
 project(WallEnginePaper
     VERSION 0.3.0
     DESCRIPTION "Moteur de fonds d'ecran animes 100 % local pour Windows 10/11"
-    LANGUAGES CXX RC)
+    LANGUAGES C CXX RC)
 
 if(NOT WIN32)
     message(FATAL_ERROR "WallEnginePaper cible uniquement Windows 10/11.")
@@ -69,6 +69,8 @@ set(LWE_SOURCES
 
     src/library/Library.h
     src/library/Library.cpp
+    src/library/Package.h
+    src/library/Package.cpp
 
     src/render/RenderDevice.h
     src/render/RenderDevice.cpp
@@ -106,6 +108,8 @@ set(LWE_SOURCES
     src/system/SystemStats.cpp
     src/system/GpuUsage.h
     src/system/GpuUsage.cpp
+    src/system/FileAssociation.h
+    src/system/FileAssociation.cpp
     src/system/Autostart.cpp
 
     src/watchdog/PerformanceWatchdog.h
@@ -176,6 +180,7 @@ target_link_options(WallEnginePaper PRIVATE
 target_link_libraries(WallEnginePaper PRIVATE
     lwe::json
     lwe::imgui
+    lwe::miniz
     d3d11 dxgi d3dcompiler dxguid dwmapi windowscodecs
     mfplat mfuuid mfreadwrite
     user32 gdi32 shell32 ole32 uuid advapi32 shcore wtsapi32 ksuser pdh windowsapp
@@ -210,6 +215,8 @@ add_executable(WallEnginePaperTests
     tests/ControlTest.cpp
     tests/EffectsTest.cpp
     tests/ShaderSourceTest.cpp
+    tests/PackageTest.cpp
+    src/library/Package.cpp
     src/wallpaper/shader/ShaderSource.cpp
     src/effects/Interaction.cpp
     src/control/SunTimes.cpp
@@ -222,7 +229,7 @@ add_executable(WallEnginePaperTests
 target_include_directories(WallEnginePaperTests PRIVATE src tests)
 target_compile_definitions(WallEnginePaperTests PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
 target_compile_options(WallEnginePaperTests PRIVATE /W4 /permissive- /utf-8 /EHsc)
-target_link_libraries(WallEnginePaperTests PRIVATE lwe::json)
+target_link_libraries(WallEnginePaperTests PRIVATE lwe::json lwe::miniz)
 add_test(NAME WallEnginePaperTests COMMAND WallEnginePaperTests)
 
 install(TARGETS WallEnginePaper RUNTIME DESTINATION .)

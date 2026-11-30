@@ -32,7 +32,8 @@ std::optional<std::filesystem::path> RunOpenDialog(HWND owner, DialogKind kind) 
         options |= FOS_FILEMUSTEXIST;
         dialog->SetTitle(L"Importer un fond d'écran");
         static const COMDLG_FILTERSPEC kFilters[] = {
-            {L"Fonds d'écran", L"*.hlsl;*.fx;*.mp4;*.webm;*.mkv;*.mov;*.html;*.htm;*.png;*.jpg;*.jpeg;*.gif;*.webp;project.json"},
+            {L"Fonds d'écran", L"*.wep;*.hlsl;*.fx;*.mp4;*.webm;*.mkv;*.mov;*.html;*.htm;*.png;*.jpg;*.jpeg;*.gif;*.webp;project.json"},
+            {L"Paquets WallEnginePaper", L"*.wep"},
             {L"Shaders HLSL", L"*.hlsl;*.fx"},
             {L"Vidéos", L"*.mp4;*.webm;*.mkv;*.mov;*.avi;*.wmv"},
             {L"Pages web", L"*.html;*.htm"},
@@ -67,6 +68,32 @@ std::optional<std::filesystem::path> PickFolder(HWND owner) {
 
 std::optional<std::filesystem::path> PickExecutable(HWND owner) {
     return RunOpenDialog(owner, DialogKind::Executable);
+}
+
+std::optional<std::filesystem::path> PickPackageDestination(HWND owner, const std::wstring& defaultName) {
+    ComPtr<IFileSaveDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+        return std::nullopt;
+    }
+    static const COMDLG_FILTERSPEC kFilters[] = {{L"Paquet WallEnginePaper", L"*.wep"}};
+    dialog->SetFileTypes(1, kFilters);
+    dialog->SetDefaultExtension(L"wep");
+    dialog->SetFileName(defaultName.c_str());
+    dialog->SetTitle(L"Exporter le fond");
+    FILEOPENDIALOGOPTIONS options = 0;
+    dialog->GetOptions(&options);
+    dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT);
+    if (FAILED(dialog->Show(owner))) {
+        return std::nullopt;
+    }
+    ComPtr<IShellItem> item;
+    PWSTR path = nullptr;
+    if (FAILED(dialog->GetResult(&item)) || FAILED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) || !path) {
+        return std::nullopt;
+    }
+    std::filesystem::path result(path);
+    CoTaskMemFree(path);
+    return result;
 }
 
 void OpenInShell(const std::filesystem::path& path) {

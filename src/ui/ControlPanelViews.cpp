@@ -16,6 +16,8 @@
 #include "lwe_version.h"
 #include "render/RenderDevice.h"
 #include "resource.h"
+#include "library/Package.h"
+#include "render/TextureWriter.h"
 #include "ui/FileDialogs.h"
 #include "wallpaper/WallpaperFactory.h"
 #include "wallpaper/video/VideoThumbnail.h"
@@ -536,6 +538,9 @@ void ControlPanelViews::DrawCardContextMenu(const LibraryItem& item) {
     if (item.type == WallpaperType::Shader && ImGui::MenuItem("Modifier dans l'éditeur")) {
         OpenInEditor(item);
     }
+    if (ImGui::MenuItem("Exporter en paquet .wep…")) {
+        ExportItem(item);
+    }
     if (ImGui::MenuItem("Ouvrir l'emplacement du fichier")) {
         OpenInShell(item.source.parent_path());
     }
@@ -813,6 +818,60 @@ void ControlPanelViews::EditShader(const std::filesystem::path& file) {
     }
     if (editor_->Open(file)) {
         tab_ = Tab::Editor;
+    }
+}
+
+void ControlPanelViews::ImportFiles(const std::vector<std::filesystem::path>& files) {
+    int imported = 0;
+    std::wstring lastError;
+    for (const auto& file : files) {
+        std::wstring error;
+        // Un dossier depose : son project.json (ou index.html) est importe.
+        std::filesystem::path source = file;
+        std::error_code ec;
+        if (std::filesystem::is_directory(file, ec)) {
+            source = std::filesystem::exists(file / L"project.json", ec) ? file / L"project.json" : file / L"index.html";
+        }
+        if (services_.ImportIntoLibrary(source, error)) {
+            ++imported;
+        } else {
+            lastError = file.filename().wstring() + L" : " + error;
+        }
+    }
+    tab_ = Tab::Library;
+    Toast(lastError.empty() ? std::format("{} fond(s) importé(s)", imported)
+                            : std::format("{} fond(s) importé(s) · {}", imported, U8(lastError)));
+}
+
+std::filesystem::path ControlPanelViews::WritePreview(const LibraryItem& item) {
+    std::error_code ec;
+    if (!item.previewImage.empty() && std::filesystem::exists(item.previewImage, ec)) {
+        return item.previewImage;
+    }
+    // Miniature rendue par le moteur (shaders) : enregistree dans un fichier temporaire.
+    const auto it = thumbnails_.find(item.id);
+    if (it == thumbnails_.end() || !it->second.rendered.texture) {
+        return {};
+    }
+    wchar_t folder[MAX_PATH] = {};
+    GetTempPathW(MAX_PATH, folder);
+    const std::filesystem::path file = std::filesystem::path(folder) / L"wallenginepaper-preview.png";
+    std::wstring error;
+    return SaveTextureToPng(services_.Device(), it->second.rendered.texture.Get(), file, 960, error) ? file
+                                                                                                    : std::filesystem::path();
+}
+
+void ControlPanelViews::ExportItem(const LibraryItem& item) {
+    const std::wstring name = SafeFolderName(item.title) + L".wep";
+    const auto destination = PickPackageDestination(owner_, name);
+    if (!destination) {
+        return;
+    }
+    std::wstring error;
+    if (services_.ExportPackage(item, *destination, WritePreview(item), error)) {
+        Toast("Paquet exporté : " + U8(destination->filename().wstring()));
+    } else {
+        Toast("Export impossible : " + U8(error));
     }
 }
 
@@ -2148,6 +2207,15 @@ void ControlPanelViews::DrawSettings() {
             "fenêtre.");
 
     section(icon::kFolder, "Bibliothèque");
+    {
+        bool associate = config.associateWep;
+        if (ImGui::Checkbox("Ouvrir les paquets .wep avec WallEnginePaper (double-clic)", &associate)) {
+            services_.SetFileAssociation(associate);
+        }
+        DimText("Importer : bouton Importer, glisser-déposer sur cette fenêtre ou double-clic sur un .wep. Exporter : "
+                "clic droit sur un fond. Les paquets sont vérifiés (chemins, taille) avant d'être extraits dans la "
+                "bibliothèque.");
+    }
     DimText("Dossiers analysés en plus des fonds intégrés et importés :");
     std::vector<std::filesystem::path> folders = config.libraryFolders;
     bool foldersChanged = false;

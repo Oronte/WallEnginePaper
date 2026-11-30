@@ -3,8 +3,11 @@
 #include <dwmapi.h>
 #include <shellscalingapi.h>
 
+#include <shellapi.h>
+
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include <imgui.h>
 #include <imgui_impl_dx11.h>
@@ -97,6 +100,7 @@ bool ControlPanel::Create(std::wstring& error) {
         error = L"CreateWindowEx (interface)";
         return false;
     }
+    DragAcceptFiles(window_, TRUE);  // glisser-deposer de fonds et de paquets .wep
     const BOOL dark = TRUE;
     DwmSetWindowAttribute(window_, kDwmUseImmersiveDarkMode, &dark, sizeof(dark));
     const COLORREF caption = RGB(14, 14, 21);
@@ -299,6 +303,21 @@ LRESULT ControlPanel::WindowProc(HWND window, UINT message, WPARAM wParam, LPARA
     case WM_EXITSIZEMOVE:
         inSizeMove_ = false;
         return 0;
+    case WM_DROPFILES: {
+        const auto drop = reinterpret_cast<HDROP>(wParam);
+        std::vector<std::filesystem::path> files;
+        const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+        for (UINT i = 0; i < count && i < 64; ++i) {
+            std::wstring name(DragQueryFileW(drop, i, nullptr, 0) + 1, L'\0');
+            name.resize(DragQueryFileW(drop, i, name.data(), static_cast<UINT>(name.size())));
+            files.emplace_back(name);
+        }
+        DragFinish(drop);
+        if (views_) {
+            views_->ImportFiles(files);
+        }
+        return 0;
+    }
     case WM_GETMINMAXINFO: {
         auto* info = reinterpret_cast<MINMAXINFO*>(lParam);
         const float scale = DpiScale();

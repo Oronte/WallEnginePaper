@@ -26,6 +26,7 @@ L'exécutable : `build\vs2026\Release\WallEnginePaper.exe` (garder le dossier `a
 | `--audio-debug` | force la capture audio et résume le signal chaque seconde dans le journal |
 | `--next-every <s>` | passe au fond suivant toutes les *s* secondes (tests des transitions ; modifie la config) |
 | `--gpu-timing` | ajoute l'utilisation GPU du processus (moteurs 3D et décodage vidéo, compteurs « GPU Engine ») à la ligne `Regime etabli` |
+| `--import <fichier>` | importe un fond ou un paquet `.wep` (double-clic) ; transmis à l'instance en cours |
 | `--ui-tab <onglet>` | ouvre la fenêtre sur un onglet (`bibliotheque`, `ecrans`, `playlist`, `automatisation`, `editeur`, `parametres`) |
 | `--edit <fichier.hlsl>` | ouvre ce shader dans l'éditeur |
 | `--capture-ui <png>` | capture de la fenêtre après `--capture-delay` |
@@ -49,6 +50,27 @@ L'exécutable : `build\vs2026\Release\WallEnginePaper.exe` (garder le dossier `a
 - **Paramètres** : FPS (15/30/60/144 ou libre), qualité de rendu, transitions, raccourcis clavier, accessibilité,
   volume et sourdine, audio réactif, règles de pause automatique, démarrage avec Windows, dossiers de
   bibliothèque, dépannage, à propos.
+
+## Partage : paquets `.wep`
+
+Un paquet `.wep` est une archive zip : fichiers du fond, `project.json` (titre, type, fichier principal, aperçu)
+et réglages / effets du moment (`"settings"`, `"effects"`).
+
+- **Exporter** : clic droit sur un fond › *Exporter en paquet .wep…*. Un projet (web, dossier `project.json`) part
+  en entier ; un shader part avec ses `#include` et images de canaux ; l'aperçu est celui du projet ou la
+  miniature rendue par le moteur. Les médias déjà compressés sont stockés tels quels, le texte est compressé.
+- **Importer** : bouton *Importer*, **glisser-déposer** sur la fenêtre (fichiers, dossiers, paquets), ou
+  **double-clic** sur un `.wep` si l'association est activée (*Paramètres › Bibliothèque*, clés de
+  `HKCU\Software\Classes` seulement, retirées en décochant). Si l'application tourne déjà, le chemin lui est
+  transmis (`WM_COPYDATA`) ; sinon elle démarre et ouvre la Bibliothèque.
+- **Sécurité** : noms d'entrée refusés s'ils sont absolus, contiennent un lecteur, `..`, `:` (flux alternatif),
+  des caractères interdits, un nom de périphérique (`CON`, `NUL`…) ou finissent par un point ; 5 000 fichiers et
+  2 Gio décompressés au plus ; ratio de compression > 200 refusé au-delà de 10 Mio (bombe zip) ; tailles réelles
+  plafonnées à l'extraction (les tailles annoncées peuvent mentir) ; archives chiffrées refusées ; `project.json`
+  validé (type connu, fichier principal présent). Extraction dans un dossier temporaire **de la bibliothèque**,
+  renommé seulement si tout a réussi : un paquet refusé ne laisse rien.
+- Zip : [miniz](https://github.com/richgel999/miniz) 3.0.2 (un fichier C, licence MIT), téléchargé par CMake avec
+  empreinte SHA-256 vérifiée.
 
 ## Effets superposables et interaction
 
@@ -181,7 +203,7 @@ remplacé par le shader de secours, avec une notification.
 ## Compilation
 
 Prérequis : Visual Studio 2022 (17.8+) ou 2026 avec « Développement Desktop C++ », CMake ≥ 3.26.
-Les dépendances (nlohmann/json, Dear ImGui, SDK WebView2) sont téléchargées une fois par CMake, empreinte
+Les dépendances (nlohmann/json, Dear ImGui, SDK WebView2, miniz) sont téléchargées une fois par CMake, empreinte
 SHA-256 vérifiée. Le Release produit aussi `WallEnginePaper.pdb` (même binaire) pour lire les rapports de plantage.
 
 ```powershell
@@ -207,6 +229,8 @@ src/
   desktop/                     DesktopHost (WorkerW classique + 24H2), écrans, MonitorContext (surface)
   input/InputForwarder.*       Curseur global sans hook
   library/Library.*            Catalogue local (assets, fonds importés, dossiers, project.json)
+  library/Package.*            Paquets .wep : export, import sécurisé (miniz)
+  system/FileAssociation.*     Association .wep (HKCU)
   render/                      Device D3D11 partagé, FrameLimiter, RenderTexture, TextureLoader (WIC),
                                TransitionRenderer (shader de transition), TextureWriter (captures PNG),
                                EffectsRenderer (post-effets, particules, ondulations, traînée)
@@ -280,6 +304,9 @@ valeurs aberrantes bornées, transition aléatoire toujours concrète.
 ondulations (8 au plus, durée de vie) et traînée (espacement, 24 points, effacement).
 `tests/ShaderSourceTest.cpp` : annotations `@param` / `@buffer` / `@channel` (feedback, résolution, image, audio,
 clavier, erreurs signalées), messages du compilateur ramenés à la ligne du fichier, modèle « Nouveau shader ».
+`tests/PackageTest.cpp` : chemins d'archive sûrs ou refusés, `project.json`, nom de dossier, aller-retour export →
+import (shader + image de canal, réglages, effets), archives hostiles refusées sans rien écrire (zip-slip, chemin
+absolu, bombe zip, taille, sans `project.json`, pas un zip), dossier racine unique accepté.
 `tests/ControlTest.cpp` : lever / coucher du soleil (Paris été / hiver, New York, Sydney, Tromsø polaire),
 plages horaires (passage de minuit, trou, fin exclue), modes soleil et thème, format et lecture des raccourcis,
 correspondance d'exécutable, priorité des profils, réglages effectifs (profil, animations réduites).

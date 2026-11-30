@@ -36,6 +36,8 @@ public:
     // Ligne de commande (--ui-tab, --edit).
     void SelectTab(std::wstring_view tab);
     void EditShader(const std::filesystem::path& file);
+    // Fichiers deposes sur la fenetre (fonds, dossiers, paquets .wep).
+    void ImportFiles(const std::vector<std::filesystem::path>& files);
 
 private:
     enum class Tab { Library, Screens, Playlist, Automation, Editor, Settings };
@@ -61,6 +63,8 @@ private:
     void DrawAutomation();
     void DrawEditor(float deltaSeconds);
     void OpenInEditor(const LibraryItem& item);
+    void ExportItem(const LibraryItem& item);
+    std::filesystem::path WritePreview(const LibraryItem& item);
     void DrawHotkeys();
     void DrawSchedule();
     void DrawProfiles();

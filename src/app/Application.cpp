@@ -19,7 +19,9 @@
 #include "lwe_version.h"
 #include "resource.h"
 #include "control/Scheduler.h"
+#include "library/Package.h"
 #include "system/Autostart.h"
+#include "system/FileAssociation.h"
 #include "system/SystemInfo.h"
 #include "ui/FileDialogs.h"
 #include "wallpaper/WallpaperFactory.h"
@@ -32,6 +34,8 @@ constexpr wchar_t kControlWindowClass[] = L"WEP_ControlWindow";
 constexpr wchar_t kSingleInstanceMutex[] = L"Local\\WallEnginePaper.SingleInstance";
 
 constexpr UINT kMsgSecondInstance = WM_APP + 2;
+constexpr ULONG_PTR kCopyDataImport = 0x57455031;  // 'WEP1'
+constexpr UINT kMsgImport = WM_APP + 3;
 constexpr UINT_PTR kTimerMaintenance = 1;
 constexpr UINT_PTR kTimerRebuild = 2;
 constexpr UINT_PTR kTimerWatchdog = 3;
@@ -118,6 +122,9 @@ CommandLineOptions ParseCommandLine() {
             options.captureWidth = static_cast<uint32_t>(std::wcstoul(argv[++i], nullptr, 10));
         } else if (arg == L"--next-every" && i + 1 < argc) {
             options.nextEverySeconds = std::wcstod(argv[++i], nullptr);
+        } else if (arg == L"--import" && i + 1 < argc) {
+            std::error_code ec;
+            options.importPath = std::filesystem::absolute(argv[++i], ec);
         } else if (arg == L"--ui-tab" && i + 1 < argc) {
             options.uiTab = argv[++i];
         } else if (arg == L"--edit" && i + 1 < argc) {
@@ -175,7 +182,15 @@ int Application::Run() {
             DWORD processId = 0;
             GetWindowThreadProcessId(existing, &processId);
             AllowSetForegroundWindow(processId);
-            PostMessageW(existing, kMsgSecondInstance, options_.minimized ? 1 : 0, 0);
+            if (!options_.importPath.empty()) {
+                // Double-clic sur un .wep : le chemin est transmis a l'instance en cours.
+                const std::wstring path = options_.importPath.wstring();
+                COPYDATASTRUCT data{kCopyDataImport, static_cast<DWORD>((path.size() + 1) * sizeof(wchar_t)),
+                                    const_cast<wchar_t*>(path.c_str())};
+                SendMessageTimeoutW(existing, WM_COPYDATA, 0, reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG, 5000, nullptr);
+            } else {
+                PostMessageW(existing, kMsgSecondInstance, options_.minimized ? 1 : 0, 0);
+            }
         }
         return 0;
     }
@@ -266,9 +281,15 @@ bool Application::Initialize() {
         AdvanceWallpapers();
     }
     running_ = true;
+    if (config_.Data().associateWep && !fileassociation::IsRegistered()) {
+        fileassociation::Register();  // l'exe a pu etre deplace : la commande est remise a jour
+    }
 
-    if (!options_.minimized) {
+    if (!options_.minimized || !options_.importPath.empty()) {
         OpenControlPanel();
+    }
+    if (!options_.importPath.empty()) {
+        ImportFromCommandLine();
     }
     return true;
 }
@@ -1025,6 +1046,29 @@ void Application::RescanLibrary() {
 }
 
 bool Application::ImportIntoLibrary(const std::filesystem::path& file, std::wstring& error) {
+    if (ToLower(file.extension().wstring()) == L".wep") {
+        ImportedPackage package;
+        if (!ImportPackage(file, UserLibraryDir(), package, error)) {
+            log::Warn(L"Paquet {} refuse : {}", file.wstring(), error);
+            return false;
+        }
+        // Reglages et effets du paquet, rattaches au fond installe.
+        const std::string key = WallpaperSettingsKey(MakePortablePath(package.entry));
+        if (!package.settingsJson.empty()) {
+            if (ParamMap params = ParseParams(package.settingsJson); !params.empty()) {
+                config_.Data().wallpaperSettings[key] = std::move(params);
+            }
+        }
+        if (!package.effectsJson.empty()) {
+            if (EffectSettings effects = ParseEffects(package.effectsJson); effects.Active()) {
+                config_.Data().effects[key] = effects;
+            }
+        }
+        config_.MarkDirty();
+        log::Info(L"Paquet importe : {} -> {}", file.wstring(), package.folder.wstring());
+        RescanLibrary();
+        return true;
+    }
     std::filesystem::path imported;
     if (!Library::Import(file, imported, error)) {
         log::Warn(L"Import de {} impossible : {}", file.wstring(), error);
@@ -1032,6 +1076,39 @@ bool Application::ImportIntoLibrary(const std::filesystem::path& file, std::wstr
     }
     RescanLibrary();
     return true;
+}
+
+bool Application::ExportPackage(const LibraryItem& item, const std::filesystem::path& output,
+                                const std::filesystem::path& preview, std::wstring& error) {
+    ExportRequest request;
+    request.entry = item.source;
+    request.type = item.type;
+    request.title = item.title;
+    request.description = item.description;
+    request.author = item.author;
+    if (const auto it = config_.Data().wallpaperSettings.find(item.id); it != config_.Data().wallpaperSettings.end()) {
+        request.settingsJson = SerializeParams(it->second);
+    }
+    if (const auto it = config_.Data().effects.find(item.id); it != config_.Data().effects.end()) {
+        request.effectsJson = SerializeEffects(it->second);
+    }
+    request.previewPng = preview;
+    if (!lwe::ExportPackage(request, output, error)) {
+        log::Warn(L"Export de {} impossible : {}", item.source.wstring(), error);
+        return false;
+    }
+    log::Info(L"Fond exporte : {}", output.wstring());
+    return true;
+}
+
+void Application::SetFileAssociation(bool enabled) {
+    config_.Data().associateWep = enabled;
+    config_.MarkDirty();
+    if (enabled) {
+        fileassociation::Register();
+    } else {
+        fileassociation::Unregister();
+    }
 }
 
 void Application::SetLibraryFolders(std::vector<std::filesystem::path> folders) {
@@ -1411,6 +1488,22 @@ void Application::OpenLogFile() {
 //  Interface et zone de notification
 // =============================================================================================== //
 
+void Application::ImportFromCommandLine() {
+    const std::filesystem::path file = std::exchange(options_.importPath, std::filesystem::path());
+    if (file.empty()) {
+        return;
+    }
+    std::wstring error;
+    const bool ok = ImportIntoLibrary(file, error);
+    OpenControlPanel();
+    if (panel_) {
+        panel_->SelectTab(L"bibliotheque");
+        SetForegroundWindow(panel_->Window());
+    }
+    tray_.ShowNotification(kProductName, ok ? L"Fond importé dans la bibliothèque : " + file.filename().wstring()
+                                            : L"Import impossible : " + error);
+}
+
 void Application::OpenControlPanel() {
     if (!panel_) {
         auto panel = std::make_unique<ControlPanel>(instance_, *this);
@@ -1638,6 +1731,21 @@ LRESULT Application::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         default:
             break;
         }
+        return 0;
+
+    case WM_COPYDATA: {
+        const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lParam);
+        if (data && data->dwData == kCopyDataImport && data->cbData >= sizeof(wchar_t) && data->cbData < 64 * 1024) {
+            const std::wstring path(static_cast<const wchar_t*>(data->lpData), data->cbData / sizeof(wchar_t) - 1);
+            options_.importPath = path;
+            PostMessageW(window, kMsgImport, 0, 0);  // traite hors de SendMessage (boites de dialogue, toasts)
+            return TRUE;
+        }
+        return FALSE;
+    }
+
+    case kMsgImport:
+        ImportFromCommandLine();
         return 0;
 
     case kMsgSecondInstance:
