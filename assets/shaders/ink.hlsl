@@ -1,17 +1,17 @@
-// @title Encre dans l'eau
-// @description Des volutes d'encre colorée dérivent dans un courant tourbillonnant ; la souris dépose de l'encre, les beats en injectent de nouvelles couleurs. Multi-passes avec feedback.
+// @title Ink in water
+// @description Swirls of colored ink drift in a whirling current; the mouse drops ink, beats inject new colors. Multipass with feedback.
 // @author WallEnginePaper
 //
-// Le buffer A garde l'encre de l'image precedente (feedback) et la transporte dans un champ de vitesse
-// sans divergence (rotationnel d'un bruit), puis l'image ajoute l'eclairage.
+// Buffer A keeps the ink of the previous frame (feedback) and carries it along a divergence-free velocity
+// field (curl of a noise), then the image adds the lighting.
 // @buffer A half
 // @channel A 0 A
 // @channel image 0 A
 //
-// @param float courant   1.0  0.0 3.0  "Force du courant"
-// @param float dissipation 0.996 0.97 1.0 "Persistance de l'encre"
-// @param color fond      0.93 0.92 0.88 "Fond"
-// @param bool  papier    true           "Fond clair (papier)"
+// @param float flow   1.0  0.0 3.0  "Current strength"
+// @param float dissipation 0.996 0.97 1.0 "Ink persistence"
+// @param color background      0.93 0.92 0.88 "Background"
+// @param bool  paper    true           "Light background (paper)"
 
 float Hash(float2 p)
 {
@@ -28,7 +28,7 @@ float Noise(float2 p)
     return lerp(lerp(Hash(i), Hash(i + float2(1, 0)), u.x), lerp(Hash(i + float2(0, 1)), Hash(i + float2(1, 1)), u.x), u.y);
 }
 
-// Potentiel scalaire anime ; sa "rotation" donne un ecoulement sans source ni puits.
+// Animated scalar potential; its "rotation" gives a flow without sources or sinks.
 float Potential(float2 p)
 {
     float t = iTime * 0.05;
@@ -55,25 +55,25 @@ void mainBufferA(out float4 fragColor, in float2 fragCoord)
     float2 uv = fragCoord / res;
     float2 p = uv * float2(aspect, 1.0);
 
-    // Transport semi-lagrangien : on va chercher l'encre la ou elle etait il y a un instant.
-    float2 vel = Velocity(p * 1.3) * 0.0016 * courant * (1.0 + iBass);
+    // Semi-Lagrangian advection: fetch the ink where it was a moment ago.
+    float2 vel = Velocity(p * 1.3) * 0.0016 * flow * (1.0 + iBass);
     float2 from = uv - vel / float2(aspect, 1.0);
     float4 ink = Channel0(from);
-    ink.a *= dissipation;  // seule la quantite s'efface : les couleurs restent franches
+    ink.a *= dissipation;  // only the amount fades: the colors stay vivid
 
-    // Souris : depot continu d'une encre dont la teinte tourne avec le temps.
+    // Mouse: continuous deposit of ink whose hue turns over time.
     float2 mouse = (iMouseNorm * 0.5 + 0.5) * float2(aspect, 1.0);
     float brush = smoothstep(0.035, 0.0, length(p - mouse)) * iMouseInside;
     ink.rgb = lerp(ink.rgb, Palette(iTime * 0.05), brush * 0.5);
     ink.a = max(ink.a, brush);
 
-    // Beat : une goutte d'une nouvelle couleur a un endroit tire au hasard.
+    // Beat: a drop of a new color at a random spot.
     float2 drop = float2(Hash(float2(iBeatCount, 2.1)) * aspect, Hash(float2(iBeatCount, 5.9)));
     float splash = smoothstep(0.07, 0.0, length(p - drop)) * step(iBeatTime, 0.05);
     ink.rgb = lerp(ink.rgb, Palette(iBeatCount * 0.17), splash);
     ink.a = max(ink.a, splash);
 
-    // Sans musique ni souris : une source lente qui se deplace, pour que le fond vive toujours.
+    // Without music or mouse: a slow moving source, so that the wallpaper always lives.
     float2 source = float2(0.5 * aspect + 0.35 * aspect * sin(iTime * 0.07), 0.5 + 0.3 * sin(iTime * 0.11));
     float ambient = smoothstep(0.03, 0.0, length(p - source)) * 0.08;
     ink.rgb = lerp(ink.rgb, Palette(iTime * 0.013 + 0.5), ambient);
@@ -91,16 +91,16 @@ void mainImage(out float4 fragColor, in float2 fragCoord)
                  abs(Channel0(uv + float2(0, texel.y)).a - Channel0(uv - float2(0, texel.y)).a);
     float amount = saturate(ink.a);
     float3 col;
-    if (papier)
+    if (paper)
     {
-        // Encre absorbee par un papier : couleur soustractive, bords plus sombres.
-        col = lerp(fond.rgb, ink.rgb * 0.8, saturate(amount * 1.3) * 0.92);
+        // Ink absorbed by paper: subtractive color, darker edges.
+        col = lerp(background.rgb, ink.rgb * 0.8, saturate(amount * 1.3) * 0.92);
         col *= 1.0 - saturate(edge * 4.0) * 0.25;
-        col *= 0.96 + 0.04 * Noise(fragCoord * 0.35);  // grain du papier
+        col *= 0.96 + 0.04 * Noise(fragCoord * 0.35);  // paper grain
     }
     else
     {
-        // Encre lumineuse sur eau sombre.
+        // Glowing ink on dark water.
         col = lerp(float3(0.01, 0.015, 0.03), ink.rgb, amount) + ink.rgb * saturate(edge * 3.0) * 0.5;
     }
     fragColor = float4(col, 1.0);

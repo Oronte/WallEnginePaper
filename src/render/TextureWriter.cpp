@@ -16,7 +16,7 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 
-// Encode une source WIC en PNG, reduite a `maxWidth` pixels de large si besoin (0 = taille d'origine).
+// Encodes a WIC source as PNG, scaled down to `maxWidth` pixels wide when needed (0 = original size).
 bool EncodePng(IWICImagingFactory* factory, IWICBitmapSource* source, const std::filesystem::path& file,
                uint32_t maxWidth, std::wstring& error) {
     UINT width = 0;
@@ -55,7 +55,7 @@ bool EncodePng(IWICImagingFactory* factory, IWICBitmapSource* source, const std:
     if (SUCCEEDED(hr)) hr = frame->Commit();
     if (SUCCEEDED(hr)) hr = encoder->Commit();
     if (FAILED(hr)) {
-        error = L"encodage PNG : " + HResultToString(hr);
+        error = L"PNG encoding: " + HResultToString(hr);
         return false;
     }
     return true;
@@ -72,13 +72,13 @@ ComPtr<IWICImagingFactory> WicFactory() {
 bool SaveTextureToPng(RenderDevice& device, ID3D11Texture2D* texture, const std::filesystem::path& file,
                       uint32_t maxWidth, std::wstring& error) {
     if (!texture) {
-        error = L"aucune texture";
+        error = L"no texture";
         return false;
     }
     D3D11_TEXTURE2D_DESC desc{};
     texture->GetDesc(&desc);
     if (desc.Format != DXGI_FORMAT_B8G8R8A8_UNORM) {
-        error = L"format de texture non pris en charge";
+        error = L"unsupported texture format";
         return false;
     }
     D3D11_TEXTURE2D_DESC stagingDesc = desc;
@@ -89,7 +89,7 @@ bool SaveTextureToPng(RenderDevice& device, ID3D11Texture2D* texture, const std:
     ComPtr<ID3D11Texture2D> staging;
     HRESULT hr = device.Device()->CreateTexture2D(&stagingDesc, nullptr, &staging);
     if (FAILED(hr)) {
-        error = L"texture de lecture : " + HResultToString(hr);
+        error = L"readback texture: " + HResultToString(hr);
         return false;
     }
     device.Context()->CopyResource(staging.Get(), texture);
@@ -97,7 +97,7 @@ bool SaveTextureToPng(RenderDevice& device, ID3D11Texture2D* texture, const std:
     D3D11_MAPPED_SUBRESOURCE mapped{};
     hr = device.Context()->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped);
     if (FAILED(hr)) {
-        error = L"lecture de la texture : " + HResultToString(hr);
+        error = L"reading the texture: " + HResultToString(hr);
         return false;
     }
     std::vector<uint8_t> pixels(static_cast<size_t>(desc.Width) * desc.Height * 4);
@@ -130,7 +130,7 @@ bool ResavePng(IStream* png, const std::filesystem::path& file, uint32_t maxWidt
     png->Seek(start, STREAM_SEEK_SET, nullptr);
     if (!factory || FAILED(factory->CreateDecoderFromStream(png, nullptr, WICDecodeMetadataCacheOnLoad, &decoder)) ||
         FAILED(decoder->GetFrame(0, &frame))) {
-        error = L"image capturee illisible";
+        error = L"captured image unreadable";
         return false;
     }
     return EncodePng(factory.Get(), frame.Get(), file, maxWidth, error);

@@ -2,15 +2,15 @@
 
 namespace lwe::autostart {
 
-// Lancement avec Windows via HKCU\Software\Microsoft\Windows\CurrentVersion\Run (aucun droit
-// administrateur requis). La commande enregistree demarre l'application reduite dans la zone de
-// notification : "<chemin>\WallEnginePaper.exe" --minimized
+// Starts with Windows through HKCU\Software\Microsoft\Windows\CurrentVersion\Run (no administrator
+// rights required). The registered command starts the application minimized to the notification
+// notification area: "<path>\WallEnginePaper.exe" --minimized
 
 bool IsRegistered();
 bool Register();
 bool Unregister();
 
-// Aligne le registre sur la configuration ; met a jour le chemin si l'executable a ete deplace.
+// Aligns the registry with the configuration; updates the path when the executable has moved.
 void Sync(bool enabled);
 
 }  // namespace lwe::autostart

@@ -5,9 +5,9 @@
 
 namespace lwe {
 
-// Utilisation GPU de ce processus (compteurs Windows "GPU Engine", comme le Gestionnaire des taches) :
-// moteurs 3D (rendu, compositions) et decodage video. Sert aux mesures (--gpu-timing) ; un GPU partage rend
-// les horodatages D3D inutilisables pour cela (ils incluent le travail des autres applications).
+// GPU usage of this process (Windows "GPU Engine" counters, like Task Manager):
+// 3D engines (rendering, compositions) and video decode. Used for measurements (--gpu-timing); a shared
+// GPU makes D3D timestamps useless for this (they include the work of other applications).
 class GpuUsage {
 public:
     ~GpuUsage() { Stop(); }
@@ -15,7 +15,7 @@ public:
     void Stop();
     bool IsRunning() const noexcept { return query_ != nullptr; }
 
-    // Pourcentages depuis l'echantillon precedent (-1 si indisponible).
+    // Percentages since the previous sample (-1 when unavailable).
     void Sample(double& render3d, double& videoDecode);
 
 private:

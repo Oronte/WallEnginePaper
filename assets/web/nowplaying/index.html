@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Now Playing</title>
@@ -63,11 +63,13 @@
       </div>
     </div>
   </div>
-  <div class="idle" id="idle">Aucune lecture en cours</div>
+  <div class="idle" id="idle">Nothing playing</div>
 <script>
 (() => {
   const wep = window.wallEnginePaper;
   const $ = id => document.getElementById(id);
+  // "Nothing playing" in the Windows display language.
+  if ((navigator.language || "").toLowerCase().startsWith("fr")) $("idle").textContent = "Aucune lecture en cours";
   const settings = { blur: 60, showSpectrum: true, showProgress: true, beatPulse: 0.6, demo: false };
   const backdrops = [$('backdropA'), $('backdropB')];
   let front = 0;
@@ -90,7 +92,7 @@
     artwork = url;
     $('art').style.backgroundImage = url ? `url("${url}")` : 'none';
     $('art').classList.toggle('noart', !url);
-    // Fondu croise entre deux arriere-plans flous.
+    // Crossfade between two blurred backgrounds.
     const next = backdrops[1 - front];
     next.style.backgroundImage = url ? `url("${url}")` : 'none';
     next.classList.toggle('visible', !!url);
@@ -104,7 +106,7 @@
     $('idle').classList.toggle('visible', !active);
     if (!active) { showArtwork(''); return; }
     $('app').textContent = appName(m.app);
-    $('title').textContent = m.title || 'Sans titre';
+    $('title').textContent = m.title || 'Untitled';
     $('artist').textContent = m.artist || '';
     $('album').textContent = m.album || '';
     $('state').textContent = m.playing ? '▶' : '❚❚';
@@ -112,7 +114,7 @@
     showArtwork(m.artwork || '');
   }
 
-  // Demonstration : morceau fictif, pochette generee, spectre synthetique (apercu sans musique).
+  // Demo: made-up track, generated cover art, synthetic spectrum (preview without music).
   let demoArt = '';
   function demoMedia() {
     if (!demoArt) {
@@ -129,7 +131,7 @@
       }
       demoArt = c.toDataURL('image/png');
     }
-    return { available: true, title: 'Midnight Circuit', artist: 'WallEnginePaper', album: 'Démonstration',
+    return { available: true, title: 'Midnight Circuit', artist: 'WallEnginePaper', album: 'Demo',
              app: 'Demo.exe', playing: true, position: 83, duration: 214, artwork: demoArt };
   }
   function currentMedia() { return settings.demo ? demoMedia() : wep.media; }
@@ -149,7 +151,7 @@
   }
   setInterval(tickProgress, 500);
 
-  // Spectre : barres en miroir depuis le centre, couleur d'accent ; rien n'est dessine en silence.
+  // Spectrum: bars mirrored from the center, accent color; nothing is drawn in silence.
   const canvas = $('spectrum');
   const ctx = canvas.getContext('2d');
   const smooth = new Float32Array(64);

@@ -6,19 +6,19 @@
 
 namespace lwe {
 
-// Ecran de verrouillage de Windows. Windows n'y laisse dessiner aucune application : seule une image fixe
-// peut y etre posee (API WinRT Windows.System.UserProfile.LockScreen, sans droits administrateur). Les appels
-// WinRT bloquants tournent sur un thread MTA dedie, jamais sur le thread de l'interface.
+// Windows lock screen. Windows lets no application draw there: only a still image can be
+// set (WinRT API Windows.System.UserProfile.LockScreen, no administrator rights). The blocking
+// WinRT calls run on a dedicated MTA thread, never on the UI thread.
 struct LockScreenResult {
-    std::wstring error;                    // vide si l'image a ete posee
-    std::filesystem::path originalBackup;  // copie de l'image d'origine (premiere utilisation seulement)
+    std::wstring error; // empty when the image was set
+    std::filesystem::path originalBackup; // copy of the original image (first use only)
 };
 
-// Pose `image` sur l'ecran de verrouillage. Si `backupFolder` n'est pas vide, l'image actuelle de Windows y est
-// d'abord copiee (pour pouvoir la retablir).
+// Sets `image` on the lock screen. When `backupFolder` is not empty, the current Windows image is
+// copied there first (so that it can be restored).
 std::future<LockScreenResult> SetLockScreenImageAsync(std::filesystem::path image, std::filesystem::path backupFolder);
 
-// Dossier de travail : %APPDATA%\WallEnginePaper\lockscreen.
+// Working folder: %APPDATA%\WallEnginePaper\lockscreen.
 std::filesystem::path LockScreenFolder();
 
 }  // namespace lwe

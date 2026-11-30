@@ -6,39 +6,39 @@ namespace lwe {
 
 enum class DesktopLayout {
     Unknown,
-    // Windows 10 -> 11 23H2 : apres 0x052C, les icones (SHELLDLL_DefView) migrent dans un WorkerW
-    // de premier niveau et un second WorkerW, juste derriere, recoit le papier peint.
+    // Windows 10 -> 11 23H2: after 0x052C, the icons (SHELLDLL_DefView) move into a top-level
+    // WorkerW and a second WorkerW, right behind it, receives the wallpaper.
     Legacy,
-    // Windows 11 24H2+ ("raised desktop") : SHELLDLL_DefView et le WorkerW du papier peint sont
-    // tous deux enfants de Progman. Nos surfaces s'inserent entre les deux dans l'ordre Z.
+    // Windows 11 24H2+ ("raised desktop"): SHELLDLL_DefView and the wallpaper WorkerW are
+    // both children of Progman. Our surfaces are inserted between them in the Z order.
     Raised,
 };
 
-// Accroche des fenetres de rendu derriere les icones du bureau et restaure le bureau a la fin.
+// Attaches the render windows behind the desktop icons and restores the desktop at the end.
 class DesktopHost {
 public:
-    // Localise (ou fait creer par l'Explorateur) la couche du papier peint. Idempotent.
+    // Finds (or has Explorer create) the wallpaper layer. Idempotent.
     bool Attach();
     bool IsAttached() const noexcept;
 
     DesktopLayout Layout() const noexcept { return layout_; }
     HWND Parent() const noexcept { return parent_; }
 
-    // Cree une fenetre enfant couvrant `screenRect` (coordonnees ecran physiques) dans la couche du
-    // papier peint, correctement placee dans l'ordre Z. Retourne nullptr en cas d'echec.
+    // Creates a child window covering `screenRect` (physical screen coordinates) in the wallpaper
+    // layer, at the right place in the Z order. Returns nullptr on failure.
     HWND CreateSurfaceWindow(const RECT& screenRect, const wchar_t* className, HINSTANCE instance) const;
 
-    // Force l'Explorateur a repeindre le papier peint natif (aucun residu noir/fige apres nous).
-    // A appeler une fois toutes les surfaces detruites.
+    // Forces Explorer to repaint the native wallpaper (no black / frozen leftover after us).
+    // Call once all the surfaces are destroyed.
     void RestoreDesktop() const;
 
-    // Version minimale, sans etat, utilisable depuis un filtre d'exception non geree.
+    // Minimal stateless version, usable from an unhandled exception filter.
     static void EmergencyRestore() noexcept;
 
     static bool IsLayered(HWND window) noexcept;
     static void SetLayered(HWND window, bool layered) noexcept;
 
-    // Vrai si `root` est une fenetre racine du bureau (Progman / WorkerW).
+    // True when `root` is a desktop root window (Progman / WorkerW).
     static bool IsShellDesktopWindow(HWND root) noexcept;
 
 private:
@@ -46,9 +46,9 @@ private:
     RECT ToParentCoordinates(const RECT& screenRect) const;
 
     HWND progman_ = nullptr;
-    HWND defView_ = nullptr;  // SHELLDLL_DefView : la vue qui contient les icones
-    HWND workerw_ = nullptr;  // WorkerW du papier peint
-    HWND parent_ = nullptr;   // parent effectif de nos surfaces
+    HWND defView_ = nullptr; // SHELLDLL_DefView: the view that holds the icons
+    HWND workerw_ = nullptr; // wallpaper WorkerW
+    HWND parent_ = nullptr; // actual parent of our surfaces
     DesktopLayout layout_ = DesktopLayout::Unknown;
 };
 

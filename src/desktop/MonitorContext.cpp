@@ -15,12 +15,12 @@ namespace {
 
 constexpr wchar_t kSurfaceClass[] = L"LWE_WallpaperSurface";
 constexpr double kOcclusionTestInterval = 0.25;
-constexpr float kParallaxResponsiveness = 6.0f;  // plus grand = parallaxe plus nerveuse
+constexpr float kParallaxResponsiveness = 6.0f; // higher = snappier parallax
 
 LRESULT CALLBACK SurfaceWindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
     case WM_ERASEBKGND:
-        return 1;  // la swap chain couvre toute la surface : pas d'effacement GDI (evite le scintillement)
+        return 1; // the swap chain covers the whole surface: no GDI erase (avoids flicker)
     case WM_PAINT: {
         PAINTSTRUCT ps;
         BeginPaint(window, &ps);
@@ -61,8 +61,8 @@ MonitorContext::MonitorContext(RenderDevice& device, const DesktopHost& host, HI
     : device_(device), host_(host), instance_(instance), info_(std::move(info)) {}
 
 MonitorContext::~MonitorContext() {
-    // Ordre important : le backend peut posseder des fenetres enfants (WebView2) et des vues sur
-    // le back buffer ; il disparait avant la swap chain, qui disparait avant la fenetre.
+    // Order matters: the backend may own child windows (WebView2) and views on
+    // the back buffer; it goes before the swap chain, which goes before the window.
     outgoing_.reset();
     backend_.reset();
     renderTarget_.Reset();
@@ -78,7 +78,7 @@ bool MonitorContext::Create(float renderScale, bool hdrRequested, std::wstring& 
     EnsureSurfaceClass(instance_);
     window_ = host_.CreateSurfaceWindow(info_.bounds, kSurfaceClass, instance_);
     if (!window_) {
-        error = L"creation de la fenetre de surface impossible";
+        error = L"cannot create the surface window";
         return false;
     }
     ComputeBufferSize(renderScale);
@@ -92,7 +92,7 @@ bool MonitorContext::Create(float renderScale, bool hdrRequested, std::wstring& 
             sdrTexture_.Create(device_.Device(), bufferWidth_, bufferHeight_)) {
             hdrConverter_ = std::move(converter);
         } else {
-            log::Warn(L"Sortie HDR indisponible sur « {} » : {}", info_.friendlyName, hdrError);
+            log::Warn(L"HDR output unavailable on \"{}\": {}", info_.friendlyName, hdrError);
             hdrActive_ = false;
         }
     }
@@ -103,7 +103,7 @@ void MonitorContext::ComputeBufferSize(float renderScale) {
     const float width = static_cast<float>(std::max(1, info_.Width()));
     const float height = static_cast<float>(std::max(1, info_.Height()));
     constexpr float kMaxDimension = static_cast<float>(D3D11_REQ_TEXTURE2D_U_OR_V_DIMENSION);
-    // En mode Span sur plusieurs ecrans 4K, on peut depasser la taille de texture maximale.
+    // In Span mode over several 4K screens, the maximum texture size can be exceeded.
     const float scale =
         std::min({std::clamp(renderScale, 0.25f, 1.0f), kMaxDimension / width, kMaxDimension / height});
     bufferWidth_ = std::max<uint32_t>(1, static_cast<uint32_t>(std::lround(width * scale)));
@@ -118,7 +118,7 @@ HRESULT MonitorContext::TryCreateSwapChain(DXGI_SWAP_EFFECT effect, UINT bufferC
     desc.SampleDesc.Count = 1;
     desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     desc.BufferCount = bufferCount;
-    desc.Scaling = DXGI_SCALING_STRETCH;  // renderScale < 1 : le DWM etire, gratuitement
+    desc.Scaling = DXGI_SCALING_STRETCH; // renderScale < 1: the DWM stretches, for free
     desc.SwapEffect = effect;
     desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
     const bool flip = effect == DXGI_SWAP_EFFECT_FLIP_DISCARD || effect == DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;
@@ -144,26 +144,26 @@ HRESULT MonitorContext::TryCreateSwapChain(DXGI_SWAP_EFFECT effect, UINT bufferC
 }
 
 bool MonitorContext::CreateSwapChain(std::wstring& error) {
-    // 1) Flip model : latence minimale, composition directe par le DWM, aucune copie.
+    // 1) Flip model: minimal latency, direct composition by the DWM, no copy.
     HRESULT hr = TryCreateSwapChain(DXGI_SWAP_EFFECT_FLIP_DISCARD, 2);
     if (FAILED(hr) && DesktopHost::IsLayered(window_)) {
-        log::Warn(L"Swap chain flip refusee sur fenetre layered ({}), nouvel essai sans WS_EX_LAYERED",
+        log::Warn(L"Flip swap chain refused on a layered window ({}), retrying without WS_EX_LAYERED",
                   HResultToString(hr));
         DesktopHost::SetLayered(window_, false);
         hr = TryCreateSwapChain(DXGI_SWAP_EFFECT_FLIP_DISCARD, 2);
     }
-    // 2) Repli : modele "blt" historique, compatible avec toutes les configurations de fenetre (SDR seulement).
+    // 2) Fallback: historical "blt" model, compatible with every window configuration (SDR only).
     if (FAILED(hr)) {
         hdrActive_ = false;
-        log::Warn(L"Swap chain flip indisponible ({}), repli sur le modele blt", HResultToString(hr));
+        log::Warn(L"Flip swap chain unavailable ({}), falling back to the blt model", HResultToString(hr));
         hr = TryCreateSwapChain(DXGI_SWAP_EFFECT_DISCARD, 1);
     }
     if (FAILED(hr)) {
-        error = L"CreateSwapChainForHwnd : " + HResultToString(hr);
+        error = L"CreateSwapChainForHwnd: " + HResultToString(hr);
         return false;
     }
 
-    // Espace de couleur explicite : sRGB en SDR, scRGB (lineaire, primaires sRGB) en HDR.
+    // Explicit color space: sRGB in SDR, scRGB (linear, sRGB primaries) in HDR.
     Microsoft::WRL::ComPtr<IDXGISwapChain3> swapChain3;
     if (SUCCEEDED(swapChain_.As(&swapChain3))) {
         const DXGI_COLOR_SPACE_TYPE space =
@@ -185,14 +185,14 @@ bool MonitorContext::CreateSwapChain(std::wstring& error) {
         hr = device_.Device()->CreateRenderTargetView(backBuffer.Get(), nullptr, &renderTarget_);
     }
     if (FAILED(hr)) {
-        error = L"CreateRenderTargetView : " + HResultToString(hr);
+        error = L"CreateRenderTargetView: " + HResultToString(hr);
         return false;
     }
 
-    log::Info(L"Surface « {} » : {}x{} px, rendu {}x{}, {}{}, ecran {} (blanc SDR {:.0f} nits){}", info_.friendlyName,
+    log::Info(L"Surface \"{}\": {}x{} px, render {}x{}, {}{}, {} screen (SDR white {:.0f} nits){}", info_.friendlyName,
               info_.Width(), info_.Height(), bufferWidth_, bufferHeight_, flipModel_ ? L"DXGI flip" : L"DXGI blt",
               DesktopHost::IsLayered(window_) ? L", layered" : L"", color_.hdr ? L"HDR" : L"SDR", color_.sdrWhiteNits,
-              hdrActive_ ? L", sortie scRGB FP16" : L"");
+              hdrActive_ ? L", scRGB FP16 output" : L"");
     return true;
 }
 
@@ -210,12 +210,12 @@ bool MonitorContext::PrepareTransition() {
         auto renderer = std::make_unique<TransitionRenderer>();
         std::wstring error;
         if (!renderer->Initialize(device_, error)) {
-            log::Warn(L"Transition indisponible : {}", error);
+            log::Warn(L"Transition unavailable: {}", error);
             return false;
         }
         transitionRenderer_ = std::move(renderer);
     }
-    // Contenu initial defini (une video peut ne pas avoir encore de trame a la premiere image).
+    // Defined initial content (a video may not have a frame yet on the first image).
     const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     device_.Context()->ClearRenderTargetView(fromTexture_.rtv.Get(), black);
     device_.Context()->ClearRenderTargetView(toTexture_.rtv.Get(), black);
@@ -227,13 +227,13 @@ void MonitorContext::EndTransition() {
         return;
     }
     outgoing_.reset();
-    log::Info(L"« {} » : transition terminee ({} images en {:.2f} s)", info_.friendlyName, transitionFrames_,
+    log::Info(L"\"{}\": transition finished ({} frames in {:.2f} s)", info_.friendlyName, transitionFrames_,
               transitionElapsed_);
-    // Les textures (2 x la taille de l'ecran en VRAM) ne servent plus : liberees jusqu'a la prochaine fois.
+    // The textures (2 x the screen size in VRAM) are no longer needed: released until next time.
     fromTexture_.Reset();
     toTexture_.Reset();
     if (backend_) {
-        backend_->Invalidate();  // de nouveau dessine directement dans la swap chain
+        backend_->Invalidate(); // drawn directly into the swap chain again
     }
 }
 
@@ -243,7 +243,7 @@ void MonitorContext::AttachBackend(std::unique_ptr<IWallpaperBackend> backend, W
                          backend && backend_->PresentsToSwapChain() && backend->PresentsToSwapChain() && !paused_ &&
                          swapChain_ && renderTarget_;
     if (animate) {
-        // Une transition deja en cours : le plus ancien des deux fonds disparait tout de suite.
+        // A transition already running: the older of the two wallpapers goes away at once.
         outgoing_.reset();
         outgoing_ = std::move(backend_);
         if (PrepareTransition()) {
@@ -251,7 +251,7 @@ void MonitorContext::AttachBackend(std::unique_ptr<IWallpaperBackend> backend, W
             transition_ = transition;
             transitionElapsed_ = 0.0f;
             transitionFrames_ = 0;
-            log::Info(L"« {} » : transition {} ({:.1f} s)", info_.friendlyName,
+            log::Info(L"\"{}\": {} transition ({:.1f} s)", info_.friendlyName,
                       Utf8ToWide(ToString(transition.type)), transition.seconds);
         } else {
             outgoing_.reset();
@@ -264,7 +264,7 @@ void MonitorContext::AttachBackend(std::unique_ptr<IWallpaperBackend> backend, W
     if (backend_ && paused_) {
         backend_->OnPauseChanged(true);
     }
-    // Backend qui affiche lui-meme (WebView2) : fond noir propre sous son contenu en attendant le chargement.
+    // Backend that displays itself (WebView2): clean black background under its content while it loads.
     if (backend_ && !backend_->PresentsToSwapChain() && renderTarget_ && swapChain_) {
         const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
         device_.Context()->ClearRenderTargetView(renderTarget_.Get(), black);
@@ -293,7 +293,7 @@ void MonitorContext::UpdatePointer(const GlobalPointerState& pointer, float delt
     mouse_.normX = std::clamp(localX / width * 2.0f - 1.0f, -1.0f, 1.0f);
     mouse_.normY = std::clamp(1.0f - localY / height * 2.0f, -1.0f, 1.0f);
 
-    // Lissage exponentiel independant du framerate.
+    // Exponential smoothing independent of the frame rate.
     const float blend = deltaSeconds > 0.0f ? 1.0f - std::exp(-deltaSeconds * kParallaxResponsiveness) : 1.0f;
     mouse_.parallaxX += ((parallaxEnabled_ ? mouse_.normX : 0.0f) - mouse_.parallaxX) * blend;
     mouse_.parallaxY += ((parallaxEnabled_ ? mouse_.normY : 0.0f) - mouse_.parallaxY) * blend;
@@ -303,7 +303,7 @@ void MonitorContext::UpdatePointer(const GlobalPointerState& pointer, float delt
         mouse_.clickX = mouse_.x;
         mouse_.clickY = mouse_.y;
         if (effectsOn_ && effects_.ripples) {
-            ripples_.Add(mouse_.x, static_cast<float>(bufferHeight_) - mouse_.y);  // origine en haut a gauche
+            ripples_.Add(mouse_.x, static_cast<float>(bufferHeight_) - mouse_.y); // top-left origin
         }
     }
     mouse_.pressed = pressedHere;
@@ -331,12 +331,12 @@ SurfaceStatus MonitorContext::RenderFrame(const FrameTiming& timing, const Audio
     frame.audio = &audio;
 
     if (!capturePath_.empty()) {
-        // Capture : une image dediee dans une texture hors ecran (le back buffer flip n'est pas relisible).
+        // Capture: a dedicated frame in an offscreen texture (the flip back buffer cannot be read back).
         const std::filesystem::path file = std::move(capturePath_);
         capturePath_.clear();
         if (!backend_->PresentsToSwapChain()) {
             if (!backend_->CapturePreview(file, captureWidth_)) {
-                log::Error(L"Capture impossible : le fond n'est pas pret");
+                log::Error(L"Capture failed: the wallpaper is not ready");
             }
         } else {
             RenderTexture target;
@@ -352,9 +352,9 @@ SurfaceStatus MonitorContext::RenderFrame(const FrameTiming& timing, const Audio
                     backend_->Render(target.rtv.Get(), frame);
                 }
                 if (SaveTextureToPng(device_, target.texture.Get(), file, captureWidth_, error)) {
-                    log::Info(L"Capture enregistree : {}", file.wstring());
+                    log::Info(L"Capture saved: {}", file.wstring());
                 } else {
-                    log::Error(L"Capture : {}", error);
+                    log::Error(L"Capture: {}", error);
                 }
             }
             backend_->Invalidate();
@@ -366,7 +366,7 @@ SurfaceStatus MonitorContext::RenderFrame(const FrameTiming& timing, const Audio
         return SurfaceStatus::Presented;
     }
 
-    // Surface entierement masquee : on ne dessine plus, on se contente de sonder periodiquement.
+    // Surface fully covered: no more drawing, just periodic polling.
     if (occluded_) {
         if (timing.seconds - lastOcclusionTest_ < kOcclusionTestInterval) {
             return SurfaceStatus::Skipped;
@@ -382,9 +382,9 @@ SurfaceStatus MonitorContext::RenderFrame(const FrameTiming& timing, const Audio
         occluded_ = false;
     }
 
-    // Le GPU/DWM n'a pas encore consomme l'image precedente : plutot que de laisser Present attendre
-    // (le pilote fait souvent de l'attente active), on saute cette surface pour cette image.
-    // L'attente consomme un jeton : il est conserve tant qu'aucun Present n'a eu lieu.
+    // The GPU/DWM has not consumed the previous frame yet: rather than letting Present wait
+    // (drivers often busy-wait), this surface is skipped for this frame.
+    // The wait consumes a token: it is kept as long as no Present happened.
     if (frameLatencyWaitable_ && !latencyTokenHeld_) {
         if (WaitForSingleObjectEx(frameLatencyWaitable_.get(), 0, FALSE) != WAIT_OBJECT_0) {
             return SurfaceStatus::Skipped;
@@ -392,13 +392,13 @@ SurfaceStatus MonitorContext::RenderFrame(const FrameTiming& timing, const Audio
         latencyTokenHeld_ = true;
     }
 
-    // Avec des effets, le fond (ou la transition) dessine dans la texture "scene" des effets.
+    // With effects, the wallpaper (or the transition) draws into the effects "scene" texture.
     const bool effects = effectsOn_ && effectsRenderer_ && effectsRenderer_->IsPrepared();
     ID3D11RenderTargetView* sceneTarget = effects ? effectsRenderer_->SceneTarget() : FinalTarget();
     bool finished = false;
     if (outgoing_) {
-        // Les deux fonds dessinent dans leur texture (s'ils n'ont rien de neuf, la texture garde leur
-        // derniere image), puis le shader de transition compose le resultat dans la swap chain.
+        // Both wallpapers draw into their texture (when they have nothing new, the texture keeps their
+        // last image), then the transition shader composes the result into the swap chain.
         transitionElapsed_ += frame.deltaTime;
         const float progress = std::clamp(transitionElapsed_ / std::max(transition_.seconds, 0.001f), 0.0f, 1.0f);
         outgoing_->Render(fromTexture_.rtv.Get(), frame);
@@ -409,10 +409,10 @@ SurfaceStatus MonitorContext::RenderFrame(const FrameTiming& timing, const Audio
         ++transitionFrames_;
     } else {
         const bool drew = backend_->Render(sceneTarget, frame);
-        // Grain, particules, ondulation ou trainee en cours : nouvelle image meme si le fond n'a pas change.
+        // Grain, particles, ripple or trail running: new frame even when the wallpaper did not change.
         const bool animated = effects && (effects_.Animated() || !ripples_.Empty() || !trail_.Empty());
         if (!drew && !animated) {
-            return SurfaceStatus::Skipped;  // rien de neuf : l'ecran garde la derniere image, sans Present
+            return SurfaceStatus::Skipped; // nothing new: the screen keeps the last image, without Present
         }
     }
     if (effects) {
@@ -436,8 +436,8 @@ SurfaceStatus MonitorContext::RenderFrame(const FrameTiming& timing, const Audio
         }
     }
 
-    // Intervalle 0 : la cadence est imposee par FrameLimiter ; en flip model fenetre, le DWM compose
-    // sans dechirure et un Present multi-ecran ne bloque jamais sur la VBlank d'un autre ecran.
+    // Interval 0: the pace is set by FrameLimiter; in windowed flip model, the DWM composes
+    // without tearing and a multi-screen Present never blocks on another screen's VBlank.
     const HRESULT hr = swapChain_->Present(0, 0);
     latencyTokenHeld_ = false;
     if (finished) {
@@ -454,7 +454,7 @@ SurfaceStatus MonitorContext::RenderFrame(const FrameTiming& timing, const Audio
     if (FAILED(hr)) {
         if (!presentErrorLogged_) {
             presentErrorLogged_ = true;
-            log::Error(L"Present sur « {} » : {}", info_.friendlyName, HResultToString(hr));
+            log::Error(L"Present on \"{}\": {}", info_.friendlyName, HResultToString(hr));
         }
         return SurfaceStatus::Error;
     }
@@ -475,9 +475,9 @@ void MonitorContext::SetPaused(bool globalPause, bool autoPause) {
     }
     paused_ = paused;
     if (paused) {
-        EndTransition();  // inutile de terminer un fondu que personne ne voit
+        EndTransition(); // no point finishing a fade that nobody sees
         if (effectsRenderer_) {
-            effectsRenderer_->Release();  // textures des effets rendues pendant la pause
+            effectsRenderer_->Release(); // effect textures released during the pause
         }
     } else if (effectsOn_ && effectsRenderer_ && !effectsRenderer_->IsPrepared()) {
         effectsOn_ = PrepareEffects();
@@ -500,7 +500,7 @@ bool MonitorContext::PrepareEffects() {
     }
     std::wstring error;
     if (!effectsRenderer_->Prepare(device_, bufferWidth_, bufferHeight_, error)) {
-        log::Warn(L"Effets indisponibles sur « {} » : {}", info_.friendlyName, error);
+        log::Warn(L"Effects unavailable on \"{}\": {}", info_.friendlyName, error);
         effectsRenderer_->Release();
         return false;
     }
@@ -509,15 +509,15 @@ bool MonitorContext::PrepareEffects() {
 
 void MonitorContext::SetEffects(const EffectSettings& effects) {
     effects_ = effects;
-    // Les fonds web s'affichent eux-memes (WebView2) : pas d'effets possibles.
+    // Web wallpapers display themselves (WebView2): no effects possible.
     bool wanted = effects.Active() && swapChain_ && (!backend_ || backend_->PresentsToSwapChain());
     if (wanted && !paused_) {
         wanted = PrepareEffects();
     } else if (!wanted && effectsRenderer_) {
-        effectsRenderer_.reset();  // textures et shaders liberes
+        effectsRenderer_.reset(); // textures and shaders released
     }
     if (wanted != effectsOn_) {
-        log::Info(L"« {} » : effets {}", info_.friendlyName, wanted ? L"actives" : L"desactives");
+        log::Info(L"\"{}\": effects {}", info_.friendlyName, wanted ? L"on" : L"off");
     }
     effectsOn_ = wanted;
     if (!effects.ripples) {
@@ -527,12 +527,12 @@ void MonitorContext::SetEffects(const EffectSettings& effects) {
         trail_.Clear();
     }
     if (backend_) {
-        backend_->Invalidate();  // redessiner avec (ou sans) les nouveaux reglages
+        backend_->Invalidate(); // redraw with (or without) the new settings
     }
 }
 
 void MonitorContext::ProbeHdrConversion() {
-    // Test (--force-hdr) : pixel central de l'image SDR et de la sortie scRGB, pour verifier la conversion.
+    // Test (--force-hdr): center pixel of the SDR image and of the scRGB output, to check the conversion.
     Microsoft::WRL::ComPtr<ID3D11Texture2D> backBuffer;
     if (FAILED(swapChain_->GetBuffer(0, IID_PPV_ARGS(&backBuffer)))) {
         return;
@@ -559,7 +559,7 @@ void MonitorContext::ProbeHdrConversion() {
         } else {
             const auto* h = static_cast<const uint16_t*>(mapped.pData);
             for (int i = 0; i < 3; ++i) {
-                // Demi-flottant -> flottant (valeurs normales positives suffisent ici).
+                // Half float -> float (positive normal values are enough here).
                 const uint32_t exponent = (h[i] >> 10) & 0x1F;
                 const uint32_t mantissa = h[i] & 0x3FF;
                 out[i] = exponent == 0 ? mantissa / 1024.0f / 16384.0f : std::ldexp(1.0f + mantissa / 1024.0f, static_cast<int>(exponent) - 15);
@@ -575,7 +575,7 @@ void MonitorContext::ProbeHdrConversion() {
         const float linear = c <= 0.04045f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f);
         return linear * color_.sdrWhiteNits / 80.0f;
     };
-    log::Info(L"Test HDR : sRGB ({:.3f}, {:.3f}, {:.3f}) -> scRGB ({:.4f}, {:.4f}, {:.4f}), attendu ({:.4f}, {:.4f}, {:.4f})",
+    log::Info(L"HDR test: sRGB ({:.3f}, {:.3f}, {:.3f}) -> scRGB ({:.4f}, {:.4f}, {:.4f}), expected ({:.4f}, {:.4f}, {:.4f})",
               sdr[0], sdr[1], sdr[2], hdr[0], hdr[1], hdr[2], expected(sdr[0]), expected(sdr[1]), expected(sdr[2]));
 }
 

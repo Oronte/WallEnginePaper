@@ -16,13 +16,13 @@ std::filesystem::path FontsDir() {
     return std::filesystem::path(windows) / L"Fonts";
 }
 
-// Latin + Latin-1 (accents), ligatures francaises, tirets, guillemets, puces, points de suspension.
+// Latin + Latin-1 (accents), French ligatures, dashes, quotes, bullets, ellipsis, arrows.
 const ImWchar kTextRanges[] = {
     0x0020, 0x00FF, 0x0152, 0x0153, 0x2013, 0x2014, 0x2018, 0x201E,
     0x2022, 0x2022, 0x2026, 0x2026, 0x2192, 0x2192, 0x25B6, 0x25B6, 0x25CF, 0x25CF, 0,
 };
 
-// Uniquement les icones utilisees : atlas de police minimal.
+// Only the icons in use: minimal font atlas.
 const ImWchar kIconRanges[] = {
     0xE006, 0xE006, 0xE00B, 0xE00B, 0xE734, 0xE735, 0xE765, 0xE765, 0xE76E, 0xE76E, 0xE7A7, 0xE7A7,
     0xE8A7, 0xE8A7, 0xE945, 0xE945,

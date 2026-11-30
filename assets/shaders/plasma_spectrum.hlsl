@@ -1,14 +1,14 @@
-// @title Plasma spectral
-// @description Plasma coloré qui respire avec le son, spectre audio en bas de l'écran et halo autour du curseur.
+// @title Spectral plasma
+// @description Colorful plasma breathing with the sound, audio spectrum at the bottom of the screen and a glow around the cursor.
 // @author WallEnginePaper
-// Plasma + spectre audio : plasma colore qui respire avec le volume, barres du spectre en bas
-// et halo autour du curseur.
+// Plasma + audio spectrum: colorful plasma breathing with the volume, spectrum bars at the bottom
+// and a glow around the cursor.
 //
 // @param float saturation 0.75 0.0 1.0  "Saturation"
-// @param float barHeight  0.22 0.0 0.6  "Hauteur des barres"
-// @param bool  showBars   true          "Afficher le spectre"
-// @param float glow       0.15 0.0 0.6  "Halo du curseur"
-// @param float beatPulse  0.5  0.0 1.5  "Pulsation sur le beat"
+// @param float barHeight  0.22 0.0 0.6  "Bar height"
+// @param bool  showBars   true          "Show spectrum"
+// @param float glow       0.15 0.0 0.6  "Cursor glow"
+// @param float beatPulse  0.5  0.0 1.5  "Beat pulse"
 
 float3 hsv2rgb(float3 c)
 {
@@ -20,7 +20,7 @@ void mainImage(out float4 fragColor, in float2 fragCoord)
 {
     float2 uv = fragCoord / iResolution.xy;
     float2 p = (fragCoord - 0.5 * iResolution.xy) / iResolution.y + iParallax * 0.04;
-    p *= 1.0 - 0.06 * beatPulse * iBeat;   // leger zoom a chaque beat
+    p *= 1.0 - 0.06 * beatPulse * iBeat;   // slight zoom on every beat
     float t = iTime * 0.3;
 
     float v = sin(p.x * 3.0 + t)

@@ -12,15 +12,15 @@ namespace lwe {
 
 class RenderDevice;
 
-// Compose deux images (ancien et nouveau fond, rendus dans des RenderTexture) par un shader de transition :
-// fondu, dissolve (bruit), balayage, zoom-fondu. Le bytecode est compile une seule fois pour toute
-// l'application ; chaque surface cree ses propres objets D3D (quelques octets).
+// Composes two images (old and new wallpaper, rendered into RenderTextures) with a transition shader:
+// fade, dissolve (noise), wipe, zoom-fade. The bytecode is compiled once for the whole
+// application; each surface creates its own D3D objects (a few bytes).
 class TransitionRenderer {
 public:
     bool Initialize(RenderDevice& device, std::wstring& error);
 
-    // `progress` dans [0, 1] ; `seed` dans [0, 1] (direction du balayage, motif du dissolve).
-    // `type` ne doit pas valoir Random (resolu par l'appelant).
+    // `progress` in [0, 1]; `seed` in [0, 1] (wipe direction, dissolve pattern).
+    // `type` must not be Random (resolved by the caller).
     void Draw(ID3D11RenderTargetView* target, ID3D11ShaderResourceView* from, ID3D11ShaderResourceView* to,
               uint32_t width, uint32_t height, float progress, TransitionType type, float seed);
 

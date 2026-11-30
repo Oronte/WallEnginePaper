@@ -10,9 +10,9 @@
 
 namespace lwe {
 
-// Capture du son joue par le PC (WASAPI "loopback" sur la sortie audio par defaut) et calcul du spectre,
-// sur un thread dedie. Uniquement ce qui sort des haut-parleurs : jamais le micro, et rien ne quitte le PC.
-// Suit automatiquement le changement de sortie par defaut (casque branche, autre carte son...).
+// Captures the sound played by the PC (WASAPI "loopback" on the default audio output) and computes the
+// spectrum on a dedicated thread. Only what goes to the speakers: never the microphone, and nothing leaves the
+// PC. Automatically follows changes of the default output (headset plugged in, another sound card...).
 class AudioCapture {
 public:
     AudioCapture();
@@ -20,20 +20,20 @@ public:
     AudioCapture(const AudioCapture&) = delete;
     AudioCapture& operator=(const AudioCapture&) = delete;
 
-    // Demarre / arrete la capture (arretee : aucun thread, aucun cout).
+    // Starts / stops the capture (stopped: no thread, no cost).
     void SetEnabled(bool enabled);
     bool IsEnabled() const noexcept { return thread_.joinable(); }
 
-    // Dernier spectre calcule (retombe a zero quand plus rien ne joue ou que la capture est arretee).
+    // Last computed spectrum (falls back to zero when nothing plays or the capture is stopped).
     void Snapshot(AudioSpectrum& out) const;
     std::wstring DeviceName() const;
     bool IsCapturing() const noexcept { return capturing_; }
 
-    // Diagnostic (--audio-debug) : resume du signal analyse une fois par seconde dans le journal.
+    // Diagnostics (--audio-debug): summary of the analyzed signal in the log once per second.
     void SetDebugLogging(bool enabled) noexcept { debug_ = enabled; }
-    // Gain automatique des sources calmes (voir SpectrumAnalyzer::SetAutoGain).
+    // Auto gain for quiet sources (see SpectrumAnalyzer::SetAutoGain).
     void SetAutoGain(bool enabled) noexcept { autoGain_ = enabled; }
-    // Analyse rythmique : sensibilite du beat (0,25 a 2), lissage des graves / mediums / aigus (ms).
+    // Rhythm analysis: beat sensitivity (0.25 to 2), bass / mid / treble smoothing (ms).
     void SetBeatSensitivity(float sensitivity) noexcept { beatSensitivity_ = sensitivity; }
     void SetSmoothing(float attackMs, float releaseMs) noexcept {
         attackMs_ = attackMs;

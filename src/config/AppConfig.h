@@ -13,10 +13,10 @@
 
 namespace lwe {
 
-// Familles de fonds d'ecran. Chaque type correspond a une implementation de IWallpaperBackend.
+// Wallpaper families. Each type matches an IWallpaperBackend implementation.
 enum class WallpaperType : uint8_t {
     Shader,  // HLSL temps reel, style Shadertoy
-    Scene,   // image (animee) + parallaxe souris
+    Scene,   // (animated) image + mouse parallax
     Video,   // Media Foundation, decodage materiel
     Web,     // HTML/CSS/JS/WebGL via WebView2
 };
@@ -29,59 +29,59 @@ using Color = std::array<float, 4>;
 using ParamValue = std::variant<float, bool, Color>;
 using ParamMap = std::map<std::string, ParamValue, std::less<>>;
 
-// Reference persistante a un fond (ce qui est ecrit dans config.json).
+// Persistent reference to a wallpaper (what is written to config.json).
 struct WallpaperRef {
     WallpaperType type = WallpaperType::Shader;
-    std::filesystem::path source;  // relatif au dossier de l'exe, ou absolu
+    std::filesystem::path source;  // relative to the exe folder, or absolute
 
     bool Empty() const noexcept { return source.empty(); }
     bool operator==(const WallpaperRef&) const = default;
 };
 
-// Description complete passee a un backend au moment de son initialisation.
+// Full description passed to a backend when it is initialized.
 struct WallpaperDesc {
     WallpaperType type = WallpaperType::Shader;
-    std::filesystem::path source;  // chemin absolu ; vide = shader de secours integre
-    ParamMap params;               // reglages utilisateur (vitesse, teinte, sensibilite audio...)
+    std::filesystem::path source;  // absolute path; empty = built-in fallback shader
+    ParamMap params;               // user settings (speed, hue, audio sensitivity...)
 };
 
 enum class LayoutMode : uint8_t {
-    PerMonitor,  // un fond independant par ecran
-    Span,        // un seul fond etire sur le rectangle englobant tous les ecrans
+    PerMonitor,  // one independent wallpaper per screen
+    Span,        // a single wallpaper stretched over the rectangle enclosing all screens
 };
 
 struct PauseRules {
-    bool onFullscreenApp = true;   // jeu / application plein ecran ou borderless sur l'ecran concerne
-    bool onMaximizedApp = false;   // fenetre maximisee recouvrant l'ecran
+    bool onFullscreenApp = true;   // fullscreen or borderless game / application on that screen
+    bool onMaximizedApp = false;   // maximized window covering the screen
     bool onBattery = true;
     bool onDisplayOff = true;
     bool onSessionLocked = true;
-    bool releaseGpuResources = true;  // Trim() DXGI + liberation des ressources non critiques en pause
+    bool releaseGpuResources = true;  // DXGI Trim() + release of non-critical resources while paused
 };
 
 struct AudioSettings {
-    float volume = 0.5f;  // volume des fonds video/web
+    float volume = 0.5f;  // volume of video/web wallpapers
     bool muted = false;
     bool reactive = true;  // capture WASAPI loopback + FFT
     float sensitivity = 1.0f;
-    bool autoGain = true;  // remonte les sources calmes (jusqu a +18 dB)
-    float beatSensitivity = 1.0f;  // 0,25 (beats nets seulement) a 2
-    float attackMs = 10.0f;        // montee des niveaux graves / mediums / aigus
+    bool autoGain = true;  // raises quiet sources (up to +18 dB)
+    float beatSensitivity = 1.0f;  // 0.25 (clear beats only) to 2
+    float attackMs = 10.0f;        // rise of the bass / mid / treble levels
     float releaseMs = 200.0f;      // descente
 };
 
-// Transition entre deux fonds (changement manuel, playlist, planification).
+// Transition between two wallpapers (manual change, playlist, schedule).
 enum class TransitionType : uint8_t { Fade, Dissolve, Wipe, ZoomFade, Random };
 inline constexpr int kTransitionTypeCount = 5;  // Random compris
 
 const char* ToString(TransitionType type) noexcept;
 std::optional<TransitionType> ParseTransitionType(std::string_view text) noexcept;
-// Random -> un type concret choisi a partir de random01 dans [0, 1[ ; les autres types sont inchanges.
+// Random -> a concrete type chosen from random01 in [0, 1[; other types are unchanged.
 TransitionType ResolveTransitionType(TransitionType type, float random01) noexcept;
 
 struct TransitionSettings {
     TransitionType type = TransitionType::Fade;
-    float seconds = 1.0f;  // 0 = coupe nette, 3 au plus
+    float seconds = 1.0f;  // 0 = hard cut, 3 at most
 
     bool operator==(const TransitionSettings&) const = default;
 };
@@ -99,16 +99,16 @@ struct PlaylistSettings {
 // --- Raccourcis clavier globaux -------------------------------------------------------------
 enum class HotkeyAction : uint8_t { Next, Previous, Pause, Mute, TogglePanel };
 inline constexpr size_t kHotkeyActionCount = 5;
-const char* ToString(HotkeyAction action) noexcept;  // cle JSON stable
+const char* ToString(HotkeyAction action) noexcept;  // stable JSON key
 
-// Combinaison : modificateurs MOD_ALT (1) | MOD_CONTROL (2) | MOD_SHIFT (4) | MOD_WIN (8) + code de touche virtuelle.
+// Combination: MOD_ALT (1) | MOD_CONTROL (2) | MOD_SHIFT (4) | MOD_WIN (8) modifiers + virtual key code.
 struct Hotkey {
     uint32_t modifiers = 0;
-    uint32_t key = 0;  // 0 = aucun raccourci
+    uint32_t key = 0;  // 0 = no hotkey
     bool Empty() const noexcept { return key == 0; }
     bool operator==(const Hotkey&) const = default;
 };
-// "Ctrl+Alt+Right" (JSON) <-> Hotkey ; FormatHotkey(..., true) donne un libelle lisible ("Ctrl + Alt + Flèche droite").
+// "Ctrl+Alt+Right" (JSON) <-> Hotkey; FormatHotkey(..., true) gives a readable, translated label ("Ctrl + Alt + Right arrow").
 std::string FormatHotkey(const Hotkey& hotkey, bool display = false);
 std::optional<Hotkey> ParseHotkey(std::string_view text);
 
@@ -122,8 +122,8 @@ struct HotkeySettings {
 enum class ScheduleMode : uint8_t { TimeSlots, Sun, Theme };
 
 struct TimeSlot {
-    uint32_t startMinutes = 7 * 60;  // minutes depuis minuit
-    uint32_t endMinutes = 19 * 60;   // fin exclue ; fin <= debut : la plage passe minuit
+    uint32_t startMinutes = 7 * 60;  // minutes since midnight
+    uint32_t endMinutes = 19 * 60;   // end excluded; end <= start: the slot goes past midnight
     WallpaperRef wallpaper;
     bool operator==(const TimeSlot&) const = default;
 };
@@ -132,14 +132,14 @@ struct ScheduleSettings {
     bool enabled = false;
     ScheduleMode mode = ScheduleMode::TimeSlots;
     std::vector<TimeSlot> slots;
-    // Soleil : coordonnees saisies a la main (aucune geolocalisation), decalages en minutes.
+    // Sun: coordinates typed by hand (no geolocation), offsets in minutes.
     double latitude = 48.8566;
     double longitude = 2.3522;
     int sunriseOffsetMinutes = 0;
     int sunsetOffsetMinutes = 0;
     WallpaperRef dayWallpaper;
     WallpaperRef nightWallpaper;
-    // Theme clair / sombre de Windows (AppsUseLightTheme).
+    // Windows light / dark theme (AppsUseLightTheme).
     WallpaperRef lightWallpaper;
     WallpaperRef darkWallpaper;
 };
@@ -157,7 +157,7 @@ struct Profile {
     bool operator==(const Profile&) const = default;
 };
 
-// Bascule automatique : quand executable (ex. "game.exe", insensible a la casse) est au premier plan.
+// Automatic switch: when the executable (e.g. "game.exe", case-insensitive) is in the foreground.
 struct ProfileRule {
     std::string executable;
     std::string profile;
@@ -165,16 +165,16 @@ struct ProfileRule {
 };
 
 struct ProfileSettings {
-    std::string active;        // profil choisi a la main ("" = reglages de base, sans profil)
-    bool autoSwitch = true;    // regles par executable
-    std::string batteryProfile = "Batterie";  // applique sur batterie ("" = aucun)
+    std::string active;        // profile picked by hand ("" = base settings, no profile)
+    bool autoSwitch = true;    // per-executable rules
+    std::string batteryProfile = "Battery";  // applied on battery ("" = none)
     std::vector<ProfileRule> rules;
     std::vector<Profile> profiles = DefaultProfiles();
     static std::vector<Profile> DefaultProfiles();
 };
 
-// --- Effets superposables (par fond) ------------------------------------------------------------
-// Post-effets appliques a l'image finale (shader, video, image ; pas les fonds web qui s'affichent eux-memes).
+// --- Overlay effects (per wallpaper) -------------------------------------------------------------
+// Post effects applied to the final image (shader, video, image; not web wallpapers, which draw themselves).
 enum class EffectId : uint8_t { Chromatic, Blur, Bloom, Vignette, Grain, Scanlines };
 inline constexpr size_t kEffectCount = 6;
 enum class OverlayType : uint8_t { None, Rain, Snow, Fireflies, Dust };
@@ -183,67 +183,67 @@ const char* ToString(EffectId effect) noexcept;
 const char* ToString(OverlayType overlay) noexcept;
 
 struct EffectSettings {
-    std::array<float, kEffectCount> strength{};  // 0 = desactive (aucun cout), 1 = fort
+    std::array<float, kEffectCount> strength{};  // 0 = off (no cost), 1 = strong
     std::array<EffectId, kEffectCount> order{EffectId::Chromatic, EffectId::Blur,  EffectId::Bloom,
                                              EffectId::Vignette,  EffectId::Grain, EffectId::Scanlines};
     OverlayType overlay = OverlayType::None;
     float overlayIntensity = 0.6f;
-    float overlayAudio = 0.5f;   // reaction aux graves / beats
-    float overlayMouse = 0.5f;   // reaction a la souris
-    bool ripples = false;        // ondulations au clic sur le bureau
+    float overlayAudio = 0.5f;   // reaction to bass / beats
+    float overlayMouse = 0.5f;   // reaction to the mouse
+    bool ripples = false;        // ripples when clicking the desktop
     float rippleStrength = 0.5f;
-    bool trail = false;          // trainee lumineuse derriere le curseur
+    bool trail = false;          // glowing trail behind the cursor
     Color trailColor{0.55f, 0.42f, 1.0f, 1.0f};
 
     float Strength(EffectId effect) const noexcept { return strength[static_cast<size_t>(effect)]; }
-    // Au moins un effet, overlay ou interaction actif : sinon le fond est dessine directement, sans cout.
+    // At least one effect, overlay or interaction active: otherwise the wallpaper is drawn directly, at no cost.
     bool Active() const noexcept;
-    // Doit etre redessine a chaque image meme si le fond n'a pas change (grain, particules).
+    // Must be redrawn every frame even when the wallpaper did not change (grain, particles).
     bool Animated() const noexcept;
     bool operator==(const EffectSettings&) const = default;
 };
 
-// Integration systeme pour les fonds web (collectee seulement si une page s'abonne).
+// System integration for web wallpapers (collected only when a page subscribes).
 struct IntegrationSettings {
-    bool media = true;        // morceau en cours (controles multimedia de Windows)
+    bool media = true;        // track now playing (Windows media controls)
     bool systemStats = true;  // CPU, RAM, GPU, batterie
 };
 
-// Accessibilite : "Afficher les animations dans Windows" (SPI_GETCLIENTAREAANIMATION).
+// Accessibility: "Show animations in Windows" (SPI_GETCLIENTAREAANIMATION).
 enum class ReducedMotion : uint8_t { Auto, On, Off };
 
-// Ecran de verrouillage de Windows (image fixe seulement : Windows n'y laisse rien animer).
+// Windows lock screen (still image only: Windows lets nothing animate there).
 enum class LockScreenMode : uint8_t { Off, Image, Follow };
 struct LockScreenSettings {
-    LockScreenMode mode = LockScreenMode::Off;  // Image : image choisie ; Follow : capture du fond du bureau
-    std::filesystem::path image;                // mode Image
-    std::filesystem::path originalBackup;       // copie de l'image de Windows avant la premiere modification
+    LockScreenMode mode = LockScreenMode::Off;  // Image: chosen image; Follow: capture of the desktop wallpaper
+    std::filesystem::path image;                // Image mode
+    std::filesystem::path originalBackup;       // copy of the Windows image before the first change
     bool operator==(const LockScreenSettings&) const = default;
 };
 
-// Ressenti de l'interface : animations et sons (coupes aussi par le mode « animations reduites »).
+// Interface feel: animations, particles and sounds (also muted by reduced motion mode).
 struct InterfaceSettings {
     bool animations = true;
-    bool particles = true;  // confettis, etincelles, coeurs
+    bool particles = true;  // confetti, sparks, hearts
     bool sounds = true;
     float soundVolume = 0.5f;
     bool operator==(const InterfaceSettings&) const = default;
 };
 
 struct AppConfig {
-    // v2 : renommage WallEnginePaper, lancement avec Windows active par defaut.
+    // v2: renamed to WallEnginePaper, start with Windows on by default.
     static constexpr int kCurrentVersion = 2;
 
     int version = kCurrentVersion;
     uint32_t fpsLimit = 60;
-    float renderScale = 1.0f;  // < 1 : rendu sous-echantillonne puis etire par le DWM (economie GPU)
+    float renderScale = 1.0f;  // < 1: rendered at a lower resolution, then stretched by the DWM (saves GPU)
     LayoutMode layout = LayoutMode::PerMonitor;
 
     WallpaperRef defaultWallpaper{WallpaperType::Shader, L"assets/shaders/aurora.hlsl"};
     WallpaperRef spanWallpaper;
-    std::map<std::string, WallpaperRef> monitorWallpapers;  // cle = identifiant stable de l'ecran (UTF-8)
-    std::map<std::string, ParamMap> wallpaperSettings;      // cle = WallpaperSettingsKey(source)
-    std::map<std::string, EffectSettings> effects;          // cle = WallpaperSettingsKey(source)
+    std::map<std::string, WallpaperRef> monitorWallpapers;  // key = stable screen identifier (UTF-8)
+    std::map<std::string, ParamMap> wallpaperSettings;      // key = WallpaperSettingsKey(source)
+    std::map<std::string, EffectSettings> effects;          // key = WallpaperSettingsKey(source)
 
     PauseRules pause;
     AudioSettings audio;
@@ -256,7 +256,7 @@ struct AppConfig {
     IntegrationSettings integration;
     bool associateWep = false;
     std::string language = "auto";
-    bool hdrOutput = false;  // sortie scRGB FP16 sur les ecrans en HDR (sinon sRGB, gere par Windows)
+    bool hdrOutput = false;  // scRGB FP16 output on HDR screens (otherwise sRGB, handled by Windows)
     LockScreenSettings lockScreen;
     InterfaceSettings ui;
     bool startWithWindows = true;
@@ -265,11 +265,11 @@ struct AppConfig {
     void Sanitize();
 };
 
-// Cle stable (minuscules, separateurs '/') pour indexer les reglages d'un fond.
+// Stable key (lowercase, '/' separators) indexing the settings of a wallpaper.
 std::string WallpaperSettingsKey(const std::filesystem::path& source);
 
 std::string SerializeConfig(const AppConfig& config);
-// Morceaux de configuration echanges dans les paquets .wep (project.json : "settings", "effects").
+// Configuration pieces exchanged in .wep packages (project.json: "settings", "effects").
 std::string SerializeParams(const ParamMap& params);
 ParamMap ParseParams(std::string_view json);
 std::string SerializeEffects(const EffectSettings& effects);

@@ -26,7 +26,7 @@ std::wstring HResultToString(HRESULT hr) {
     if (text.empty()) {
         return std::format(L"0x{:08X}", static_cast<unsigned>(hr));
     }
-    return std::format(L"0x{:08X} : {}", static_cast<unsigned>(hr), text);
+    return std::format(L"0x{:08X}: {}", static_cast<unsigned>(hr), text);
 }
 
 }  // namespace lwe

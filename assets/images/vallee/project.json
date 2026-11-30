@@ -1,7 +1,0 @@
-{
-  "title": "Vallée en relief",
-  "type": "image",
-  "file": "vallee.png",
-  "description": "Paysage en plans successifs avec sa carte de profondeur (vallee_depth.png) : parallaxe 2.5D, chaque plan suit la souris selon sa distance.",
-  "author": "WallEnginePaper"
-}

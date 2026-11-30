@@ -28,8 +28,8 @@ using Microsoft::WRL::ComPtr;
 constexpr wchar_t kVirtualHost[] = L"wallpaper.example";
 constexpr wchar_t kOrigin[] = L"https://wallpaper.example/";
 
-// Coupe tout ce que le navigateur fait de lui-meme sur le reseau (mises a jour de composants,
-// synchronisation, rapports, pings) et autorise la lecture audio/video sans geste utilisateur.
+// Turns off everything the browser does on the network by itself (component updates,
+// sync, reports, pings) and allows audio/video playback without a user gesture.
 constexpr wchar_t kBrowserArguments[] =
     L"--disable-background-networking --disable-component-update --disable-sync --disable-domain-reliability "
     L"--no-pings --disable-breakpad --autoplay-policy=no-user-gesture-required";
@@ -53,14 +53,14 @@ constexpr wchar_t kBridgeScript[] = LR"js(
              duration: 0, artwork: '', positionTime: 0 },
     system: null,
     theme: { dark: true, accent: '#8c62ff', accentRgb: [140, 98, 255] },
-    // Position courante du morceau (extrapolee entre deux mises a jour), en secondes.
+    // Current track position (extrapolated between two updates), in seconds.
     mediaPosition() {
       const m = api.media;
       return m.playing ? Math.min(m.duration || Infinity, m.position + (performance.now() - m.positionTime) / 1000) : m.position;
     },
     on(type, callback) {
       (listeners[type] = listeners[type] || []).push(callback);
-      // 'media' et 'system' ne sont collectes que si une page s'y abonne.
+      // 'media' and 'system' are only collected when a page subscribes.
       if ((type === 'media' || type === 'system') && !subscribed[type]) {
         subscribed[type] = true;
         window.chrome.webview.postMessage({ type: 'subscribe', topic: type });
@@ -141,8 +141,8 @@ std::filesystem::path WebViewDataDir() {
     return AppDataDir() / L"WebView2";
 }
 
-// Un seul environnement WebView2 (donc un seul processus navigateur) partage par tous les fonds web :
-// les ecrans demarrent en meme temps sans se concurrencer pour creer le profil.
+// A single WebView2 environment (thus a single browser process) shared by all web wallpapers:
+// screens start at the same time without competing to create the profile.
 using EnvironmentCallback = std::function<void(HRESULT, ICoreWebView2Environment*)>;
 struct SharedEnvironment {
     ComPtr<ICoreWebView2Environment> environment;
@@ -229,7 +229,7 @@ WebBackend::~WebBackend() {
     webview_.Reset();
     controller_.Reset();
     environment_.Reset();
-    // Dernier fond web detruit : on libere l'environnement (et le processus navigateur) avant la fin de COM.
+    // Last web wallpaper destroyed: release the environment (and the browser process) before COM ends.
     if (registered_ && --Shared().liveBackends == 0) {
         Shared().environment.Reset();
     }
@@ -238,7 +238,7 @@ WebBackend::~WebBackend() {
 void WebBackend::Fail(const std::wstring& message) {
     failed_ = true;
     error_ = message;
-    log::Error(L"Fond web : {}", message);
+    log::Error(L"Web wallpaper: {}", message);
 }
 
 bool WebBackend::Initialize(const BackendInitContext& context, std::wstring& error) {
@@ -248,11 +248,11 @@ bool WebBackend::Initialize(const BackendInitContext& context, std::wstring& err
     volume_ = context.volume;
     muted_ = context.muted;
     if (!parent_) {
-        error = L"aucune fenetre hote pour WebView2";
+        error = L"no host window for WebView2";
         return false;
     }
     if (!RuntimeAvailable()) {
-        error = L"runtime Microsoft Edge WebView2 introuvable";
+        error = L"Microsoft Edge WebView2 runtime not found";
         return false;
     }
     LoadProperties();
@@ -268,12 +268,12 @@ bool WebBackend::Initialize(const BackendInitContext& context, std::wstring& err
             OnEnvironmentCreated(result, environment);
         }
     });
-    return true;  // la suite est asynchrone (messages de la boucle principale)
+    return true;  // the rest is asynchronous (messages of the main loop)
 }
 
 HRESULT WebBackend::OnEnvironmentCreated(HRESULT result, ICoreWebView2Environment* environment) {
     if (FAILED(result) || !environment) {
-        Fail(L"creation de l'environnement WebView2 : " + HResultToString(result));
+        Fail(L"creating the WebView2 environment: " + HResultToString(result));
         return S_OK;
     }
     environment_ = environment;
@@ -285,14 +285,14 @@ HRESULT WebBackend::OnEnvironmentCreated(HRESULT result, ICoreWebView2Environmen
                      })
                      .Get());
     if (FAILED(hr)) {
-        Fail(L"creation du controleur WebView2 : " + HResultToString(hr));
+        Fail(L"creating the WebView2 controller: " + HResultToString(hr));
     }
     return S_OK;
 }
 
 HRESULT WebBackend::OnControllerCreated(HRESULT result, ICoreWebView2Controller* controller) {
     if (FAILED(result) || !controller) {
-        Fail(L"creation du controleur WebView2 : " + HResultToString(result));
+        Fail(L"creating the WebView2 controller: " + HResultToString(result));
         return S_OK;
     }
     controller_ = controller;
@@ -316,23 +316,23 @@ HRESULT WebBackend::OnControllerCreated(HRESULT result, ICoreWebView2Controller*
         }
         ComPtr<ICoreWebView2Settings8> settings8;
         if (SUCCEEDED(settings.As(&settings8))) {
-            settings8->put_IsReputationCheckingRequired(FALSE);  // pas de SmartScreen (requete reseau)
+            settings8->put_IsReputationCheckingRequired(FALSE);  // no SmartScreen (network request)
         }
     }
 
     ComPtr<ICoreWebView2_3> webview3;
     if (!webview_ || FAILED(webview_.As(&webview3))) {
-        Fail(L"runtime WebView2 trop ancien (ICoreWebView2_3 indisponible)");
+        Fail(L"WebView2 runtime too old (ICoreWebView2_3 unavailable)");
         return S_OK;
     }
     if (const HRESULT mapped = webview3->SetVirtualHostNameToFolderMapping(
             kVirtualHost, folder_.c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
         FAILED(mapped)) {
-        Fail(std::format(L"mappage du dossier local {} impossible : {}", folder_.wstring(), HResultToString(mapped)));
+        Fail(std::format(L"cannot map the local folder {}: {}", folder_.wstring(), HResultToString(mapped)));
         return S_OK;
     }
 
-    // Pare-feu : seules les ressources du dossier du fond sont servies.
+    // Firewall: only the resources of the wallpaper folder are served.
     EventRegistrationToken token{};
     webview_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
     std::weak_ptr<bool> alive = alive_;
@@ -354,13 +354,13 @@ HRESULT WebBackend::OnControllerCreated(HRESULT result, ICoreWebView2Controller*
                     if (SUCCEEDED(environment_->CreateWebResourceResponse(nullptr, 403, L"Blocked", L"", &response))) {
                         args->put_Response(response.Get());
                     }
-                    log::Warn(L"Fond web : requete externe bloquee ({})", requested.substr(0, 120));
+                    log::Warn(L"Web wallpaper: external request blocked ({})", requested.substr(0, 120));
                 }
                 return S_OK;
             })
             .Get(),
         &token);
-    // Abonnements de la page (wep.on('media' | 'system')) : seule information acceptee en provenance du JS.
+    // Page subscriptions (wep.on('media' | 'system')): the only information accepted from the JS.
     webview_->add_WebMessageReceived(
         Callback<ICoreWebView2WebMessageReceivedEventHandler>(
             [this, alive](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* args) -> HRESULT {
@@ -382,7 +382,7 @@ HRESULT WebBackend::OnControllerCreated(HRESULT result, ICoreWebView2Controller*
         Callback<ICoreWebView2NavigationStartingEventHandler>(
             [this, alive](ICoreWebView2*, ICoreWebView2NavigationStartingEventArgs* args) -> HRESULT {
                 if (!alive.expired()) {
-                    // Nouvelle page : abonnements et envois repartent de zero.
+                    // New page: subscriptions and sends start from scratch.
                     topics_ = 0;
                     sentMediaSerial_ = sentTrackSerial_ = sentStatsSerial_ = sentThemeSerial_ = 0;
                 }
@@ -400,7 +400,7 @@ HRESULT WebBackend::OnControllerCreated(HRESULT result, ICoreWebView2Controller*
     webview_->add_NewWindowRequested(
         Callback<ICoreWebView2NewWindowRequestedEventHandler>(
             [](ICoreWebView2*, ICoreWebView2NewWindowRequestedEventArgs* args) -> HRESULT {
-                args->put_Handled(TRUE);  // aucune fenetre surgissante
+                args->put_Handled(TRUE);  // no popup window
                 return S_OK;
             })
             .Get(),
@@ -416,7 +416,7 @@ HRESULT WebBackend::OnControllerCreated(HRESULT result, ICoreWebView2Controller*
                 if (!success) {
                     COREWEBVIEW2_WEB_ERROR_STATUS status{};
                     args->get_WebErrorStatus(&status);
-                    log::Warn(L"Fond web : chargement incomplet (statut {})", static_cast<int>(status));
+                    log::Warn(L"Web wallpaper: incomplete load (status {})", static_cast<int>(status));
                 }
                 ready_ = true;
                 SendParams();
@@ -434,7 +434,7 @@ HRESULT WebBackend::OnControllerCreated(HRESULT result, ICoreWebView2Controller*
 
     const std::wstring url = std::wstring(kOrigin) + UrlEncodePath(entry_.lexically_relative(folder_));
     webview_->Navigate(url.c_str());
-    log::Info(L"Fond web charge : {}", entry_.wstring());
+    log::Info(L"Web wallpaper loaded: {}", entry_.wstring());
     return S_OK;
 }
 
@@ -524,7 +524,7 @@ void WebBackend::ApplyVisibility() {
     ComPtr<ICoreWebView2_3> webview3;
     if (webview_ && SUCCEEDED(webview_.As(&webview3))) {
         if (paused_) {
-            // Masquee puis suspendue : scripts et rendu geles, memoire reduite (jeu plein ecran...).
+            // Hidden then suspended: scripts and rendering frozen, memory reduced (fullscreen game...).
             webview3->TrySuspend(Callback<ICoreWebView2TrySuspendCompletedHandler>(
                                      [](HRESULT, BOOL) -> HRESULT { return S_OK; })
                                      .Get());
@@ -542,7 +542,7 @@ bool WebBackend::Render(ID3D11RenderTargetView*, const FrameContext& frame) {
     if (!ready_ || !parent_) {
         return false;
     }
-    // Souris (coordonnees CSS) : WebView2 applique la mise a l'echelle DPI de l'ecran.
+    // Mouse (CSS coordinates): WebView2 applies the screen DPI scaling.
     RECT client{};
     GetClientRect(parent_, &client);
     const float dpiScale = static_cast<float>(GetDpiForWindow(parent_)) / 96.0f;
@@ -563,14 +563,14 @@ bool WebBackend::Render(ID3D11RenderTargetView*, const FrameContext& frame) {
     }
     if (frame.audio) {
         const AudioSpectrum& audio = *frame.audio;
-        // Beat : evenement immediat (front montant du compteur), independamment de la cadence du spectre.
+        // Beat: immediate event (rising edge of the counter), independent of the spectrum rate.
         if (lastBeatCount_ != audio.beatCount) {
             if (lastBeatCount_ != UINT32_MAX) {
                 Post(std::format(L"{{\"type\":\"beat\",\"bpm\":{:.1f},\"count\":{}}}", audio.bpm, audio.beatCount));
             }
             lastBeatCount_ = audio.beatCount;
         }
-        // Spectre audio : envoye seulement s'il y a du son (aucun message inutile en silence).
+        // Audio spectrum: only sent when there is sound (no useless message in silence).
         if (audio.level > 0.001f && frame.frameIndex % 2 == 0) {
             std::wstring bands;
             for (size_t i = 0; i < kAudioBandCount; ++i) {
@@ -581,7 +581,7 @@ bool WebBackend::Render(ID3D11RenderTargetView*, const FrameContext& frame) {
                              audio.level, audio.bass, audio.mid, audio.treble, audio.bpm, audio.beat, bands));
         }
     }
-    return false;  // WebView2 compose lui-meme son contenu
+    return false;  // WebView2 composes its content itself
 }
 
 std::vector<ParamDescriptor> WebBackend::Parameters() const {
@@ -629,9 +629,9 @@ bool WebBackend::CapturePreview(const std::filesystem::path& file, uint32_t maxW
         Callback<ICoreWebView2CapturePreviewCompletedHandler>([stream, file, maxWidth](HRESULT result) -> HRESULT {
             std::wstring error;
             if (SUCCEEDED(result) && ResavePng(stream.Get(), file, maxWidth, error)) {
-                log::Info(L"Capture enregistree : {}", file.wstring());
+                log::Info(L"Capture saved: {}", file.wstring());
             } else {
-                log::Error(L"Capture du fond web impossible : {}", error.empty() ? HResultToString(result) : error);
+                log::Error(L"Web wallpaper capture failed: {}", error.empty() ? HResultToString(result) : error);
             }
             return S_OK;
         }).Get());
@@ -661,7 +661,7 @@ void WebBackend::PushSystemData(const SystemSnapshot& snapshot) {
                              {"artist", WideToUtf8(m.artist)}, {"album", WideToUtf8(m.album)},
                              {"app", WideToUtf8(m.app)},       {"playing", m.playing},
                              {"position", m.positionSeconds},  {"duration", m.durationSeconds}};
-        // La pochette (jusqu'a quelques centaines de Ko) n'est envoyee qu'au changement de morceau.
+        // The cover art (up to a few hundred KB) is only sent when the track changes.
         if (m.trackSerial != sentTrackSerial_) {
             sentTrackSerial_ = m.trackSerial;
             media["artwork"] = m.artworkDataUrl;

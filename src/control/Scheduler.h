@@ -8,28 +8,28 @@
 
 namespace lwe {
 
-// Moment et contexte d'evaluation de la planification (fournis par l'application ; logique pure, testee).
+// Moment and context for evaluating the schedule (provided by the application; pure logic, tested).
 struct ScheduleContext {
     int year = 2026;
     int month = 1;
     int day = 1;
-    double minutesOfDay = 0.0;     // heure locale, minutes depuis minuit
-    double utcOffsetHours = 0.0;   // decalage local du jour (ete compris)
-    bool lightTheme = false;       // theme des applications Windows
+    double minutesOfDay = 0.0;     // local time, minutes since midnight
+    double utcOffsetHours = 0.0;   // local offset of the day (daylight saving included)
+    bool lightTheme = false;       // Windows apps theme
 };
 
 struct ScheduleDecision {
-    WallpaperRef wallpaper;   // vide : rien a imposer (aucune plage ne couvre ce moment)
+    WallpaperRef wallpaper;   // empty: nothing to impose (no slot covers this moment)
     std::string reason;       // "plage 07:00-19:00", "jour", "nuit", "theme clair"...
 };
 
-// Fond impose par la planification a ce moment, selon le mode choisi.
+// Wallpaper imposed by the schedule at this moment, according to the chosen mode.
 ScheduleDecision EvaluateSchedule(const ScheduleSettings& schedule, const ScheduleContext& context);
 
-// Plage horaire contenant ce moment (fin exclue ; une plage dont la fin precede le debut passe minuit).
+// Time slot containing this moment (end excluded; a slot whose end precedes its start goes past midnight).
 bool SlotContains(const TimeSlot& slot, double minutesOfDay) noexcept;
 
-// "07:30" ; "24:00" pour la fin de journee.
+// "07:30"; "24:00" for the end of the day.
 std::string FormatMinutes(double minutes);
 
 }  // namespace lwe

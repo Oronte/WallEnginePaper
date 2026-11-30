@@ -33,7 +33,7 @@ std::wstring PrettifyName(const std::filesystem::path& file) {
     return name;
 }
 
-// Metadonnees d'un shader : lignes "// @title ...", "// @description ...", "// @author ..." en tete de fichier.
+// Shader metadata: "// @title ...", "// @description ...", "// @author ..." lines at the top of the file.
 void ReadShaderMetadata(const std::filesystem::path& file, LibraryItem& item) {
     std::ifstream stream(file, std::ios::binary);
     std::string line;
@@ -85,7 +85,7 @@ bool ReadProject(const std::filesystem::path& folder, LibraryItem& item) {
     const std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
     const auto json = nlohmann::json::parse(text, nullptr, false, true);
     if (json.is_discarded() || !json.is_object()) {
-        log::Warn(L"project.json invalide : {}", folder.wstring());
+        log::Warn(L"invalid project.json: {}", folder.wstring());
         return false;
     }
     const auto str = [&](const char* key) -> std::string {
@@ -136,7 +136,7 @@ WallpaperRef LibraryItem::Ref() const {
 
 void Library::Scan(const std::vector<std::filesystem::path>& extraFolders) {
     items_.clear();
-    // Fonds livres avec l'application : un sous-dossier par famille (shaders, web, videos, images...).
+    // Wallpapers shipped with the application: one subfolder per family (shaders, web, videos, images...).
     std::error_code ec;
     for (std::filesystem::directory_iterator it(ResolveAppPath(L"assets"), ec), end; !ec && it != end; it.increment(ec)) {
         if (it->is_directory(ec)) {
@@ -150,7 +150,7 @@ void Library::Scan(const std::vector<std::filesystem::path>& extraFolders) {
     std::sort(items_.begin(), items_.end(), [](const LibraryItem& a, const LibraryItem& b) {
         return ToLower(a.title) < ToLower(b.title);
     });
-    log::Info(L"Bibliotheque : {} fond(s)", items_.size());
+    log::Info(L"Library: {} wallpaper(s)", items_.size());
 }
 
 void Library::ScanFolder(const std::filesystem::path& folder, bool userImported) {
@@ -175,7 +175,7 @@ void Library::ScanFolder(const std::filesystem::path& folder, bool userImported)
         } else if (it->is_regular_file(ec)) {
             const auto type = GuessWallpaperType(path);
             if (!type || (*type == WallpaperType::Scene && IsDepthMapFile(path))) {
-                continue;  // photo_depth.png accompagne photo.jpg : pas un fond a part
+                continue; // photo_depth.png goes with photo.jpg: not a wallpaper of its own
             }
             item.type = *type;
             item.source = path;
@@ -227,18 +227,18 @@ bool Library::Import(const std::filesystem::path& file, std::filesystem::path& i
         }
         LibraryItem item;
         if (!ReadProject(destination, item)) {
-            error = L"project.json invalide ou fichier principal introuvable";
+            error = L"invalid project.json or main file not found";
             return false;
         }
         importedSource = item.source;
         return true;
     }
     if (!GuessWallpaperType(file)) {
-        error = L"type de fichier non reconnu";
+        error = L"unrecognized file type";
         return false;
     }
     if (IsDepthMapFile(file)) {
-        error = L"carte de profondeur : importez l'image correspondante, la carte la suit";
+        error = L"depth map: import the matching image, the map comes with it";
         return false;
     }
     const std::filesystem::path destination = UniqueDestination(destinationRoot, file.filename());
@@ -247,7 +247,7 @@ bool Library::Import(const std::filesystem::path& file, std::filesystem::path& i
         error = Utf8ToWide(ec.message());
         return false;
     }
-    // Carte de profondeur a cote de l'image : copiee aussi, sous le nom attendu par la nouvelle copie.
+    // Depth map next to the image: copied too, under the name expected by the new copy.
     if (const std::filesystem::path depth = FindDepthMap(file); !depth.empty()) {
         const std::wstring suffix = depth.stem().wstring().substr(file.stem().wstring().size());
         std::error_code depthError;
@@ -255,7 +255,7 @@ bool Library::Import(const std::filesystem::path& file, std::filesystem::path& i
                                    std::filesystem::copy_options::overwrite_existing, depthError);
     }
     importedSource = destination;
-    log::Info(L"Importe : {}", destination.wstring());
+    log::Info(L"Imported: {}", destination.wstring());
     return true;
 }
 

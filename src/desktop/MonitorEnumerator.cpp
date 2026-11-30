@@ -16,8 +16,8 @@ struct TargetNames {
     std::wstring friendlyName;
 };
 
-// QueryDisplayConfig donne, pour chaque source GDI (\\.\DISPLAYn), le chemin PnP stable
-// du moniteur et son nom EDID. C'est ce chemin qui sert de cle par ecran dans la config.
+// QueryDisplayConfig gives, for each GDI source (\\.\DISPLAYn), the stable PnP path
+// of the monitor and its EDID name. That path is the per-screen key in the config.
 std::map<std::wstring, TargetNames> QueryTargetNames() {
     std::map<std::wstring, TargetNames> result;
     std::vector<DISPLAYCONFIG_PATH_INFO> paths;
@@ -57,7 +57,7 @@ std::map<std::wstring, TargetNames> QueryTargetNames() {
         if (DisplayConfigGetDeviceInfo(&target.header) != ERROR_SUCCESS) {
             continue;
         }
-        // En mode clone, plusieurs cibles partagent une source : on garde la premiere.
+        // In clone mode, several targets share one source: keep the first.
         result.try_emplace(source.viewGdiDeviceName,
                            TargetNames{target.monitorDevicePath, target.monitorFriendlyDeviceName});
     }
@@ -122,7 +122,7 @@ std::vector<MonitorInfo> EnumerateMonitors() {
         return a.bounds.top < b.bounds.top;
     });
 
-    // Garantit l'unicite des identifiants (deux ecrans sans chemin PnP exploitable).
+    // Guarantees unique identifiers (two screens without a usable PnP path).
     std::set<std::string> seen;
     for (auto& monitor : monitors) {
         std::string candidate = monitor.id;
@@ -138,7 +138,7 @@ MonitorInfo MakeSpanMonitor(const std::vector<MonitorInfo>& monitors) {
     MonitorInfo span;
     span.id = kSpanMonitorId;
     span.gdiName = L"span";
-    span.friendlyName = L"Tous les ecrans";
+    span.friendlyName = L"All screens";
     span.primary = true;
     if (monitors.empty()) {
         return span;

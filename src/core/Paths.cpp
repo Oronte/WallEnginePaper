@@ -54,7 +54,7 @@ std::filesystem::path AppDataDir() {
     std::error_code ec;
     if (!std::filesystem::exists(dir, ec)) {
         std::filesystem::create_directories(dir, ec);
-        // Reprise de la configuration de l'ancien nom du projet.
+        // Takes over the configuration of the project's former name.
         const std::filesystem::path legacy = base / L"LocalWallpaperEngine" / L"config.json";
         if (std::filesystem::exists(legacy, ec)) {
             std::filesystem::copy_file(legacy, dir / L"config.json", std::filesystem::copy_options::skip_existing, ec);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <title>Widgets</title>
@@ -40,13 +40,20 @@
     <div class="date" id="date"></div>
   </div>
   <div class="stats" id="stats"></div>
-  <div class="waiting" id="waiting">En attente des statistiques…</div>
+  <div class="waiting" id="waiting">Waiting for statistics…</div>
 <script>
 (() => {
   const wep = window.wallEnginePaper;
   const settings = { showSeconds: true, h24: true, showGpu: true, showBattery: true };
   const R = 52, C = 2 * Math.PI * R;
   const gauges = {};
+  // Labels in the Windows display language (English by default, French when Windows is in French).
+  const fr = (navigator.language || "").toLowerCase().startsWith("fr");
+  const text = fr ? { cpu: "Processeur", ram: "Mémoire", gpu: "Graphique", battery: "Batterie", charging: "en charge",
+                      gb: "Go", waiting: "En attente des statistiques…" }
+                  : { cpu: "Processor", ram: "Memory", gpu: "Graphics", battery: "Battery", charging: "charging",
+                      gb: "GB", waiting: "Waiting for statistics…" };
+  document.getElementById("waiting").textContent = text.waiting;
 
   function gauge(key, label) {
     const el = document.createElement('div');
@@ -57,10 +64,10 @@
     document.getElementById('stats').appendChild(el);
     gauges[key] = { el, value: el.querySelector('.value'), number: el.querySelector('.number'), detail: el.querySelector('.detail') };
   }
-  gauge('cpu', 'Processeur');
-  gauge('ram', 'Mémoire');
-  gauge('gpu', 'Graphique');
-  gauge('battery', 'Batterie');
+  gauge('cpu', text.cpu);
+  gauge('ram', text.ram);
+  gauge('gpu', text.gpu);
+  gauge('battery', text.battery);
 
   function set(key, percent, detail, visible = true) {
     const g = gauges[key];
@@ -73,8 +80,8 @@
     g.detail.textContent = detail || '';
   }
 
-  // Horloge : mise a jour a chaque seconde, independante des statistiques.
-  const dateFormat = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  // Clock: updated every second, independent of the statistics.
+  const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   function tick() {
     const now = new Date();
     let h = now.getHours();
@@ -90,10 +97,10 @@
   wep.on('system', s => {
     document.getElementById('waiting').style.display = 'none';
     set('cpu', s.cpu);
-    set('ram', s.ram.percent, `${s.ram.used.toFixed(1)} / ${s.ram.total.toFixed(0)} Go`);
-    const vram = s.vram ? `${s.vram.used.toFixed(1)}${s.vram.total ? ' / ' + s.vram.total.toFixed(0) : ''} Go` : '';
+    set('ram', s.ram.percent, `${s.ram.used.toFixed(1)} / ${s.ram.total.toFixed(0)} ${text.gb}`);
+    const vram = s.vram ? `${s.vram.used.toFixed(1)}${s.vram.total ? ' / ' + s.vram.total.toFixed(0) : ''} ${text.gb}` : '';
     set('gpu', s.gpu, vram, settings.showGpu);
-    set('battery', s.battery ? s.battery.percent : null, s.battery && s.battery.charging ? 'en charge' : '', settings.showBattery);
+    set('battery', s.battery ? s.battery.percent : null, s.battery && s.battery.charging ? text.charging : '', settings.showBattery);
   });
   wep.on('theme', t => {
     document.documentElement.classList.toggle('light', !t.dark);

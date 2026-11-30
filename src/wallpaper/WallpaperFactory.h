@@ -7,11 +7,11 @@
 
 namespace lwe {
 
-// Vrai si ce type de fond est pris en charge par cette build.
+// True when this wallpaper type is supported by this build.
 bool IsBackendAvailable(WallpaperType type) noexcept;
 
-// Instancie le backend correspondant au type demande, ou retourne nullptr (avec un message)
-// si ce type n'est pas compile dans cette build.
+// Creates the backend for the requested type, or returns nullptr (with a message)
+// when that type is not compiled into this build.
 std::unique_ptr<IWallpaperBackend> CreateWallpaperBackend(WallpaperType type, std::wstring& error);
 
 }  // namespace lwe

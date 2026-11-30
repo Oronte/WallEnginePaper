@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Orbites</title>
+<title>Orbits</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #05050b; }
   canvas { display: block; width: 100%; height: 100%; }
@@ -12,8 +12,8 @@
 <canvas id="sky"></canvas>
 <script>
 (() => {
-  // Systeme planetaire stylise (Canvas 2D) : orbites en perspective, planetes avec traine, ceinture de
-  // poussiere. Le soleil pulse au beat, les graves accelerent les orbites, la souris incline le plan.
+  // Stylized planetary system (Canvas 2D): orbits in perspective, planets with trails, dust
+  // belt. The sun pulses on the beat, the bass speeds up the orbits, the mouse tilts the plane.
   const wep = window.wallEnginePaper;
   const canvas = document.getElementById('sky');
   const ctx = canvas.getContext('2d');
@@ -56,7 +56,7 @@
     ctx.fillStyle = 'rgba(5, 5, 11, 1)';
     ctx.fillRect(0, 0, w, h);
 
-    // Etoiles fixes, scintillement sur les aigus.
+    // Fixed stars, twinkling with the treble.
     const treble = wep.audioBands.treble || 0;
     for (const s of stars) {
       const tw = 0.4 + 0.6 * Math.abs(Math.sin(now / 1000 * (0.5 + s.s) + s.s * 40)) + treble * 0.5;
@@ -74,7 +74,7 @@
       ctx.ellipse(cx, cy, p.radius * unit, p.radius * unit * tilt, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
-    // Ceinture de poussiere.
+    // Dust belt.
     if (settings.belt) {
       for (const d of belt) {
         const [x, y] = project(d.r, d.a + time * 0.02 * d.s);
@@ -82,7 +82,7 @@
         ctx.fillRect(x, y, d.s * devicePixelRatio, d.s * devicePixelRatio);
       }
     }
-    // Soleil : halo qui pulse au beat.
+    // Sun: glow pulsing on the beat.
     const sunR = unit * (0.03 + 0.008 * beat + 0.006 * bass);
     const haloR = sunR * (3.2 + beat * 1.5);
     const halo = ctx.createRadialGradient(cx, cy, sunR * 0.6, cx, cy, haloR);
@@ -102,7 +102,7 @@
     ctx.arc(cx, cy, sunR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Planetes (de l'arriere vers l'avant pour le recouvrement), avec traine.
+    // Planets (back to front for overlap), with trails.
     const placed = planets.map(p => {
       const a = p.phase + time * Math.PI * 2 / p.period;
       const [x, y] = project(p.radius, a);
@@ -122,7 +122,7 @@
           ctx.stroke();
         }
       }
-      // Eclairage depuis le soleil : face eclairee + ombre.
+      // Lighting from the sun: lit side + shadow.
       const angle = Math.atan2(cy - y, cx - x);
       const grad = ctx.createRadialGradient(x + Math.cos(angle) * p.size * scale * 0.5, y + Math.sin(angle) * p.size * scale * 0.5,
                                             0, x, y, p.size * scale * 1.2);

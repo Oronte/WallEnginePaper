@@ -47,20 +47,20 @@ bool Register() {
         RegSetKeyValueW(HKEY_CURRENT_USER, kRunKey, kProductName, REG_SZ, command.c_str(),
                         static_cast<DWORD>((command.size() + 1) * sizeof(wchar_t)));
     if (status != ERROR_SUCCESS) {
-        log::Error(L"Inscription au demarrage de Windows impossible (erreur {})", status);
+        log::Error(L"Cannot register to start with Windows (error {})", status);
         return false;
     }
-    log::Info(L"Lancement au demarrage de Windows active : {}", command);
+    log::Info(L"Start with Windows enabled: {}", command);
     return true;
 }
 
 bool Unregister() {
     const LSTATUS status = RegDeleteKeyValueW(HKEY_CURRENT_USER, kRunKey, kProductName);
     if (status != ERROR_SUCCESS && status != ERROR_FILE_NOT_FOUND) {
-        log::Error(L"Desinscription du demarrage de Windows impossible (erreur {})", status);
+        log::Error(L"Cannot unregister from Windows startup (error {})", status);
         return false;
     }
-    log::Info(L"Lancement au demarrage de Windows desactive");
+    log::Info(L"Start with Windows disabled");
     return true;
 }
 

@@ -2,10 +2,10 @@
 
 namespace lwe::fileassociation {
 
-// Association des paquets ".wep" a WallEnginePaper pour l'utilisateur courant uniquement
-// (HKCU\Software\Classes : aucun droit administrateur). Double-clic -> "WallEnginePaper.exe --import <fichier>".
+// Associates ".wep" packages with WallEnginePaper for the current user only
+// (HKCU\Software\Classes: no administrator rights). Double-click -> "WallEnginePaper.exe --import <file>".
 bool IsRegistered();
 bool Register();
-void Unregister();  // ne supprime que nos propres cles
+void Unregister(); // only deletes our own keys
 
 }  // namespace lwe::fileassociation

@@ -12,18 +12,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Les dependances (FetchContent, empreintes SHA-256 verifiees) sont gardees entre deux executions.
-      - name: Cache des dependances
+      # Dependencies (FetchContent, SHA-256 hashes verified) are kept between runs.
+      - name: Dependency cache
         uses: actions/cache@v4
         with:
           path: .deps
           key: deps-${{ runner.os }}-${{ hashFiles('cmake/Dependencies.cmake') }}
 
-      # Sans -G : CMake choisit le Visual Studio le plus recent installe sur le runner.
+      # Without -G: CMake picks the newest Visual Studio installed on the runner.
       - name: Configuration
         run: cmake -S . -B build/ci -A x64 "-DFETCHCONTENT_BASE_DIR=${{ github.workspace }}/.deps"
 
-      - name: Compilation
+      - name: Build
         run: cmake --build build/ci --config Release --parallel
 
       - name: Tests

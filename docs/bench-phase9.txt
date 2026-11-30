@@ -1,8 +1,8 @@
-Phase 9 (parallaxe 2.5D) - RTX 3080, 2 ecrans 1080p SDR, 60 FPS, fond « Vallée en relief » (1600x900 + carte 1024x576)
-vallee, mouvement automatique 1.0 (rendu a chaque trame) | 10.1 s, 60.0 FPS, CPU processus 29.4 ms/s (2.94 % d'un coeur)
-vallee, mouvement automatique 1.0, --gpu-timing | 10.0 s, 52.7 FPS (souris en mouvement pendant la mesure), GPU 3D 2.62 %
-vallee immobile, souris immobile | 7.1 s, 10.0 FPS (boucle au repos), CPU processus 28.7 ms/s (2.87 % d'un coeur)
-vallee immobile, autres essais | 37 a 60 FPS : souris en mouvement pendant la mesure (la parallaxe redessine, comme logo.png)
-synthwave.hlsl (meme moment, comparaison) | 10.1 s, 60.0 FPS, CPU processus 60.5 ms/s (6.05 % d'un coeur)
-Notes : sans carte de profondeur, le chemin de rendu des images est inchange. La recherche de relief fait 8 a 64
-lectures de la carte par pixel (ici ~40) : 2,6 % de ce GPU pour deux ecrans 1080p.
+Phase 9 (2.5D parallax) - RTX 3080, 2 screens 1080p SDR, 60 FPS, "Valley in relief" wallpaper (1600x900 + 1024x576 map)
+valley, automatic motion 1.0 (rendered every frame) | 10.1 s, 60.0 FPS, process CPU 29.4 ms/s (2.94 % of a core)
+valley, automatic motion 1.0, --gpu-timing | 10.0 s, 52.7 FPS (mouse moving during the measurement), GPU 3D 2.62 %
+valley still, mouse still | 7.1 s, 10.0 FPS (idle loop), process CPU 28.7 ms/s (2.87 % of a core)
+valley still, other runs | 37 to 60 FPS: mouse moving during the measurement (the parallax redraws, like logo.png)
+synthwave.hlsl (same moment, for comparison) | 10.1 s, 60.0 FPS, process CPU 60.5 ms/s (6.05 % of a core)
+Notes: without a depth map, the image render path is unchanged. The relief search reads the map 8 to 64
+times per pixel (~40 here): 2.6 % of this GPU for two 1080p screens.

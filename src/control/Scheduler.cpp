@@ -9,7 +9,7 @@ bool SlotContains(const TimeSlot& slot, double minutesOfDay) noexcept {
     const double start = static_cast<double>(slot.startMinutes);
     const double end = static_cast<double>(slot.endMinutes);
     if (start == end) {
-        return true;  // plage de 24 h
+        return true;  // 24-hour slot
     }
     if (start < end) {
         return minutesOfDay >= start && minutesOfDay < end;
@@ -33,7 +33,7 @@ ScheduleDecision EvaluateSchedule(const ScheduleSettings& schedule, const Schedu
         for (const auto& slot : schedule.slots) {
             if (!slot.wallpaper.Empty() && SlotContains(slot, context.minutesOfDay)) {
                 decision.wallpaper = slot.wallpaper;
-                decision.reason = "plage " + FormatMinutes(slot.startMinutes) + "-" + FormatMinutes(slot.endMinutes);
+                decision.reason = "time slot " + FormatMinutes(slot.startMinutes) + "-" + FormatMinutes(slot.endMinutes);
                 break;
             }
         }
@@ -54,13 +54,13 @@ ScheduleDecision EvaluateSchedule(const ScheduleSettings& schedule, const Schedu
         }
         }
         decision.wallpaper = day ? schedule.dayWallpaper : schedule.nightWallpaper;
-        decision.reason = day ? "jour" : "nuit";
+        decision.reason = day ? "day" : "night";
         break;
     }
 
     case ScheduleMode::Theme:
         decision.wallpaper = context.lightTheme ? schedule.lightWallpaper : schedule.darkWallpaper;
-        decision.reason = context.lightTheme ? "thème clair" : "thème sombre";
+        decision.reason = context.lightTheme ? "light theme" : "dark theme";
         break;
     }
     return decision;

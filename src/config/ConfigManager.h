@@ -8,8 +8,8 @@
 
 namespace lwe {
 
-// Charge / sauvegarde config.json. Les modifications sont regroupees (MarkDirty) puis ecrites
-// de facon atomique (fichier temporaire + MoveFileEx) au plus une fois par seconde.
+// Loads / saves config.json. Changes are batched (MarkDirty), then written atomically
+// (temporary file + MoveFileEx) at most once per second.
 class ConfigManager {
 public:
     void Load(const std::filesystem::path& file);
@@ -22,7 +22,7 @@ public:
     const AppConfig& Data() const noexcept { return data_; }
     const std::filesystem::path& FilePath() const noexcept { return file_; }
 
-    // Reference persistante -> description complete (chemin absolu + reglages enregistres).
+    // Persistent reference -> full description (absolute path + saved settings).
     WallpaperDesc Resolve(const WallpaperRef& ref) const;
     void SetWallpaperParam(const WallpaperRef& ref, const std::string& name, const ParamValue& value);
     void ResetWallpaperParams(const WallpaperRef& ref);

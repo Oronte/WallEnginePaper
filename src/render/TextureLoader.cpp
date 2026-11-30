@@ -152,7 +152,7 @@ bool LoadGrayscalePixels(const std::filesystem::path& file, uint32_t maxDimensio
             h = sh;
         }
     }
-    // 16 bits de gris : les cartes de profondeur 16 bits (PNG) gardent leur precision.
+    // 16-bit gray: 16-bit depth maps (PNG) keep their precision.
     ComPtr<IWICFormatConverter> converter;
     if (FAILED(factory->CreateFormatConverter(&converter)) ||
         FAILED(converter->Initialize(source.Get(), GUID_WICPixelFormat16bppGray, WICBitmapDitherTypeNone, nullptr, 0.0,

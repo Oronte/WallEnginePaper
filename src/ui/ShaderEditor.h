@@ -18,10 +18,10 @@ namespace lwe {
 class IAppServices;
 class ShaderBackend;
 
-// Onglet "Editeur" : edition d'un shader HLSL avec coloration minimale, numeros de ligne, erreurs de
-// compilation a la ligne concernee, apercu en direct (compile 0,35 s apres la derniere frappe), sauvegarde
-// et application comme fond. Le fichier est surveille : une modification faite dans un autre editeur est
-// rechargee (ou signalee si le texte ouvert a des modifications non enregistrees).
+// "Editor" tab: editing an HLSL shader with minimal highlighting, line numbers, compile errors on the
+// offending line, live preview (compiled 0.35 s after the last keystroke), saving
+// and applying as a wallpaper. The file is watched: a change made in another editor is
+// reloaded (or reported when the open text has unsaved changes).
 class ShaderEditor {
 public:
     ShaderEditor(IAppServices& services, HWND owner);
@@ -33,7 +33,7 @@ public:
     bool Open(const std::filesystem::path& file);
     void NewShader();
 
-    // Message court a afficher par l'interface (toast), vide si rien.
+    // Short message for the UI to show (toast), empty when none.
     std::string TakeNotice();
 
 private:
@@ -52,8 +52,8 @@ private:
     HWND owner_;
 
     std::string text_;
-    std::filesystem::path path_;      // vide : nouveau shader pas encore enregistre
-    std::string title_ = "Nouveau shader";
+    std::filesystem::path path_;      // empty: new shader not saved yet
+    std::string title_ = "New shader";
     bool dirty_ = false;
     bool needsCompile_ = true;
     double sinceEdit_ = 0.0;
@@ -68,12 +68,12 @@ private:
     AudioSpectrum audio_;
 
     FileWatcher watcher_;
-    bool changedOnDisk_ = false;  // modifie ailleurs alors que le texte ouvert n'est pas enregistre
+    bool changedOnDisk_ = false;  // changed elsewhere while the open text is not saved
 
-    // Etat de la zone de texte (rappels ImGui).
-    int cursor_ = 0;              // position du curseur (octets)
+    // Text area state (ImGui callbacks).
+    int cursor_ = 0;              // cursor position (bytes)
     int lastCursor_ = -1;
-    int pendingCursor_ = -1;      // saut demande (clic sur une erreur)
+    int pendingCursor_ = -1;      // requested jump (click on an error)
     bool focusRequest_ = false;
     bool active_ = false;
 

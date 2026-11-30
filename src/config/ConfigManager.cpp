@@ -33,7 +33,7 @@ void ConfigManager::Load(const std::filesystem::path& file) {
 
     std::error_code ec;
     if (!std::filesystem::exists(file_, ec)) {
-        log::Info(L"Aucune configuration trouvee : creation de {}", file_.wstring());
+        log::Info(L"No configuration found: creating {}", file_.wstring());
         Save();
         return;
     }
@@ -44,13 +44,13 @@ void ConfigManager::Load(const std::filesystem::path& file) {
         std::filesystem::path backup = file_;
         backup += L".corrupt";
         std::filesystem::copy_file(file_, backup, std::filesystem::copy_options::overwrite_existing, ec);
-        log::Error(L"Configuration illisible ({}) : sauvegardee dans {} et remplacee par les valeurs par defaut",
+        log::Error(L"Unreadable configuration ({}): saved to {} and replaced by the defaults",
                    Utf8ToWide(error), backup.wstring());
         data_ = AppConfig{};
         Save();
         return;
     }
-    log::Info(L"Configuration chargee : {}", file_.wstring());
+    log::Info(L"Configuration loaded: {}", file_.wstring());
 }
 
 bool ConfigManager::Save() {
@@ -65,17 +65,17 @@ bool ConfigManager::Save() {
     {
         std::ofstream stream(temp, std::ios::binary | std::ios::trunc);
         if (!stream) {
-            log::Error(L"Ecriture impossible : {}", temp.wstring());
+            log::Error(L"Cannot write: {}", temp.wstring());
             return false;
         }
         stream.write(text.data(), static_cast<std::streamsize>(text.size()));
         if (!stream) {
-            log::Error(L"Ecriture incomplete : {}", temp.wstring());
+            log::Error(L"Incomplete write: {}", temp.wstring());
             return false;
         }
     }
     if (!MoveFileExW(temp.c_str(), file_.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        log::Error(L"Remplacement de {} impossible (erreur {})", file_.wstring(), GetLastError());
+        log::Error(L"Cannot replace {} (error {})", file_.wstring(), GetLastError());
         return false;
     }
     dirty_ = false;

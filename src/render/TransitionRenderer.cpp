@@ -71,7 +71,7 @@ float4 main(float4 position : SV_Position) : SV_Target
     if (type < 0.5)  // Fondu
         return lerp(from, to, eased);
 
-    if (type < 1.5)  // Dissolve : bruit fractal, liseré lumineux sur le front
+    if (type < 1.5)  // Dissolve: fractal noise, glowing rim on the front
     {
         float n = Fbm(float2(uv.x * aspect, uv.y) * 5.0 + seed * 91.7);
         float edge = 0.08;
@@ -81,19 +81,19 @@ float4 main(float4 position : SV_Position) : SV_Target
         return lerp(from, to, mask) + glow * float4(1.0, 0.9, 0.75, 0.0);
     }
 
-    if (type < 2.5)  // Balayage : direction tiree au hasard, bord adouci
+    if (type < 2.5)  // Wipe: random direction, soft edge
     {
         float angle = seed * 6.2831853;
         float2 dir = float2(cos(angle), sin(angle));
         float2 centered = (uv - 0.5) * float2(aspect, 1.0);
         float extent = 0.5 * (abs(dir.x) * aspect + abs(dir.y));
-        float d = dot(centered, dir) / extent * 0.5 + 0.5;  // 0 -> 1 le long du balayage
+        float d = dot(centered, dir) / extent * 0.5 + 0.5; // 0 -> 1 along the wipe
         float softness = 0.06;
         float mask = smoothstep(d - softness, d + softness, eased * (1.0 + 2.0 * softness) - softness);
         return lerp(from, to, mask);
     }
 
-    // Zoom-fondu : l'ancien fond avance vers l'ecran, le nouveau arrive de plus loin
+    // Zoom-fade: the old wallpaper moves toward the screen, the new one comes from further away
     float4 zoomedFrom = SampleZoomed(gFrom, uv, 1.0 + 0.25 * eased);
     float4 zoomedTo = SampleZoomed(gTo, uv, 0.85 + 0.15 * eased);
     return lerp(zoomedFrom, zoomedTo, eased);
@@ -109,7 +109,7 @@ struct TransitionConstants {
 };
 static_assert(sizeof(TransitionConstants) % 16 == 0);
 
-// Bytecode partage par toutes les surfaces (et tous les devices successifs).
+// Bytecode shared by every surface (and every successive device).
 ComPtr<ID3DBlob> TransitionBytecode(std::string& diagnostics) {
     static ComPtr<ID3DBlob> blob;
     if (!blob) {
@@ -125,7 +125,7 @@ bool TransitionRenderer::Initialize(RenderDevice& device, std::wstring& error) {
     std::string diagnostics;
     const ComPtr<ID3DBlob> code = TransitionBytecode(diagnostics);
     if (!code) {
-        error = L"shader de transition : " + Utf8ToWide(diagnostics);
+        error = L"transition shader: " + Utf8ToWide(diagnostics);
         return false;
     }
     HRESULT hr = device.Device()->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &shader_);
@@ -145,7 +145,7 @@ bool TransitionRenderer::Initialize(RenderDevice& device, std::wstring& error) {
         hr = device.Device()->CreateSamplerState(&sampler, &sampler_);
     }
     if (FAILED(hr)) {
-        error = L"ressources de transition : " + HResultToString(hr);
+        error = L"transition resources: " + HResultToString(hr);
         return false;
     }
     return true;
@@ -184,7 +184,7 @@ void TransitionRenderer::Draw(ID3D11RenderTargetView* target, ID3D11ShaderResour
     context->PSSetSamplers(0, 1, &sampler);
     context->PSSetConstantBuffers(0, 1, &buffer);
     context->Draw(3, 0);
-    // Les textures redeviennent des cibles de rendu a l'image suivante : on les delie tout de suite.
+    // The textures become render targets again on the next frame: unbind them right away.
     ID3D11ShaderResourceView* none[2] = {nullptr, nullptr};
     context->PSSetShaderResources(0, 2, none);
 }

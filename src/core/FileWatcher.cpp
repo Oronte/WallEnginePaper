@@ -64,12 +64,12 @@ std::vector<std::filesystem::path> FileWatcher::Poll() {
     DWORD bytes = 0;
     if (!GetOverlappedResult(directory_.get(), &overlapped_, &bytes, FALSE)) {
         if (GetLastError() != ERROR_IO_INCOMPLETE) {
-            Issue();  // erreur (dossier supprime ?) : on retente
+            Issue();  // error (folder deleted?): try again
         }
         return changed;
     }
     if (bytes == 0) {
-        // Debordement du tampon : on ne sait pas quoi ; signale le dossier entier.
+        // Buffer overflow: unknown changes; report the whole folder.
         changed.emplace_back();
     } else {
         const auto* base = reinterpret_cast<const std::byte*>(buffer_.get());

@@ -11,50 +11,50 @@
 
 namespace lwe {
 
-// Transforme un flux audio mono en spectre de 64 bandes (jusqu'a 16 kHz), normalise en decibels, avec
-// une attaque rapide et un relachement lent (rendu visuel agreable, sans scintillement).
-// FFT radix-2 de 2048 echantillons, fenetre de Hann, nouvelle analyse tous les 512 echantillons
-// (~94 analyses par seconde a 48 kHz).
-// Repartition : logarithmique au-dessus d'environ 1 kHz ; en dessous, la resolution de la FFT (23,4 Hz
-// par bin a 48 kHz) ne permet pas 34 bandes distinctes, chaque bande couvre alors un bin (pas de barres
-// dupliquees). Les graves (environ 20 a 260 Hz) occupent les bandes 0 a 9.
+// Turns a mono audio stream into a 64-band spectrum (up to 16 kHz), normalized in decibels, with a fast
+// attack and a slow release (pleasant visuals, no flicker).
+// Radix-2 FFT of 2048 samples, Hann window, a new analysis every 512 samples
+// (~94 analyses per second at 48 kHz).
+// Layout: logarithmic above about 1 kHz; below, the FFT resolution (23.4 Hz per bin at 48 kHz) does not
+// allow 34 distinct bands, so each band covers one bin (no duplicated bars).
+// The bass (about 20 to 260 Hz) uses bands 0 to 9.
 //
-// Analyse rythmique : niveaux graves / mediums / aigus (attaque et relachement en millisecondes), flux
-// spectral (nouveaute) transmis a BeatDetector pour les beats et le tempo.
+// Rhythm analysis: bass / mid / treble levels (attack and release in milliseconds), spectral flux
+// (novelty) passed to BeatDetector for beats and tempo.
 class SpectrumAnalyzer {
 public:
     static constexpr size_t kFftSize = 2048;
     static constexpr size_t kHop = 512;
 
-    // Limites des zones de frequences (Hz).
+    // Frequency zone limits (Hz).
     static constexpr float kBassMaxHz = 250.0f;
     static constexpr float kMidMaxHz = 4000.0f;
 
     explicit SpectrumAnalyzer(uint32_t sampleRate);
 
-    // Ajoute des echantillons mono ; retourne true si une nouvelle analyse a ete produite.
+    // Adds mono samples; returns true when a new analysis was produced.
     bool Push(const float* samples, size_t count);
-    // Aucune donnee (rien ne joue) pendant `seconds` : le spectre retombe doucement vers zero.
+    // No data (nothing playing) for `seconds`: the spectrum gently falls back to zero.
     void Decay(float factor, float seconds = 0.01f);
 
     const AudioSpectrum& Spectrum() const noexcept { return spectrum_; }
     const BeatDetector& Beats() const noexcept { return beat_; }
 
-    // Plage de frequences (Hz) couverte par une bande.
+    // Frequency range (Hz) covered by a band.
     float BandLowFrequency(size_t band) const noexcept;
     float BandHighFrequency(size_t band) const noexcept;
 
-    // Gain automatique : une source calme (musique classique, volume applicatif bas) est remontee
-    // jusqu'a +18 dB pour occuper la meme plage visuelle qu'un morceau masterise fort. Jamais d'attenuation ;
-    // le gain est gele pendant les silences (pas d'explosion a la reprise).
+    // Auto gain: a quiet source (classical music, low application volume) is raised by up to +18 dB to fill
+    // the same visual range as a loud mastered track. Never attenuates; the gain is frozen during silences
+    // (no burst when the sound resumes).
     void SetAutoGain(bool enabled) noexcept { autoGain_ = enabled; }
     float GainDb() const noexcept { return autoGain_ ? gainDb_ : 0.0f; }
 
-    // Lissage des niveaux graves / mediums / aigus : constantes de temps de montee et de descente.
+    // Smoothing of the bass / mid / treble levels: rise and fall time constants.
     void SetSmoothing(float attackMs, float releaseMs) noexcept;
     void SetBeatSensitivity(float sensitivity) noexcept { beat_.SetSensitivity(sensitivity); }
 
-    // Duree d'une analyse (secondes) : kHop / frequence d'echantillonnage.
+    // Duration of one analysis (seconds): kHop / sample rate.
     float HopSeconds() const noexcept { return hopSeconds_; }
 
 private:
@@ -65,7 +65,7 @@ private:
 
     uint32_t sampleRate_;
     float hopSeconds_;
-    std::vector<float> history_;  // tampon circulaire des derniers kFftSize echantillons
+    std::vector<float> history_;  // ring buffer of the last kFftSize samples
     size_t writePos_ = 0;
     size_t sinceAnalysis_ = 0;
     double blockEnergy_ = 0.0;
@@ -74,12 +74,12 @@ private:
     std::vector<float> window_;
     std::vector<std::complex<float>> twiddles_;
     std::vector<std::complex<float>> work_;
-    std::array<size_t, kAudioBandCount + 1> bandEdges_{};  // indices de bins
+    std::array<size_t, kAudioBandCount + 1> bandEdges_{};  // bin indices
     std::array<float, kAudioBandCount> bandTilt_{};       // compensation +3 dB/octave
     std::array<uint8_t, kAudioBandCount> bandZone_{};     // 0 graves, 1 mediums, 2 aigus
     AudioSpectrum spectrum_;
 
-    // Flux spectral : spectre logarithmique precedent, zone de chaque bin.
+    // Spectral flux: previous log spectrum, zone of each bin.
     std::vector<float> previousLog_;
     std::vector<uint8_t> binZone_;
     size_t maxBin_ = 0;
@@ -90,7 +90,7 @@ private:
     BeatDetector beat_;
 
     bool autoGain_ = true;
-    float envelopeDb_;  // enveloppe lente du niveau RMS (dBFS), initialisee sur la cible
+    float envelopeDb_;  // slow envelope of the RMS level (dBFS), initialized to the target
     float gainDb_ = 0.0f;
 };
 

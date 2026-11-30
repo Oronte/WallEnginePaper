@@ -32,7 +32,7 @@ bool ClientAreaAnimationsEnabled() {
 }
 
 std::array<float, 4> AccentColor() {
-    // AccentColor (DWM) : 0xAABBGGRR ; repli sur la couleur de colorisation (0xAARRGGBB).
+    // AccentColor (DWM): 0xAABBGGRR; falls back to the colorization color (0xAARRGGBB).
     DWORD abgr = 0;
     if (ReadDword(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", abgr)) {
         return {static_cast<float>(abgr & 0xFF) / 255.0f, static_cast<float>((abgr >> 8) & 0xFF) / 255.0f,

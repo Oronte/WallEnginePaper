@@ -23,8 +23,8 @@ cbuffer FxConstants : register(b0)
     float2 resolution;
     float  time;
     float  strength;
-    float4 params;          // propre a la passe (direction du flou en texels...)
-    float4 mouse;           // xy pixels (haut gauche), inside, reaction a la souris
+    float4 params; // specific to the pass (blur direction in texels...)
+    float4 mouse; // xy pixels (top left), inside, mouse reaction
     float  bass;
     float  beat;
     float  overlayType;
@@ -62,7 +62,7 @@ float Noise(float2 p)
 }
 
 float2 Uv(float4 position) { return position.xy / resolution; }
-float Scale() { return resolution.y / 1080.0; }   // tailles definies pour 1080p
+float Scale() { return resolution.y / 1080.0; }   // sizes defined for 1080p
 
 // --- Post-effets ----------------------------------------------------------------------------------
 
@@ -76,7 +76,7 @@ float4 PsChromatic(float4 position : SV_Position) : SV_Target
     return float4(r, g, b, 1.0);
 }
 
-// Flou gaussien separable (9 echantillons via filtrage bilineaire) ; params.xy = pas en uv.
+// Separable Gaussian blur (9 taps through bilinear filtering); params.xy = step in uv.
 float4 PsBlur(float4 position : SV_Position) : SV_Target
 {
     float2 uv = Uv(position);
@@ -121,7 +121,7 @@ float4 PsGrain(float4 position : SV_Position) : SV_Target
     float2 cell = floor(position.xy / max(1.0, Scale()));
     float n = Hash(cell + frac(time * 7.13) * 917.0) - 0.5;
     float luma = dot(c, float3(0.299, 0.587, 0.114));
-    // Grain plus visible dans les tons moyens, comme un film.
+    // Grain more visible in the midtones, like film.
     float amount = strength * 0.16 * (0.4 + 0.6 * (1.0 - abs(luma * 2.0 - 1.0)));
     return float4(saturate(c + n * amount), 1.0);
 }
@@ -141,13 +141,13 @@ float4 PsScanlines(float4 position : SV_Position) : SV_Target
 
 // --- Passe finale : ondulations, particules, trainee -----------------------------------------------
 
-// Pluie sur vitre. Cellules carrees ; chaque cellule porte au plus une goutte qui ne deborde jamais (pas de
-// coutures). Renvoie (normale xy de la goutte, masque, bord) : la goutte agit comme une lentille.
+// Rain on glass. Square cells; each cell holds at most one drop that never overflows (no
+// seams). Returns (drop normal xy, mask, rim): the drop acts as a lens.
 float4 RainLayer(float2 uv, float aspect, float density, float t, float seed, float minRadius)
 {
     float2 p = float2(uv.x * aspect, uv.y) * density;
     float column = floor(p.x);
-    // Chaque colonne glisse a sa propre vitesse : les gouttes semblent couler sur la vitre.
+    // Each column slides at its own speed: the drops seem to run down the glass.
     p.y -= t * (0.25 + 0.75 * Hash(float2(column, seed))) + Hash(float2(column, seed + 3.0)) * 9.0;
     float2 cell = floor(p);
     float2 f = frac(p) - 0.5;
@@ -184,7 +184,7 @@ float Snow(float2 uv, float aspect, float audio, float2 mouseUv, float mouseInfl
         float2 q = q0;
         q.y -= time * (0.03 + 0.025 * depth);
         q.x += sin(time * 0.4 + q.y * 2.0 + layer) * 0.02 * depth;
-        // La souris ecarte les flocons.
+        // The mouse pushes the snowflakes away.
         float2 away = q0 - m;
         q += normalize(away + 1e-5) * exp(-dot(away, away) / 0.015) * 0.06 * mouseInfluence;
         float2 g = q * scale;
@@ -208,7 +208,7 @@ float3 Fireflies(float2 uv, float aspect, float audio, float2 mouseUv, float mou
         float2 pos = float2(0.5 * aspect + 0.48 * aspect * sin(time * (0.05 + 0.03 * Hash(float2(s, 1))) + s),
                             0.55 + 0.4 * sin(time * (0.07 + 0.04 * Hash(float2(s, 2))) + s * 1.7));
         pos += 0.04 * float2(Noise(float2(time * 0.3, s)), Noise(float2(s, time * 0.3))) - 0.02;
-        pos = lerp(pos, m, 0.18 * mouseInfluence * exp(-length(pos - m) * 3.0));   // attirees par le curseur
+        pos = lerp(pos, m, 0.18 * mouseInfluence * exp(-length(pos - m) * 3.0)); // attracted by the cursor
         float d = length(p - pos);
         float pulse = 0.5 + 0.5 * sin(time * (1.5 + Hash(float2(s, 3))) + s * 4.0);
         pulse = saturate(pulse + audio * 0.8);
@@ -225,7 +225,7 @@ float3 Dust(float2 uv, float aspect, float audio, float2 mouseUv, float mouseInf
     float2 away = p - m;
     float swirl = exp(-dot(away, away) / 0.02) * mouseInfluence;
     p += float2(-away.y, away.x) * swirl * 0.3;
-    // Rayons de lumiere diagonaux qui revelent la poussiere.
+    // Diagonal light beams revealing the dust.
     float beam = smoothstep(0.35, 0.95, Noise(float2((uv.x + uv.y * 0.6) * 2.5, time * 0.04)));
     float acc = 0.0;
     [unroll] for (int layer = 0; layer < 3; ++layer)
@@ -260,7 +260,7 @@ float4 PsFinal(float4 position : SV_Position) : SV_Target
     float2 mouseUv = mouse.xy / resolution;
     float mouseInfluence = mouse.z * mouse.w;
 
-    // Ondulations : deplacement radial de l'image autour de chaque clic.
+    // Ripples: radial displacement of the image around each click.
     float2 offset = 0;
     float shade = 0;
     for (int i = 0; i < (int)rippleCount; ++i)
@@ -282,7 +282,7 @@ float4 PsFinal(float4 position : SV_Position) : SV_Target
     {
         float wipe = 1.0 - mouseInfluence * smoothstep(0.12, 0.05, length((uv - mouseUv) * float2(aspect, 1.0)));
         rain = Rain(uv, aspect, audio, wipe) * overlayIntensity;
-        offset += rain.xy * 26.0 * scale;   // la goutte agit comme une lentille
+        offset += rain.xy * 26.0 * scale; // the drop acts as a lens
     }
 
     float3 color = gSource.Sample(gSampler, uv + offset / resolution).rgb + shade;
@@ -305,7 +305,7 @@ float4 PsFinal(float4 position : SV_Position) : SV_Target
         color += Dust(uv, aspect, audio, mouseUv, mouseInfluence) * overlayIntensity;
     }
 
-    // Trainee : lueur le long des derniers points du curseur, plus fine et plus pale avec l'age.
+    // Trail: glow along the last cursor points, thinner and paler with age.
     float glow = 0;
     for (int j = 0; j + 1 < (int)trailCount; ++j)
     {
@@ -344,7 +344,7 @@ struct FxConstants {
 static_assert(sizeof(FxConstants) % 16 == 0);
 static_assert(RippleSet::kMaxRipples <= 8 && CursorTrail::kMaxPoints <= 24);
 
-// Bytecode compile une seule fois pour toute l'application.
+// Bytecode compiled once for the whole application.
 const std::array<ComPtr<ID3DBlob>, 8>& EffectBytecode(std::string& diagnostics) {
     static std::array<ComPtr<ID3DBlob>, 8> blobs;
     static bool compiled = false;
@@ -371,7 +371,7 @@ bool EffectsRenderer::Prepare(RenderDevice& device, uint32_t width, uint32_t hei
         for (size_t i = 0; i < kPassCount; ++i) {
             if (!blobs[i] || FAILED(device.Device()->CreatePixelShader(blobs[i]->GetBufferPointer(),
                                                                        blobs[i]->GetBufferSize(), nullptr, &shaders_[i]))) {
-                error = L"shaders d'effets : " + Utf8ToWide(diagnostics);
+                error = L"effect shaders: " + Utf8ToWide(diagnostics);
                 return false;
             }
         }
@@ -386,7 +386,7 @@ bool EffectsRenderer::Prepare(RenderDevice& device, uint32_t width, uint32_t hei
         sampler.MaxLOD = D3D11_FLOAT32_MAX;
         if (FAILED(device.Device()->CreateBuffer(&desc, nullptr, &constants_)) ||
             FAILED(device.Device()->CreateSamplerState(&sampler, &sampler_))) {
-            error = L"ressources des effets indisponibles";
+            error = L"effect resources unavailable";
             return false;
         }
     }
@@ -401,7 +401,7 @@ bool EffectsRenderer::Prepare(RenderDevice& device, uint32_t width, uint32_t hei
             !half_[0].Create(device.Device(), halfWidth, halfHeight) ||
             !half_[1].Create(device.Device(), halfWidth, halfHeight)) {
             Release();
-            error = L"textures des effets : memoire video insuffisante";
+            error = L"effect textures: not enough video memory";
             return false;
         }
         const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
@@ -470,7 +470,7 @@ void EffectsRenderer::Draw(Pass pass, ID3D11RenderTargetView* target, uint32_t w
     ID3D11ShaderResourceView* views[2] = {source, extra};
     ID3D11Buffer* buffer = constants_.Get();
     ID3D11SamplerState* sampler = sampler_.Get();
-    // Delier d'abord les entrees : la cible de cette passe peut etre l'entree de la precedente.
+    // Unbind the inputs first: the target of this pass may be the input of the previous one.
     ID3D11ShaderResourceView* none[2] = {nullptr, nullptr};
     context->PSSetShaderResources(0, 2, none);
     context->OMSetRenderTargets(1, &target, nullptr);
@@ -495,17 +495,17 @@ void EffectsRenderer::Apply(ID3D11RenderTargetView* output, const EffectSettings
     trailColor_ = {settings.trailColor[0], settings.trailColor[1], settings.trailColor[2], 1.0f};
     const std::array<float, 4> noParams{};
 
-    // `current` contient l'image a traiter : la base (0) puis les textures 1 et 2 en alternance.
+    // `current` holds the image to process: the base (0), then textures 1 and 2 alternately.
     size_t current = 0;
     const auto next = [&]() -> size_t { return current == 1 ? 2 : 1; };
     for (const EffectId effect : settings.order) {
         const float strength = settings.Strength(effect);
         if (strength <= 0.0f) {
-            continue;  // effet desactive : aucune passe
+            continue; // effect off: no pass
         }
         switch (effect) {
         case EffectId::Blur: {
-            // Rayon proportionnel a la hauteur (meme rendu en 1080p et en 4K).
+            // Radius proportional to the height (same look in 1080p and 4K).
             const float radius = strength * 4.0f * static_cast<float>(height_) / 1080.0f;
             Draw(kBlur, scene_[next()].rtv.Get(), width_, height_, scene_[current].srv.Get(), nullptr, strength,
                  {radius / static_cast<float>(width_), 0.0f, 0.0f, 0.0f});
@@ -543,7 +543,7 @@ void EffectsRenderer::Apply(ID3D11RenderTargetView* output, const EffectSettings
         }
         }
     }
-    // Passe finale (ondulations, particules, trainee ; simple copie si rien de tout cela) vers la swap chain.
+    // Final pass (ripples, particles, trail; plain copy when none of these) into the swap chain.
     Draw(kFinal, output, width_, height_, scene_[current].srv.Get(), nullptr, 1.0f, noParams);
     settings_ = nullptr;
     frame_ = nullptr;

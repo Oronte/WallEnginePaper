@@ -9,6 +9,7 @@
 #include <nlohmann/json.hpp>
 
 #include "core/StringUtil.h"
+#include "i18n/I18n.h"
 
 namespace lwe {
 namespace {
@@ -41,7 +42,7 @@ void ReadValue(const json& object, const char* key, T& out) {
     try {
         out = it->template get<T>();
     } catch (const json::exception&) {
-        // Type inattendu : on conserve la valeur par defaut plutot que de rejeter tout le fichier.
+        // Unexpected type: keep the default value rather than rejecting the whole file.
     }
 }
 
@@ -176,18 +177,18 @@ constexpr const char* kHotkeyActionNames[kHotkeyActionCount] = {"next", "previou
 struct KeyName {
     uint32_t key;
     const char* name;     // JSON
-    const char* display;  // interface
+    const char* display;  // user interface (translated)
 };
 
 constexpr KeyName kNamedKeys[] = {
-    {0x25, "Left", "Flèche gauche"},  {0x26, "Up", "Flèche haut"},     {0x27, "Right", "Flèche droite"},
-    {0x28, "Down", "Flèche bas"},     {0x24, "Home", "Origine"},       {0x23, "End", "Fin"},
-    {0x21, "PageUp", "Page préc."},   {0x22, "PageDown", "Page suiv."}, {0x2D, "Insert", "Inser"},
-    {0x2E, "Delete", "Suppr"},        {0x20, "Space", "Espace"},        {0x13, "Pause", "Pause"},
+    {0x25, "Left", "Left arrow"},     {0x26, "Up", "Up arrow"},         {0x27, "Right", "Right arrow"},
+    {0x28, "Down", "Down arrow"},     {0x24, "Home", "Home"},           {0x23, "End", "End"},
+    {0x21, "PageUp", "Page Up"},      {0x22, "PageDown", "Page Down"},  {0x2D, "Insert", "Insert"},
+    {0x2E, "Delete", "Delete"},       {0x20, "Space", "Space"},         {0x13, "Pause", "Pause"},
     {0x6A, "NumMultiply", "Num *"},   {0x6B, "NumAdd", "Num +"},        {0x6D, "NumSubtract", "Num -"},
-    {0x6E, "NumDecimal", "Num ."},    {0x6F, "NumDivide", "Num /"},     {0xAD, "VolumeMute", "Muet (clavier)"},
-    {0xAE, "VolumeDown", "Volume -"}, {0xAF, "VolumeUp", "Volume +"},   {0xB0, "MediaNext", "Piste suivante"},
-    {0xB1, "MediaPrev", "Piste précédente"}, {0xB2, "MediaStop", "Stop"}, {0xB3, "MediaPlayPause", "Lecture/Pause"},
+    {0x6E, "NumDecimal", "Num ."},    {0x6F, "NumDivide", "Num /"},     {0xAD, "VolumeMute", "Mute (keyboard)"},
+    {0xAE, "VolumeDown", "Volume -"}, {0xAF, "VolumeUp", "Volume +"},   {0xB0, "MediaNext", "Next track"},
+    {0xB1, "MediaPrev", "Previous track"}, {0xB2, "MediaStop", "Stop"}, {0xB3, "MediaPlayPause", "Play/Pause"},
 };
 
 std::string KeyToString(uint32_t key, bool display) {
@@ -202,7 +203,7 @@ std::string KeyToString(uint32_t key, bool display) {
     }
     for (const auto& named : kNamedKeys) {
         if (named.key == key) {
-            return display ? named.display : named.name;
+            return display ? Tr(named.display) : named.name;
         }
     }
     return "VK" + std::to_string(key);
@@ -251,7 +252,7 @@ std::optional<uint32_t> KeyFromString(std::string_view text) {
     return std::nullopt;
 }
 
-// --- Serialisation des nouveaux reglages ----------------------------------------------------------
+// --- Serialization of the newer settings --------------------------------------------------------
 constexpr const char* kScheduleModeNames[] = {"timeSlots", "sun", "theme"};
 constexpr const char* kReducedMotionNames[] = {"auto", "on", "off"};
 
@@ -288,7 +289,7 @@ EffectSettings EffectsFromJson(const json& object) {
         }
     }
     if (const auto it = object.find("order"); it != object.end() && it->is_array()) {
-        // Ordre valide seulement si c'est une permutation complete ; sinon ordre par defaut.
+        // Order is valid only when it is a complete permutation; otherwise the default order.
         std::array<EffectId, kEffectCount> order{};
         std::array<bool, kEffectCount> seen{};
         size_t count = 0;
@@ -509,7 +510,7 @@ const char* ToString(HotkeyAction action) noexcept {
 
 std::string FormatHotkey(const Hotkey& hotkey, bool display) {
     if (hotkey.Empty()) {
-        return display ? "Aucun" : "";
+        return display ? "None" : "";
     }
     const char* separator = display ? " + " : "+";
     std::string text;
@@ -595,17 +596,17 @@ std::vector<Profile> ProfileSettings::DefaultProfiles() {
     gaming.muted = true;
 
     Profile work;
-    work.name = "Travail";
+    work.name = "Work";
     work.fpsLimit = 30;
     work.pauseOnMaximized = true;
     work.volume = 0.3f;
 
     Profile battery;
-    battery.name = "Batterie";
+    battery.name = "Battery";
     battery.fpsLimit = 15;
     battery.renderScale = 0.5f;
     battery.pauseOnMaximized = true;
-    battery.pauseOnBattery = false;  // fond ralenti plutot qu'arrete
+    battery.pauseOnBattery = false;  // wallpaper slowed down rather than stopped
     battery.volume = 0.3f;
     return {gaming, work, battery};
 }
@@ -708,7 +709,7 @@ void AppConfig::Sanitize() {
     schedule.sunriseOffsetMinutes = std::clamp(schedule.sunriseOffsetMinutes, -240, 240);
     schedule.sunsetOffsetMinutes = std::clamp(schedule.sunsetOffsetMinutes, -240, 240);
 
-    // Profils : noms non vides et uniques, valeurs bornees ; regles orphelines conservees (profil recree plus tard).
+    // Profiles: non-empty unique names, clamped values; orphan rules kept (profile recreated later).
     std::vector<Profile> uniqueProfiles;
     for (auto& p : profiles.profiles) {
         if (p.name.empty() || std::any_of(uniqueProfiles.begin(), uniqueProfiles.end(),
@@ -842,11 +843,32 @@ std::string SerializeConfig(const AppConfig& config) {
     return root.dump(2);
 }
 
-bool DeserializeConfig(std::string_view text, AppConfig& out, std::string& error) {
+static std::string MigrateRenamedAssets(std::string_view text) {
+    // Version 2.1: the bundled wallpapers got English file names. Settings, playlists and schedules saved with the
+    // old names keep working (references and per-wallpaper keys are plain "assets/..." strings in the file).
+    static constexpr std::pair<std::string_view, std::string_view> kRenames[] = {
+        {"assets/shaders/encre.hlsl", "assets/shaders/ink.hlsl"},
+        {"assets/shaders/nebuleuse.hlsl", "assets/shaders/nebula.hlsl"},
+        {"assets/shaders/ondes_de_choc.hlsl", "assets/shaders/shockwaves.hlsl"},
+        {"assets/shaders/tunnel_spectral.hlsl", "assets/shaders/spectral_tunnel.hlsl"},
+        {"assets/web/orbites/", "assets/web/orbits/"},
+        {"assets/images/vallee/vallee.png", "assets/images/valley/valley.png"},
+    };
+    std::string result(text);
+    for (const auto& [from, to] : kRenames) {
+        for (size_t pos = result.find(from); pos != std::string::npos; pos = result.find(from, pos + to.size())) {
+            result.replace(pos, from.size(), to);
+        }
+    }
+    return result;
+}
+
+bool DeserializeConfig(std::string_view input, AppConfig& out, std::string& error) {
+    const std::string text = MigrateRenamedAssets(input);
     const json root = json::parse(text.begin(), text.end(), nullptr, /*allow_exceptions=*/false,
                                   /*ignore_comments=*/true);
     if (root.is_discarded() || !root.is_object()) {
-        error = "JSON invalide";
+        error = "invalid JSON";
         return false;
     }
 
@@ -974,7 +996,7 @@ bool DeserializeConfig(std::string_view text, AppConfig& out, std::string& error
     ReadValue(root, "startWithWindows", config.startWithWindows);
     config.libraryFolders = PathListFromJson(root, "libraryFolders");
 
-    // Migration v1 -> v2 : le lancement avec Windows devient le comportement par defaut.
+    // Migration v1 -> v2: starting with Windows becomes the default behavior.
     if (config.version < 2) {
         config.startWithWindows = true;
     }

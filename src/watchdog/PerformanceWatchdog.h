@@ -9,21 +9,21 @@
 
 namespace lwe {
 
-// Surveille, a basse frequence (~2 Hz), ce qui rend un fond inutile ou indesirable :
-//   - une application plein ecran / borderless (jeu, video, presentation) sur un ecran donne ;
-//   - optionnellement une fenetre maximisee qui recouvre l'ecran ;
-//   - le passage sur batterie.
-// Un ecran recouvert n'est de toute facon pas visible : le mettre en pause ne coute rien a l'utilisateur
-// et rend le GPU au jeu.
+// Watches, at a low rate (~2 Hz), what makes a wallpaper useless or unwanted:
+//   - a fullscreen / borderless application (game, video, presentation) on a given screen;
+//   - optionally a maximized window covering the screen;
+//   - switching to battery.
+// A covered screen is not visible anyway: pausing it costs the user nothing
+// and gives the GPU back to the game.
 class PerformanceWatchdog {
 public:
-    // `ignoredWindow` : notre propre fenetre de configuration (ne doit jamais mettre les fonds en pause).
+    // `ignoredWindow`: our own configuration window (must never pause the wallpapers).
     void Update(const PauseRules& rules, const std::vector<MonitorInfo>& monitors, HWND ignoredWindow);
 
     bool OnBattery() const noexcept { return onBattery_; }
     bool PresentationMode() const noexcept { return presentationMode_; }
 
-    // Vrai si tous les ecrans que touche `area` sont recouverts.
+    // True when every screen touched by `area` is covered.
     bool IsAreaCovered(const RECT& area) const;
     size_t CoveredMonitorCount() const noexcept { return covered_.size(); }
 

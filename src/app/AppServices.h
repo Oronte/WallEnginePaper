@@ -22,32 +22,32 @@ struct LibraryItem;
 
 struct MonitorEntry {
     MonitorInfo info;
-    int number = 0;      // 1, 2, ... (ecran principal = 1)
-    std::wstring label;  // "Écran 1 · LF24T35"
+    int number = 0;      // 1, 2, ... (main screen = 1)
+    std::wstring label;  // "Screen 1 · LF24T35"
 };
 
 struct SurfaceStatusInfo {
-    std::string monitorId;  // kSpanMonitorId en mode etendu
+    std::string monitorId;  // kSpanMonitorId in span mode
     std::wstring label;
     RECT bounds{};
-    std::filesystem::path source;  // fond affiche (absolu ; vide = shader de secours)
+    std::filesystem::path source;  // displayed wallpaper (absolute; empty = fallback shader)
     bool paused = false;
-    bool autoPaused = false;  // recouvert par une application plein ecran
-    bool hdr = false;         // ecran en HDR
-    bool hdrActive = false;   // sortie scRGB FP16 utilisee
+    bool autoPaused = false;  // covered by a fullscreen application
+    bool hdr = false;         // screen in HDR mode
+    bool hdrActive = false;   // scRGB FP16 output in use
     float sdrWhiteNits = 80.0f;
 };
 
-// Etat de l'ecran de verrouillage pour l'interface.
+// Lock screen state for the user interface.
 struct LockScreenStatus {
-    bool busy = false;               // image en cours de preparation ou d'envoi a Windows
-    std::wstring lastError;          // derniere erreur (vide si la derniere operation a reussi)
-    std::filesystem::path lastImage;  // derniere image posee avec succes
-    bool canRestore = false;         // une copie de l'image d'origine de Windows existe
+    bool busy = false;               // image being prepared or sent to Windows
+    std::wstring lastError;          // last error (empty if the last operation succeeded)
+    std::filesystem::path lastImage;  // last image set successfully
+    bool canRestore = false;         // a copy of the original Windows image exists
 };
 
-// Ce que l'interface peut lire et piloter. Implemente par Application : l'UI ne connait ni les
-// surfaces, ni la boucle de rendu, ni le bureau Windows.
+// What the user interface can read and drive. Implemented by Application: the UI knows nothing about
+// the surfaces, the render loop or the Windows desktop.
 class IAppServices {
 public:
     virtual ~IAppServices() = default;
@@ -58,7 +58,7 @@ public:
     // Bibliotheque
     virtual const Library& GetLibrary() const = 0;
     virtual void RescanLibrary() = 0;
-    // Fond (fichier, dossier project.json) ou paquet .wep ; reglages et effets du paquet repris.
+    // Wallpaper (file, project.json folder) or .wep package; the package settings and effects are restored.
     virtual bool ImportIntoLibrary(const std::filesystem::path& file, std::wstring& error) = 0;
     virtual bool ExportPackage(const LibraryItem& item, const std::filesystem::path& output,
                                const std::filesystem::path& preview, std::wstring& error) = 0;
@@ -66,47 +66,47 @@ public:
     virtual void SetLanguage(const std::string& language) = 0;  // "auto", "fr", "en"
     virtual void SetHdrOutput(bool enabled) = 0;
 
-    // --- Ecran de verrouillage (image fixe) ---
+    // --- Lock screen (still image) ---
     virtual void SetLockScreenMode(LockScreenMode mode) = 0;
-    virtual void SetLockScreenImage(const std::filesystem::path& image) = 0;  // passe en mode Image
-    // Image : le fichier lui-meme ; autre type : capture de l'ecran qui l'affiche. false + error sinon.
+    virtual void SetLockScreenImage(const std::filesystem::path& image) = 0;  // switches to Image mode
+    // Image: the file itself; other types: capture of the screen showing it. false + error otherwise.
     virtual bool UseOnLockScreen(const LibraryItem& item, std::wstring& error) = 0;
-    virtual void RestoreLockScreen() = 0;  // remet l'image de Windows copiee avant la premiere modification
+    virtual void RestoreLockScreen() = 0;  // puts back the Windows image copied before the first change
     virtual LockScreenStatus LockScreenState() const = 0;
 
-    // Ouvre une adresse dans le navigateur par defaut (bouton « Faire un don ») : action de l'utilisateur,
-    // l'application elle-meme ne se connecte a rien.
+    // Opens an address in the default browser ("Donate" button): a user action, the application
+    // itself never connects to anything.
     virtual void OpenUrl(const std::wstring& url) = 0;
     virtual void SetLibraryFolders(std::vector<std::filesystem::path> folders) = 0;
 
-    // Ecrans et fonds affiches
+    // Screens and displayed wallpapers
     virtual std::vector<MonitorEntry> Monitors() const = 0;
     virtual std::vector<SurfaceStatusInfo> Surfaces() const = 0;
-    virtual void ApplyWallpaper(const LibraryItem& item, const std::string& monitorId) = 0;  // "" = tous
+    virtual void ApplyWallpaper(const LibraryItem& item, const std::string& monitorId) = 0;  // "" = all
     virtual void SetWallpaperParameter(const LibraryItem& item, const std::string& name, const ParamValue& value) = 0;
     virtual void ResetWallpaperParameters(const LibraryItem& item) = 0;
-    // Effets superposables du fond (post-effets, particules, ondulations, trainee).
+    // Wallpaper overlay effects (post effects, particles, ripples, trail).
     virtual void SetWallpaperEffects(const LibraryItem& item, const EffectSettings& effects) = 0;
     virtual void ResetWallpaperEffects(const LibraryItem& item) = 0;
     virtual void NextWallpaper() = 0;
     virtual void PreviousWallpaper() = 0;
-    // Backend actuellement affiche pour ce fond (reglages des fonds web, qui n'ont pas d'apercu), ou nullptr.
+    // Backend currently showing this wallpaper (settings of web wallpapers, which have no preview), or nullptr.
     virtual IWallpaperBackend* LiveBackendFor(const LibraryItem& item) = 0;
 
-    // Audio des fonds video / web
+    // Audio of video / web wallpapers
     virtual void SetVolume(float volume) = 0;
     virtual void SetMuted(bool muted) = 0;
 
-    // Reactivite au son (capture du son joue par le PC + spectre)
+    // Audio reactivity (capture of the sound played by the PC + spectrum)
     virtual void SetAudioReactive(bool reactive) = 0;
     virtual void SetAudioSensitivity(float sensitivity) = 0;
     virtual void SetAudioAutoGain(bool enabled) = 0;
     virtual void SetAudioBeatSensitivity(float sensitivity) = 0;
     virtual void SetAudioSmoothing(float attackMs, float releaseMs) = 0;
-    virtual void CurrentAudio(AudioSpectrum& out) const = 0;  // spectre courant (sensibilite globale appliquee)
+    virtual void CurrentAudio(AudioSpectrum& out) const = 0;  // current spectrum (global sensitivity applied)
     virtual std::wstring AudioDeviceName() const = 0;
 
-    // Etat et performances
+    // State and performance
     virtual bool IsManuallyPaused() const = 0;
     virtual void SetManualPause(bool paused) = 0;
     virtual std::wstring StatusText() const = 0;
@@ -121,10 +121,10 @@ public:
     virtual void RestartPlaylistTimer() = 0;
     virtual double MinutesUntilPlaylistChange() const = 0;
     // Raccourcis, planification, profils, accessibilite
-    virtual void ApplyHotkeys() = 0;                  // apres modification des raccourcis
-    virtual void SuspendHotkeys(bool suspended) = 0;  // pendant la saisie d'un raccourci dans l'interface
+    virtual void ApplyHotkeys() = 0;                  // after the hotkeys were changed
+    virtual void SuspendHotkeys(bool suspended) = 0;  // while a hotkey is being typed in the UI
     virtual HotkeyStatus HotkeyState(HotkeyAction action) const = 0;
-    virtual void RefreshAutomation() = 0;             // planification, profils ou accessibilite modifies
+    virtual void RefreshAutomation() = 0;             // scheduling, profiles or accessibility changed
     virtual std::wstring ScheduleStatus() const = 0;
     virtual const EffectiveSettings& Effective() const = 0;
     virtual bool SystemAnimationsEnabled() const = 0;

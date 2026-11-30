@@ -14,9 +14,9 @@ namespace lwe {
 namespace {
 
 constexpr float kDefaultParallax = 1.0f;
-constexpr float kParallaxEpsilon = 0.0004f;  // en dessous, le deplacement est invisible : pas de redessin
+constexpr float kParallaxEpsilon = 0.0004f;  // below this, the movement is invisible: no redraw
 constexpr uint32_t kMaxImageDimension = 8192;
-constexpr uint32_t kMaxDepthDimension = 1024;  // la profondeur est floutee : inutile de la garder en pleine resolution
+constexpr uint32_t kMaxDepthDimension = 1024;  // the depth is blurred: no need to keep it at full resolution
 
 }  // namespace
 
@@ -48,7 +48,7 @@ bool SceneBackend::Initialize(const BackendInitContext& context, std::wstring& e
             hr = device_->Device()->CreateShaderResourceView(dynamicTexture_.Get(), nullptr, &texture_);
         }
         if (FAILED(hr)) {
-            error = L"texture GIF : " + HResultToString(hr);
+            error = L"GIF texture: " + HResultToString(hr);
             return false;
         }
         imageWidth_ = gif->Width();
@@ -58,7 +58,7 @@ bool SceneBackend::Initialize(const BackendInitContext& context, std::wstring& e
     } else {
         LoadedTexture image = LoadTextureFromFile(device_->Device(), context.desc.source, kMaxImageDimension);
         if (!image) {
-            error = L"image illisible : " + context.desc.source.wstring();
+            error = L"unreadable image: " + context.desc.source.wstring();
             return false;
         }
         texture_ = image.view;
@@ -72,7 +72,7 @@ bool SceneBackend::Initialize(const BackendInitContext& context, std::wstring& e
     if (!depthPath_.empty()) {
         std::wstring depthError;
         if (!LoadDepth(depthError)) {
-            log::Warn(L"Carte de profondeur ignoree ({}) : {}", depthPath_.filename().wstring(), depthError);
+            log::Warn(L"Depth map ignored ({}): {}", depthPath_.filename().wstring(), depthError);
             depthPath_.clear();
         }
     }
@@ -82,20 +82,20 @@ bool SceneBackend::Initialize(const BackendInitContext& context, std::wstring& e
 
 bool SceneBackend::LoadDepth(std::wstring& error) {
     if (!LoadGrayscalePixels(depthPath_, kMaxDepthDimension, depthRaw_, depthWidth_, depthHeight_)) {
-        error = L"image illisible";
+        error = L"unreadable image";
         return false;
     }
     if (!UploadDepth()) {
-        error = L"texture de profondeur impossible";
+        error = L"cannot create the depth texture";
         return false;
     }
-    log::Info(L"Parallaxe 2.5D : {} ({}x{})", depthPath_.filename().wstring(), depthWidth_, depthHeight_);
+    log::Info(L"2.5D parallax: {} ({}x{})", depthPath_.filename().wstring(), depthWidth_, depthHeight_);
     return true;
 }
 
 bool SceneBackend::UploadDepth() {
     std::vector<float> depth = depthRaw_;
-    // Bords : le premier plan deborde de ~0,4 % de la largeur, puis flou de ~0,3 % (voir PrepareDepth).
+    // Edges: the foreground overflows by ~0.4% of the width, then a ~0.3% blur (see PrepareDepth).
     const int dilate = std::max(1, static_cast<int>(depthWidth_ / 250));
     const int blur = std::max(1, static_cast<int>(depthWidth_ / 330));
     PrepareDepth(depth, depthWidth_, depthHeight_, depthInvert_, dilate, blur);
@@ -153,7 +153,7 @@ bool SceneBackend::Render(ID3D11RenderTargetView* target, const FrameContext& fr
     float py = frame.mouse.parallaxY;
     const bool depth = depthView_ && depthEnabled_;
     if (depth) {
-        // Point de vue : souris (x parallaxe) + lente orbite en huit si le mouvement automatique est actif.
+        // Viewpoint: mouse (x parallax) + a slow figure-eight orbit when automatic motion is on.
         px *= appearance_.parallax;
         py *= appearance_.parallax;
         if (depthAuto_ > 0.0f) {
@@ -162,8 +162,8 @@ bool SceneBackend::Render(ID3D11RenderTargetView* target, const FrameContext& fr
             py += depthAuto_ * 0.5f * static_cast<float>(std::sin(autoTime_ * 0.7));
         }
     }
-    // Mouvement automatique : une image par trame, meme aux points de retournement (sinon la boucle passerait
-    // au repos a 10 Hz et l'orbite saccaderait).
+    // Automatic motion: one image per frame, even at the turning points (otherwise the loop would go
+    // idle at 10 Hz and the orbit would stutter).
     const bool animated = depth && depthAuto_ > 0.0f;
     const bool parallaxMoved = animated || ((depth || appearance_.parallax > 0.0f) &&
                                             (std::fabs(px - drawnParallaxX_) > kParallaxEpsilon ||
@@ -183,14 +183,14 @@ bool SceneBackend::Render(ID3D11RenderTargetView* target, const FrameContext& fr
 std::vector<ParamDescriptor> SceneBackend::Parameters() const {
     std::vector<ParamDescriptor> params = MediaAppearance::Descriptors(kDefaultParallax);
     if (gif_) {
-        params.insert(params.begin(), ParamDescriptor{"speed", "Vitesse de l'animation", ParamKind::Float, 1.0f, 0.1f, 4.0f});
+        params.insert(params.begin(), ParamDescriptor{"speed", "Animation speed", ParamKind::Float, 1.0f, 0.1f, 4.0f});
     }
     if (depthView_) {
-        params.push_back({"depth", "Relief 3D (carte de profondeur)", ParamKind::Bool, true});
-        params.push_back({"depthStrength", "Intensité du relief", ParamKind::Float, 1.0f, 0.0f, 2.0f});
-        params.push_back({"depthFocus", "Plan immobile (0 = fond, 1 = premier plan)", ParamKind::Float, 0.5f, 0.0f, 1.0f});
-        params.push_back({"depthAuto", "Mouvement automatique", ParamKind::Float, 0.0f, 0.0f, 1.0f});
-        params.push_back({"depthInvert", "Inverser la profondeur (carte claire = loin)", ParamKind::Bool, false});
+        params.push_back({"depth", "3D relief (depth map)", ParamKind::Bool, true});
+        params.push_back({"depthStrength", "Relief strength", ParamKind::Float, 1.0f, 0.0f, 2.0f});
+        params.push_back({"depthFocus", "Still plane (0 = background, 1 = foreground)", ParamKind::Float, 0.5f, 0.0f, 1.0f});
+        params.push_back({"depthAuto", "Automatic motion", ParamKind::Float, 0.0f, 0.0f, 1.0f});
+        params.push_back({"depthInvert", "Invert depth (bright = far)", ParamKind::Bool, false});
     }
     return params;
 }

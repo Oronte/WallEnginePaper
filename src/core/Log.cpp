@@ -34,7 +34,7 @@ void Initialize(const std::filesystem::path& file) {
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
 
-    // On garde le journal de la session precedente (utile apres un plantage).
+    // Keep the previous session log (useful after a crash).
     std::filesystem::path previous = file;
     previous += L".old";
     std::filesystem::rename(file, previous, ec);

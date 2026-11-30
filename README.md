@@ -1,426 +1,421 @@
 # WallEnginePaper
 
-Moteur de fonds d'écran animés **natif et 100 % local** pour Windows 10/11 : C++20, Win32, Direct3D 11,
-interface Dear ImGui. Aucun réseau, aucun compte, aucune télémétrie. Un seul `.exe` (CRT statique) + `assets/`.
+A **native, 100% local** animated wallpaper engine for Windows 10/11: C++20, Win32, Direct3D 11, Dear ImGui
+interface. No network, no account, no telemetry. A single `.exe` (static CRT) + `assets/`.
+The interface is available in English and French (Windows display language by default).
 
 [![CI](https://github.com/Oronte/WallEnginePaper/actions/workflows/ci.yml/badge.svg)](https://github.com/Oronte/WallEnginePaper/actions/workflows/ci.yml)
 
 | | | |
 |---|---|---|
-| ![Coucher synthwave](docs/images/synthwave.png) | ![Nébuleuse pulsée](docs/images/nebuleuse.png) | ![Réaction-diffusion](docs/images/reaction_diffusion.png) |
-| *Coucher synthwave* (réactif au son) | *Nébuleuse pulsée* (réactif au son) | *Réaction-diffusion* (multi-passes) |
-| ![Océan au crépuscule](docs/images/ocean.png) | ![Géode](docs/images/geode.png) | ![Sphère audio](docs/images/sphere.png) |
-| *Océan au crépuscule* | *Géode* | *Sphère audio* (web, WebGL2) |
+| ![Synthwave sunset](docs/images/synthwave.png) | ![Pulsing nebula](docs/images/nebula.png) | ![Reaction-diffusion](docs/images/reaction_diffusion.png) |
+| *Synthwave sunset* (audio-reactive) | *Pulsing nebula* (audio-reactive) | *Reaction-diffusion* (multipass) |
+| ![Ocean at dusk](docs/images/ocean.png) | ![Geode](docs/images/geode.png) | ![Audio sphere](docs/images/sphere.png) |
+| *Ocean at dusk* | *Geode* | *Audio sphere* (web, WebGL2) |
 
-![Bibliothèque](docs/images/ui-bibliotheque.png)
+![Library](docs/images/ui-library.png)
 
-| ![Éditeur de shader](docs/images/ui-editeur.png) | ![Écran de verrouillage](docs/images/ui-verrouillage.png) |
+| ![Shader editor](docs/images/ui-editor.png) | ![Lock screen](docs/images/ui-lockscreen.png) |
 |---|---|
-| *Éditeur de shader, aperçu en direct* | *Écran de verrouillage* |
-| ![Paramètres](docs/images/ui-parametres.png) | ![Automatisation](docs/images/ui-automatisation.png) |
-| *Paramètres rangés par catégorie* | *Planification et profils* |
+| *Shader editor with live preview* | *Lock screen* |
+| ![Settings](docs/images/ui-settings.png) | ![Automation](docs/images/ui-automation.png) |
+| *Settings sorted by category* | *Scheduling and profiles* |
 
-Captures produites par l'application elle-même (`--capture`, `--capture-ui`).
+Screenshots taken by the application itself (`--capture`, `--capture-ui`).
 
-## Fonctionnalités
+## Features
 
-| Domaine | Ce qui est proposé |
+| Area | What you get |
 |---|---|
-| Types de fonds | shaders HLSL (style Shadertoy, multi-passes), vidéos (décodage GPU), images et GIF animés, pages web locales (WebView2) |
-| Son | capture de ce que joue le PC (jamais le micro), 64 bandes, graves / médiums / aigus, beats et tempo, gain automatique |
-| Relief | parallaxe 2.5D d'une image à partir de sa carte de profondeur (bords soignés, mouvement automatique) |
-| Multi-écran | un fond par écran ou un fond étendu, DPI par écran, pauses par écran |
-| Changements | playlist, transitions (fondu, dissolve, balayage, zoom), historique (fond précédent) |
-| Automatisation | raccourcis globaux, plages horaires, lever / coucher du soleil (calcul local), thème clair / sombre, profils (jeu, travail, batterie, par application) |
-| Effets | aberration chromatique, flou, bloom, vignettage, grain, balayage ; pluie, neige, lucioles, poussière ; ondulations et traînée au curseur |
-| Intégration | morceau en cours (contrôle multimédia de Windows), processeur / mémoire / GPU / batterie, couleur d'accent — pour les fonds web |
-| Création | éditeur de shader intégré (coloration, erreurs à la ligne, aperçu en direct), rechargement à chaud, modèle commenté |
-| Partage | paquets `.wep` : export, import sécurisé, glisser-déposer, double-clic |
-| Écran de verrouillage | une image choisie, ou une capture du fond du bureau à chaque changement ; image d'origine rétablissable |
-| Interface | barre latérale, aperçu en direct, application en un clic, animations, confettis et petits sons (désactivables) |
-| Confort | français / anglais, HDR (scRGB 16 bits, optionnel), mouvement réduit, zone de notification |
-| Sobriété | pause plein écran / maximisé / batterie / écran verrouillé, boucle au repos pour les fonds fixes, 0 % CPU en pause |
+| Wallpaper types | HLSL shaders (Shadertoy style, multipass), videos (GPU decoding), images and animated GIFs, local web pages (WebView2) |
+| Sound | capture of what the PC plays (never the microphone), 64 bands, bass / mid / treble, beats and tempo, auto gain |
+| Relief | 2.5D parallax of an image from its depth map (clean edges, automatic motion) |
+| Multi-monitor | one wallpaper per screen or one spanned wallpaper, per-monitor DPI, per-screen pauses |
+| Changes | playlist, transitions (fade, dissolve, wipe, zoom), history (previous wallpaper) |
+| Automation | global hotkeys, time slots, sunrise / sunset (computed locally), light / dark theme, profiles (gaming, work, battery, per application) |
+| Effects | chromatic aberration, blur, bloom, vignette, grain, scanlines; rain, snow, fireflies, dust; ripples and a trail behind the cursor |
+| Integration | track now playing (Windows media controls), CPU / memory / GPU / battery, accent color — for web wallpapers |
+| Creation | built-in shader editor (highlighting, errors on the line, live preview), hot reload, commented template |
+| Sharing | `.wep` packages: export, safe import, drag and drop, double-click |
+| Lock screen | a chosen image, or a capture of the desktop wallpaper on every change; original image can be restored |
+| Interface | sidebar, live preview, one-click apply, precise sliders (numeric field + arrow keys), animations, confetti and small sounds (can be turned off) |
+| Comfort | English / French, HDR (16-bit scRGB, optional), reduced motion, notification area |
+| Frugality | pause in fullscreen / maximized / on battery / locked session, idle loop for still wallpapers, 0% CPU while paused |
 
 ## Installation
 
-Depuis les [Releases](https://github.com/Oronte/WallEnginePaper/releases) :
+From the [Releases](https://github.com/Oronte/WallEnginePaper/releases):
 
-- **`WallEnginePaper-x.y.z-setup.exe`** : installation pour l'utilisateur courant, sans droits administrateur
-  (`%LOCALAPPDATA%\Programs\WallEnginePaper`), raccourci dans le menu Démarrer, icône de bureau et lancement au
-  démarrage au choix. La désinstallation ferme l'application, retire la clé `Run` et l'association `.wep` ; la
-  configuration et les fonds importés (`%APPDATA%\WallEnginePaper`) sont conservés.
-- **`WallEnginePaper-x.y.z-portable.zip`** : décompresser n'importe où et lancer `WallEnginePaper.exe`.
-- `WallEnginePaper-x.y.z-symbols.zip` : `WallEnginePaper.pdb`, pour lire un rapport de plantage.
+- **`WallEnginePaper-x.y.z-setup.exe`**: installs for the current user, no administrator rights
+  (`%LOCALAPPDATA%\Programs\WallEnginePaper`), Start menu shortcut, optional desktop icon and start with Windows.
+  Uninstalling closes the application and removes the `Run` key and the `.wep` association; the configuration and
+  the imported wallpapers (`%APPDATA%\WallEnginePaper`) are kept.
+- **`WallEnginePaper-x.y.z-portable.zip`**: unzip anywhere and run `WallEnginePaper.exe`.
+- `WallEnginePaper-x.y.z-symbols.zip`: `WallEnginePaper.pdb`, to read a crash report.
 
-Prérequis : Windows 10 ou 11 64 bits, carte Direct3D 11 ; runtime WebView2 (déjà présent sur Windows 11) pour
-les fonds web seulement. Ou compiler soi-même : voir [Compilation](#compilation).
+Requirements: 64-bit Windows 10 or 11, a Direct3D 11 GPU; the WebView2 runtime (already present on Windows 11) for
+web wallpapers only. Or build it yourself: see [Building](#building).
 
-## Lancer
+## Running
 
-L'exécutable compilé : `build\vs2026\Release\WallEnginePaper.exe` (garder le dossier `assets` à côté).
+The built executable: `build\vs2026\Release\WallEnginePaper.exe` (keep the `assets` folder next to it).
 
-- Lancement manuel : ouvre la fenêtre WallEnginePaper.
-- Démarrage de Windows : activé par défaut (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, option
-  `--minimized`). L'application démarre alors discrètement dans la zone de notification. Désactivable dans
-  *Paramètres › Démarrage*.
-- Fermer la fenêtre laisse l'application tourner dans la zone de notification (fenêtre et ressources GPU de
-  l'interface libérées). Clic sur l'icône : rouvrir ; clic droit : Pause, Muet, Fond suivant, Étendre, FPS,
-  Quitter.
-- Relancer l'exe alors qu'il tourne déjà rouvre simplement sa fenêtre.
+- Manual launch: opens the WallEnginePaper window.
+- Windows startup: on by default (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, `--minimized` option).
+  The application then starts quietly in the notification area. Can be turned off in *Settings › General ›
+  Startup*.
+- Closing the window keeps the application running in the notification area (the window and its GPU resources are
+  released). Click the icon: reopen; right-click: Pause, Mute, Next wallpaper, Span, FPS, Quit.
+- Starting the exe again while it runs simply reopens its window.
 
-| Option | Effet |
+| Option | Effect |
 |---|---|
-| `--minimized` | démarre sans ouvrir la fenêtre |
-| `--wallpaper <fichier>` | force un fond sur tous les écrans pour cette session |
-| `--exit-after <s>` | s'arrête proprement après *s* secondes (tests) |
-| `--quit` | ferme l'instance en cours |
-| `--no-autopause` | ignore les pauses plein écran / maximisé / batterie pour cette session (mesures) |
-| `--audio-debug` | force la capture audio et résume le signal chaque seconde dans le journal |
-| `--next-every <s>` | passe au fond suivant toutes les *s* secondes (tests des transitions ; modifie la config) |
-| `--gpu-timing` | ajoute l'utilisation GPU du processus (moteurs 3D et décodage vidéo, compteurs « GPU Engine ») à la ligne `Regime etabli` |
-| `--import <fichier>` | importe un fond ou un paquet `.wep` (double-clic) ; transmis à l'instance en cours |
-| `--ui-tab <onglet>` | ouvre la fenêtre sur un onglet (`bibliotheque`, `ecrans`, `verrouillage`, `playlist`, `automatisation`, `editeur`, `parametres`) |
-| `--edit <fichier.hlsl>` | ouvre ce shader dans l'éditeur |
-| `--capture-ui <png>` | capture de la fenêtre après `--capture-delay` |
-| `--capture <png>` | enregistre une image du premier écran après `--capture-delay <s>` (4 s), réduite à `--capture-width <px>` (960 ; 0 = taille réelle) ; fonds web compris (WebView2 `CapturePreview`) |
-| `--force-hdr` | sortie scRGB 16 bits même sur un écran SDR, et contrôle de la conversion d'un pixel dans le journal (tests) |
+| `--minimized` | starts without opening the window |
+| `--wallpaper <file>` | forces a wallpaper on every screen for this session |
+| `--exit-after <s>` | exits cleanly after *s* seconds (tests) |
+| `--quit` | closes the running instance |
+| `--no-autopause` | ignores fullscreen / maximized / battery pauses for this session (measurements) |
+| `--audio-debug` | forces audio capture and summarizes the signal in the log every second |
+| `--next-every <s>` | switches to the next wallpaper every *s* seconds (transition tests; changes the config) |
+| `--gpu-timing` | adds the process GPU usage (3D engines and video decode, "GPU Engine" counters) to the `Steady state` line |
+| `--import <file>` | imports a wallpaper or a `.wep` package (double-click); passed to the running instance |
+| `--ui-tab <tab>` | opens the window on a tab (`library`, `screens`, `lockscreen`, `playlist`, `automation`, `editor`, `settings`) |
+| `--edit <file.hlsl>` | opens this shader in the editor |
+| `--capture-ui <png>` | captures the window after `--capture-delay` |
+| `--capture <png>` | saves an image of the first screen after `--capture-delay <s>` (4 s), scaled down to `--capture-width <px>` (960; 0 = actual size); web wallpapers included (WebView2 `CapturePreview`) |
+| `--force-hdr` | 16-bit scRGB output even on an SDR screen, plus a check of one converted pixel in the log (tests) |
 
-`tools/bench.sh [secondes] [fonds...]` lance chaque fond avec `--no-autopause --exit-after` et affiche la ligne
-`Regime etabli` du journal (FPS et CPU par seconde, mesurés après 5 s pour exclure le chargement). Mesures :
+`tools/bench.sh [seconds] [wallpapers...]` runs each wallpaper with `--no-autopause --exit-after` and prints the
+`Steady state` line of the log (FPS and CPU per second, measured after 5 s to exclude loading). Measurements:
 `docs/bench-*.txt`.
 
 ## Interface
 
-Barre latérale à gauche (Bibliothèque, Playlist, Éditeur · Écrans, Écran de verrouillage · Automatisation,
-Paramètres), en haut le titre de la page avec une phrase d'aide et les commandes rapides (sourdine, fond suivant,
-pause), en bas de la barre le bouton **Faire un don** et l'état du rendu.
+A sidebar on the left (Library, Playlist, Editor · Screens, Lock screen · Automation, Settings), the page title with
+a help sentence and the quick controls (mute, next wallpaper, pause) at the top, the **Donate** button and the
+render state at the bottom of the sidebar.
 
-- **Bibliothèque** : grille de miniatures (rendues par le moteur), recherche, filtres par type, import de
-  fichiers ou de dossiers `project.json`. **Appliquer en un clic** : survoler une carte fait apparaître un bouton
-  lecture au centre de la vignette (double-clic aussi) ; un simple clic sélectionne le fond, clic droit pour un écran
-  précis, l'export ou l'éditeur. Panneau latéral : aperçu en direct (interactif à la souris), écran cible,
-  boutons *Écran de verrouillage* et *Modifier*, réglages en temps réel et effets, réinitialisation.
-- **Écrans** : schéma des écrans à l'échelle avec leur fond, mode « un fond par écran » ou « étendu ».
-- **Écran de verrouillage** : voir [plus bas](#écran-de-verrouillage).
-- **Playlist** : rotation automatique (intervalle, ordre aléatoire, changement au démarrage, sélection des fonds,
-  transition propre à la playlist).
-- **Automatisation** : planification (plages horaires, lever / coucher du soleil, thème clair / sombre) et profils
-  (choix manuel, profil sur batterie, règles par application au premier plan, éditeur de profils).
-- **Éditeur** : éditeur de shader avec aperçu en direct (voir [Éditeur intégré](#éditeur-intégré)).
-- **Paramètres**, par catégorie : *Général* (langue, interface, accessibilité, démarrage), *Affichage* (FPS,
-  qualité, HDR, transitions), *Audio*, *Raccourcis*, *Économie d'énergie* (pauses automatiques), *Bibliothèque*
-  (dossiers, association `.wep`, intégration système), *À propos* (soutien, dépannage).
+- **Library**: thumbnail grid (rendered by the engine), search (in the displayed language too), filters by type,
+  import of files or `project.json` folders. **One-click apply**: hovering a card shows a play button in the
+  middle of the thumbnail (double-click works too); a single click selects the wallpaper, right-click for a
+  specific screen, export or the editor. Side panel: live preview (interactive with the mouse), target screen,
+  *Lock screen* and *Edit* buttons, real-time settings and effects, reset.
+- **Screens**: to-scale diagram of the screens with their wallpaper, "one wallpaper per screen" or "span" mode.
+- **Lock screen**: see [below](#lock-screen).
+- **Playlist**: automatic rotation (interval, shuffle, change at startup, selected wallpapers, playlist-specific
+  transition).
+- **Automation**: scheduling (time slots, sunrise / sunset, light / dark theme) and profiles (manual choice,
+  battery profile, rules per foreground application, profile editor).
+- **Editor**: shader editor with a live preview (see [Built-in editor](#built-in-editor)).
+- **Settings**, by category: *General* (language, interface, accessibility, startup), *Display* (FPS, quality, HDR,
+  transitions), *Audio*, *Shortcuts*, *Power saving* (automatic pauses), *Library* (folders, `.wep` association,
+  system integration), *About* (support, troubleshooting).
 
-**Ressenti (« juice »)** : la sélection de la barre latérale glisse avec un léger rebond, les pages apparaissent
-en fondu, les cartes se soulèvent au survol et zooment leur vignette, appliquer un fond fait jaillir des confettis
-et fait briller la carte, les cases à cocher sont des interrupteurs animés, les boutons ont un halo et une onde au
-clic, les notifications glissent depuis le bas avec une barre de temps, le cœur du bouton de don bat. De petits sons
-(clic, interrupteur, arpège à l'application, souffle au fond suivant) sont **synthétisés en mémoire** au lancement,
-sans fichier. Tout se règle dans *Paramètres › Général › Interface* et s'arrête en mode « animations réduites ».
-Coût : nul fenêtre fermée ; fenêtre ouverte, l'interface était déjà redessinée à chaque image.
+**Precise sliders**: every slider has a numeric field next to it to type an exact value; once a slider has the
+focus (click or Tab), the arrow keys adjust it (Shift: fine step, Ctrl: large step, Home / End: limits).
 
-**Faire un don** : ouvre https://www.paypal.me/orontesol dans le navigateur, uniquement sur clic. L'application
-elle-même ne se connecte toujours à rien.
+**Feel ("juice")**: the sidebar selection slides with a slight bounce, pages fade in, cards lift on hover and zoom
+their thumbnail, applying a wallpaper bursts confetti and makes the card flash, checkboxes are animated switches,
+buttons have a glow and a ripple on click, notifications slide up with a time bar, the heart of the donate button
+beats. Small sounds (click, switch, an arpeggio when applying, a whoosh for the next wallpaper) are **synthesized
+in memory** at launch, without any file. Animations, particles and sounds can each be turned off in *Settings ›
+General › Interface*, and everything stops in reduced motion mode. Cost: none with the window closed; with the
+window open, the interface was already redrawn every frame.
 
-## Écran de verrouillage
+**Donate**: opens https://www.paypal.me/orontesol in the browser, only on click. The application itself still never
+connects to anything.
 
-Windows ne laisse **aucune application dessiner sur l'écran de verrouillage** : seule une image fixe peut y être
-posée. Onglet *Écran de verrouillage* :
+## Lock screen
 
-- **Ne rien changer** : Windows garde son image (ou « Windows à la une »).
-- **Une image de mon choix** : *Choisir une image…* (PNG, JPEG, BMP), ou *Utiliser* le fond sélectionné dans la
-  Bibliothèque : une image est envoyée telle quelle, un fond animé est capturé sur l'écran qui l'affiche. Aussi
-  depuis le bouton *Écran de verrouillage* du panneau de la Bibliothèque.
-- **Suivre le fond du bureau** : 3 s après chaque changement de fond sur l'écran principal (transition terminée),
-  une capture en pleine résolution est envoyée à Windows ; une image fixe est envoyée directement.
-- **Rétablir l'image d'origine** : la première fois, l'image de Windows est copiée dans
-  `%APPDATA%WallEnginePaperlockscreen`. Pour réactiver « Windows à la une » : *Réglages Windows de l'écran de
-  verrouillage* (ouvre `ms-settings:lockscreen`).
+Windows lets **no application draw on the lock screen**: only a still image can be set there. *Lock screen* tab:
 
-API WinRT `Windows.System.UserProfile.LockScreen.SetImageFileAsync` (sans droits administrateur), appelée sur un
-thread dédié pour ne jamais bloquer l'interface ; un aperçu montre l'image envoyée avec l'heure par-dessus.
+- **Leave unchanged**: Windows keeps its image (or Windows Spotlight).
+- **An image of my choice**: *Choose an image…* (PNG, JPEG, BMP), or *Use* the wallpaper selected in the Library:
+  an image is sent as is, an animated wallpaper is captured on the screen showing it. Also available from the
+  *Lock screen* button of the Library side panel.
+- **Follow the desktop wallpaper**: 3 s after each wallpaper change on the main screen (once the transition is
+  over), a full-resolution capture is sent to Windows; a still image is sent directly.
+- **Restore the original image**: the first time, the Windows image is copied to
+  `%APPDATA%\WallEnginePaper\lockscreen`. To turn Windows Spotlight back on: *Windows lock screen settings*
+  (opens `ms-settings:lockscreen`).
 
-## Langue, HDR et DPI
+WinRT API `Windows.System.UserProfile.LockScreen.SetImageFileAsync` (no administrator rights), called on a dedicated
+thread so that the interface never blocks; a preview shows the image sent with the time on top.
 
-- **Langue** : français ou anglais, la langue de Windows par défaut (`GetUserDefaultUILanguage` : français si
-  l'interface de Windows est en français, anglais sinon), modifiable dans *Paramètres › Langue* sans redémarrer
-  (interface, zone de notification, notifications, boîtes de dialogue). Les traductions sont compilées dans
-  l'exécutable (`src/i18n/English.inc`, la chaîne française sert de clé : un texte non traduit reste lisible).
-- **DPI** : *Per-Monitor v2* (manifeste). Chaque surface est créée à la taille physique de son écran ; la fenêtre
-  suit l'échelle de l'écran où elle se trouve (`WM_DPICHANGED` : polices et marges recalculées). Le DPI de chaque
-  écran est indiqué dans l'onglet *Écrans*.
-- **HDR** : sur un écran en HDR, Windows convertit lui-même l'image sRGB du fond (couleurs justes, blanc réglé par
-  le curseur « luminosité du contenu SDR » de Windows) : rien n'est délavé, sans réglage. L'option *Sortie HDR*
-  rend le fond dans une swap chain **scRGB 16 bits flottants** (`R16G16B16A16_FLOAT`,
-  `DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709`) : l'image est linéarisée puis mise à l'échelle du même blanc SDR
-  (`DISPLAYCONFIG_SDR_WHITE_LEVEL`), sans écrêtage par le passage en 8 bits. Écran SDR : sortie sRGB 8 bits
-  habituelle, quelle que soit l'option. Vérifié avec `--force-hdr` (pixel sRGB 0,267 → scRGB 0,0578, valeur
-  attendue exacte) ; non testé sur un véritable écran HDR.
+## Language, HDR and DPI
 
-## Partage : paquets `.wep`
+- **Language**: English or French, the Windows display language by default (`GetUserDefaultUILanguage`: French
+  when Windows is in French, English otherwise), changeable in *Settings › General › Language* without restarting
+  (interface, notification area, notifications, dialogs). The English text is the key in the source code; the
+  French translations are compiled into the executable (`src/i18n/French.inc`; a missing translation shows the
+  English text). The titles, descriptions and settings of the bundled wallpapers are translated too; the bundled
+  web wallpapers follow the Windows language by themselves.
+- **DPI**: *Per-Monitor v2* (manifest). Each surface is created at the physical size of its screen; the window
+  follows the scale of the screen it is on (`WM_DPICHANGED`: fonts and margins recomputed). The DPI of each screen
+  is shown in the *Screens* tab.
+- **HDR**: on an HDR screen, Windows converts the sRGB image of the wallpaper itself (correct colors, white set by
+  the Windows "SDR content brightness" slider): nothing looks washed out, no setting needed. The *HDR output* option
+  renders the wallpaper into a **16-bit float scRGB** swap chain (`R16G16B16A16_FLOAT`,
+  `DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709`): the image is linearized, then scaled to the same SDR white
+  (`DISPLAYCONFIG_SDR_WHITE_LEVEL`), without clipping through 8 bits. SDR screen: the usual 8-bit sRGB output,
+  whatever the option. Checked with `--force-hdr` (sRGB pixel 0.267 → scRGB 0.0578, exactly the expected value);
+  not tested on a real HDR screen.
 
-Un paquet `.wep` est une archive zip : fichiers du fond, `project.json` (titre, type, fichier principal, aperçu)
-et réglages / effets du moment (`"settings"`, `"effects"`).
+## Sharing: `.wep` packages
 
-- **Exporter** : clic droit sur un fond › *Exporter en paquet .wep…*. Un projet (web, dossier `project.json`) part
-  en entier ; un shader part avec ses `#include` et images de canaux ; l'aperçu est celui du projet ou la
-  miniature rendue par le moteur. Les médias déjà compressés sont stockés tels quels, le texte est compressé.
-- **Importer** : bouton *Importer*, **glisser-déposer** sur la fenêtre (fichiers, dossiers, paquets), ou
-  **double-clic** sur un `.wep` si l'association est activée (*Paramètres › Bibliothèque*, clés de
-  `HKCU\Software\Classes` seulement, retirées en décochant). Si l'application tourne déjà, le chemin lui est
-  transmis (`WM_COPYDATA`) ; sinon elle démarre et ouvre la Bibliothèque.
-- **Sécurité** : noms d'entrée refusés s'ils sont absolus, contiennent un lecteur, `..`, `:` (flux alternatif),
-  des caractères interdits, un nom de périphérique (`CON`, `NUL`…) ou finissent par un point ; 5 000 fichiers et
-  2 Gio décompressés au plus ; ratio de compression > 200 refusé au-delà de 10 Mio (bombe zip) ; tailles réelles
-  plafonnées à l'extraction (les tailles annoncées peuvent mentir) ; archives chiffrées refusées ; `project.json`
-  validé (type connu, fichier principal présent). Extraction dans un dossier temporaire **de la bibliothèque**,
-  renommé seulement si tout a réussi : un paquet refusé ne laisse rien.
-- Zip : [miniz](https://github.com/richgel999/miniz) 3.0.2 (un fichier C, licence MIT), téléchargé par CMake avec
-  empreinte SHA-256 vérifiée.
+A `.wep` package is a zip archive: the wallpaper files, `project.json` (title, type, main file, preview) and the
+current settings / effects (`"settings"`, `"effects"`).
 
-## Effets superposables et interaction
+- **Export**: right-click a wallpaper › *Export as .wep package…*. A project (web, `project.json` folder) goes
+  whole; a shader goes with its `#include`s and channel images; an image goes with its depth map; the preview is
+  the project one or the thumbnail rendered by the engine. Already compressed media are stored as is, text is
+  compressed.
+- **Import**: *Import* button, **drag and drop** onto the window (files, folders, packages), or **double-click** a
+  `.wep` when the association is on (*Settings › Library*, `HKCU\Software\Classes` keys only, removed when
+  unchecked). When the application is already running, the path is passed to it (`WM_COPYDATA`); otherwise it
+  starts and opens the Library.
+- **Security**: entry names are rejected when absolute, containing a drive, `..`, `:` (alternate stream),
+  forbidden characters, a device name (`CON`, `NUL`…) or ending with a dot; 5,000 files and 2 GiB decompressed at
+  most; compression ratio > 200 rejected beyond 10 MiB (zip bomb); actual sizes capped during extraction (declared
+  sizes may lie); encrypted archives rejected; `project.json` validated (known type, main file present). Extraction
+  into a temporary folder **inside the library**, renamed only once everything succeeded: a rejected package leaves
+  nothing behind.
+- Zip: [miniz](https://github.com/richgel999/miniz) 3.0.2 (a single C file, MIT license), downloaded by CMake with
+  its SHA-256 hash verified.
 
-Réglables **par fond** dans le panneau latéral de la Bibliothèque (*Effets et interaction*, avec réinitialisation)
-et visibles en direct dans l'aperçu (cliquer dans l'aperçu déclenche une ondulation). Shaders, vidéos et images ;
-pas les fonds web (WebView2 compose lui-même son contenu).
+## Overlay effects and interaction
 
-- **Post-effets**, appliqués dans l'ordre choisi (flèches haut / bas) : aberration chromatique, flou gaussien
-  (deux passes séparables), bloom (seuil doux, mi-résolution), vignettage, grain film, lignes de balayage.
-- **Particules** dessinées par-dessus, procédurales (aucun tampon de particules) : pluie sur vitre (gouttes en
-  lentille qui réfractent le fond, reflet, bord sombre, gouttes qui glissent), neige, lucioles, poussière dans des
-  rayons de lumière. Réaction au son (graves, beats) et à la souris (la neige s'écarte, les lucioles sont
-  attirées, la poussière tourbillonne, la pluie s'efface sous le curseur), réglables.
-- **Souris** : ondulations au clic sur le bureau (déformation radiale de l'image finale, 8 au plus, 1,6 s) et
-  traînée lumineuse qui suit le curseur (couleur réglable), à partir de `InputForwarder`.
-- **Coût** : sans aucun effet, le fond est dessiné directement dans la swap chain (zéro passe, zéro texture).
-  Avec effets : le fond dessine dans une texture de scène (jamais écrasée, pour qu'une image fixe n'ait pas à être
-  redessinée), chaque effet actif ajoute une passe plein écran, puis une passe finale écrit dans la swap chain.
-  Un effet statique (ex. vignettage sur une image) garde la boucle au repos ; grain et particules redessinent
-  à chaque image. Textures libérées en pause. Mesuré : aurora 4,2 % → 7,5 % de GPU avec aberration, bloom,
-  vignettage, grain et pluie (`docs/bench-phase5.txt`).
+Set **per wallpaper** in the Library side panel (*Effects and interaction*, with a reset) and visible live in the
+preview (clicking the preview triggers a ripple). Shaders, videos and images; not web wallpapers (WebView2 composes
+its content itself).
 
-## Parallaxe 2.5D (carte de profondeur)
+- **Post effects**, applied in the chosen order (up / down arrows): chromatic aberration, Gaussian blur (two
+  separable passes), bloom (soft threshold, half resolution), vignette, film grain, scanlines.
+- **Particles** drawn on top, procedural (no particle buffer): rain on glass (lens-like drops refracting the
+  wallpaper, highlight, dark rim, sliding drops), snow, fireflies, dust in light beams. They react to sound (bass,
+  beats) and to the mouse (snow moves aside, fireflies are attracted, dust swirls, rain clears under the cursor),
+  adjustable.
+- **Mouse**: ripples when clicking the desktop (radial distortion of the final image, 8 at most, 1.6 s) and a
+  glowing trail following the cursor (adjustable color), from `InputForwarder`.
+- **Cost**: without any effect, the wallpaper is drawn directly into the swap chain (no pass, no texture). With
+  effects: the wallpaper draws into a scene texture (never overwritten, so that a still image does not have to be
+  redrawn), each active effect adds a fullscreen pass, then a final pass writes into the swap chain. A static effect
+  (e.g. a vignette on an image) keeps the loop idle; grain and particles redraw every frame. Textures are released
+  while paused. Measured: aurora 4.2% → 7.5% GPU with aberration, bloom, vignette, grain and rain
+  (`docs/bench-phase5.txt`).
 
-Une image accompagnée de sa **carte de profondeur** devient un décor en relief : chaque plan suit la souris selon sa
-distance, le premier plan glisse devant le fond.
+## 2.5D parallax (depth map)
 
-- **Fichiers** : `photo.jpg` + `photo_depth.png` (ou `photo.depth.png`) dans le même dossier, en niveaux de gris,
-  **clair = proche** (convention de MiDaS / Depth Anything), 8 ou 16 bits, n'importe quelle taille (ramenée à
-  1024 px). La carte n'apparaît pas comme un fond à part ; elle suit l'image à l'import et dans les paquets `.wep`.
-  Exemple livré : **Vallée en relief** (`assets/images/vallee`, généré par `tools/gen-depth-demo.js`).
-- **Réglages** (panneau latéral, visibles seulement si une carte est trouvée) : relief activé, intensité du relief,
-  plan immobile (profondeur qui ne bouge pas : 0 = fond, 1 = premier plan), mouvement automatique (lente orbite en
-  huit, sans souris), inversion (carte claire = loin). La *parallaxe souris* règle la réponse au curseur.
-- **Rendu** : pour chaque pixel, recherche du point de l'image qui y arrive (« parallax occlusion mapping » : couches
-  parcourues du premier plan vers le fond, 8 à 64 pas selon l'amplitude, puis interpolation). **Bords** : la carte
-  est préparée au chargement (plage étirée entre les centiles 1 et 99 %, premier plan dilaté de ~0,4 %, puis
-  adoucie) : l'étirement inévitable derrière un objet tombe dans le fond et non sur l'objet ; un zoom calculé
-  d'après les réglages (jamais d'après la souris) garantit qu'aucun bord de l'image n'apparaît.
-- **Coût** : comme une image ordinaire, rien n'est redessiné tant que la souris ne bouge pas (boucle au repos). Avec
-  le mouvement automatique, une image par trame : 60 FPS, ~3 % d'un cœur et ~2,6 % de GPU (RTX 3080, 2 écrans
-  1080p, `docs/bench-phase9.txt`).
-- **Obtenir une carte** : l'application ne calcule pas la profondeur et ne télécharge rien. Une carte se produit à
-  part, par exemple avec un modèle d'estimation de profondeur (Depth Anything, MiDaS) exécuté soi-même, un logiciel de
-  retouche qui exporte une carte de profondeur, ou la passe Z d'un rendu 3D (Blender : *Mist* ou *Z* normalisé,
-  inversé pour que le proche soit clair).
+An image paired with its **depth map** becomes a scene in relief: each plane follows the mouse according to its
+distance, the foreground slides in front of the background.
 
-## Contrôle et confort
+- **Files**: `photo.jpg` + `photo_depth.png` (or `photo.depth.png`) in the same folder, grayscale, **bright =
+  near** (MiDaS / Depth Anything convention), 8 or 16 bits, any size (reduced to 1024 px). The map does not show up
+  as a wallpaper of its own; it follows the image on import and in `.wep` packages. Bundled example: **Valley in
+  relief** (`assets/images/valley`, generated by `tools/gen-depth-demo.js`).
+- **Settings** (side panel, only shown when a map is found): relief on, relief strength, still plane (depth that
+  does not move: 0 = background, 1 = foreground), automatic motion (slow figure-eight orbit, no mouse needed),
+  inversion (bright map = far). The *mouse parallax* sets the response to the cursor.
+- **Rendering**: for each pixel, a search for the image point landing there ("parallax occlusion mapping": layers
+  walked from the foreground to the background, 8 to 64 steps depending on the amplitude, then interpolation).
+  **Edges**: the map is prepared on load (range stretched between the 1st and 99th percentiles, foreground dilated
+  by ~0.4%, then smoothed): the unavoidable stretching behind an object falls into the background, not on the
+  object; a zoom computed from the settings (never from the mouse) guarantees that no image edge shows.
+- **Cost**: like a regular image, nothing is redrawn while the mouse is still (idle loop). With automatic motion,
+  one image per frame: 60 FPS, ~3% of a core and ~2.6% GPU (RTX 3080, 2 1080p screens, `docs/bench-phase9.txt`).
+- **Getting a map**: the application does not compute depth and downloads nothing. Produce a map separately, for
+  example with a depth estimation model you run yourself (Depth Anything, MiDaS), photo editing software that exports
+  a depth map, or the Z pass of a 3D render (Blender: normalized *Mist* or *Z*, inverted so that near is bright).
 
-- **Raccourcis clavier globaux** (`RegisterHotKey`, actifs même fenêtre fermée), modifiables dans *Paramètres ›
-  Raccourcis clavier* (clic puis combinaison ; Échap annule, Retour arrière efface) :
+## Control and comfort
 
-  | Action | Par défaut |
+- **Global hotkeys** (`RegisterHotKey`, active even with the window closed), editable in *Settings › Shortcuts*
+  (click, then press the combination; Esc cancels, Backspace clears):
+
+  | Action | Default |
   |---|---|
-  | Fond suivant | Ctrl + Alt + → |
-  | Fond précédent | Ctrl + Alt + ← |
-  | Pause / reprise | Ctrl + Alt + P |
-  | Muet | Ctrl + Alt + M |
-  | Afficher / masquer la fenêtre | Ctrl + Alt + W |
+  | Next wallpaper | Ctrl + Alt + → |
+  | Previous wallpaper | Ctrl + Alt + ← |
+  | Pause / resume | Ctrl + Alt + P |
+  | Mute | Ctrl + Alt + M |
+  | Show / hide the window | Ctrl + Alt + W |
 
-  Conflits signalés : même combinaison pour deux actions, ou combinaison déjà prise par une autre application.
-  Une combinaison sans Ctrl / Alt / Maj / Win n'est acceptée que pour F13–F24, Pause et les touches multimédia.
-- **Fond précédent** : historique par écran (20 fonds), sinon ordre de rotation à rebours.
-- **Planification** (onglet *Automatisation*, prioritaire sur la playlist) :
-  - plages horaires (pas de 15 min, une plage peut passer minuit, hors plage le fond reste celui choisi) ;
-  - lever et coucher du soleil calculés localement (algorithme du NOAA, précision ~1 min) à partir d'une latitude
-    et d'une longitude saisies à la main, avec décalages ; soleil de minuit et nuit polaire gérés ;
-  - thème clair / sombre de Windows (`AppsUseLightTheme`, suivi en direct via `WM_SETTINGCHANGE`).
-  Le fond n'est imposé qu'au changement de créneau : un choix manuel reste en place jusqu'au créneau suivant.
-- **Profils** : *Gaming* (30 FPS, qualité 75 %, muet, pause si maximisé), *Travail* (30 FPS, volume 30 %),
-  *Batterie* (15 FPS, qualité 50 %, ralenti plutôt qu'arrêté sur batterie), plus des profils personnalisés
-  (FPS, qualité, règles de pause, volume, muet). Priorité : règle de l'application au premier plan (ex.
-  `game.exe`), puis profil « sur batterie », puis profil choisi ; bascule après ~1 s de stabilité.
-- **Accessibilité** : « Afficher les animations dans Windows » est respecté (`SPI_GETCLIENTAREAANIMATION`, suivi en
-  direct). Mode réduit (automatique, toujours ou jamais) : 15 FPS au plus, ni parallaxe ni transition.
-- **Zone de notification** : Fond précédent, Planification (case à cocher), sous-menu Profil.
+  Conflicts are reported: the same combination for two actions, or a combination already taken by another
+  application. A combination without Ctrl / Alt / Shift / Win is only accepted for F13–F24, Pause and the media keys.
+- **Previous wallpaper**: per-screen history (20 wallpapers), otherwise the rotation order backwards.
+- **Scheduling** (*Automation* tab, takes priority over the playlist):
+  - time slots (15-minute steps, a slot may go past midnight, outside any slot the chosen wallpaper stays);
+  - sunrise and sunset computed locally (NOAA algorithm, ~1 min precision) from a latitude and longitude typed by
+    hand, with offsets; midnight sun and polar night handled;
+  - Windows light / dark theme (`AppsUseLightTheme`, followed live through `WM_SETTINGCHANGE`).
+  The wallpaper is only imposed when the slot changes: a manual choice stays until the next slot.
+- **Profiles**: *Gaming* (30 FPS, 75% quality, muted, pause when maximized), *Work* (30 FPS, 30% volume),
+  *Battery* (15 FPS, 50% quality, slowed down rather than stopped on battery), plus custom profiles (FPS, quality,
+  pause rules, volume, mute). Priority: rule of the foreground application (e.g. `game.exe`), then the "on battery"
+  profile, then the chosen profile; switches after ~1 s of stability.
+- **Accessibility**: "Show animations in Windows" is respected (`SPI_GETCLIENTAREAANIMATION`, followed live).
+  Reduced mode (automatic, always or never): 15 FPS at most, no parallax nor transition, no interface animation.
+- **Notification area**: Previous wallpaper, Scheduling (checkbox), Profile submenu.
 
 ## Transitions
 
-Au changement de fond (manuel, playlist, « fond suivant », planification), l'ancien et le nouveau fond sont rendus
-chacun dans une `RenderTexture` puis composés par un shader de transition : **fondu**, **dissolve** (bruit
-fractal avec liseré lumineux), **balayage** (direction tirée au hasard, bord adouci), **zoom et fondu**, ou
-**aléatoire**. Durée de 0 à 3 s (0 = coupe nette). Réglage global dans *Paramètres › Transitions*, réglage
-propre dans *Playlist*.
+When the wallpaper changes (manually, playlist, "next wallpaper", schedule), the old and new wallpapers are each
+rendered into a `RenderTexture`, then composed by a transition shader: **fade**, **dissolve** (fractal noise with a
+glowing rim), **wipe** (random direction, soft edge), **zoom and fade**, or **random**. Duration from 0 to 3 s
+(0 = hard cut). Global setting in *Settings › Display › Transitions*, own setting in *Playlist*.
 
-- L'ancien fond n'est libéré qu'à la fin de la transition, ainsi que les deux textures intermédiaires (aucune
-  VRAM conservée au repos).
-- Réappliquer le même fond (réglage réinitialisé, nouvel essai) ne déclenche jamais de transition : une vidéo n'est
-  donc jamais décodée deux fois inutilement (et un même fichier vidéo reste partagé entre écrans).
-- Un fond web s'affiche lui-même (WebView2) : passage en coupe nette s'il est l'ancien ou le nouveau fond.
-- Une surface mise en pause pendant une transition la termine immédiatement.
+- The old wallpaper is only released at the end of the transition, together with the two intermediate textures (no
+  VRAM kept while idle).
+- Reapplying the same wallpaper (setting reset, retry) never triggers a transition: a video is therefore never
+  decoded twice for nothing (and the same video file stays shared between screens).
+- A web wallpaper displays itself (WebView2): hard cut when it is the old or the new wallpaper.
+- A surface paused during a transition finishes it immediately.
 
-## Types de fonds
+## Wallpaper types
 
-| Type | Fichiers | Moteur | Réglages |
+| Type | Files | Engine | Settings |
 |---|---|---|---|
-| Shader | `.hlsl` | HLSL temps réel style Shadertoy | vitesse, teinte, couleur, luminosité, parallaxe, `@param` |
-| Vidéo | `.mp4`, `.webm`, `.mkv`, `.mov`, `.avi`, `.wmv` | Media Foundation (Media Engine), décodage **GPU** (D3D11VA), trames copiées en VRAM | vitesse de lecture, ajustement, parallaxe, teinte, couleur, luminosité |
-| Image | `.png`, `.jpg`, `.bmp`, `.webp`, `.gif` (animé) | WIC ; GIF recomposés image par image ; relief 2.5D si une carte de profondeur accompagne l'image | ajustement, parallaxe (1 par défaut), vitesse des GIF, relief… |
-| Web | `index.html` (+ `project.json`) | Microsoft WebView2 | section `properties` du `project.json` |
+| Shader | `.hlsl` | real-time Shadertoy-style HLSL | speed, hue, color, brightness, parallax, `@param` |
+| Video | `.mp4`, `.webm`, `.mkv`, `.mov`, `.avi`, `.wmv` | Media Foundation (Media Engine), **GPU** decoding (D3D11VA), frames copied in VRAM | playback speed, fit, parallax, hue, color, brightness |
+| Image | `.png`, `.jpg`, `.bmp`, `.webp`, `.gif` (animated) | WIC; GIFs recomposed frame by frame; 2.5D relief when a depth map comes with the image | fit, parallax (1 by default), GIF speed, relief… |
+| Web | `index.html` (+ `project.json`) | Microsoft WebView2 | `properties` section of `project.json` |
 
-- **Vidéo** : boucle continue ; une même vidéo affichée sur plusieurs écrans (ou dans l'aperçu) n'est décodée
-  et entendue qu'**une fois**. En pause prolongée, le décodeur est libéré et la lecture reprend au même endroit.
-  Ajustement « remplir », « adapter » ou « étirer ». Les codecs disponibles sont ceux de Windows (H.264 et
-  HEVC/VP9/AV1 selon les extensions installées).
-- **Image / vidéo** : rien n'est redessiné tant que l'image ne change pas (nouvelle trame, mouvement de
-  parallaxe, réglage) : une image fixe ne coûte quasiment rien.
-- **Web, 100 % local** : le dossier du fond est servi sur un domaine virtuel (`https://wallpaper.example/`) ;
-  toute requête ou navigation vers l'extérieur est bloquée (et journalisée), les services réseau du navigateur
-  (mises à jour de composants, synchronisation, SmartScreen…) sont coupés. Profil : `%LOCALAPPDATA%\WallEnginePaper\WebView2`.
-  Les icônes du bureau captant la souris, les mouvements et clics sont rejoués dans la page (`pointermove`,
-  `mousemove`, `mousedown`, `mouseup`, `click`) et exposés par l'objet `window.wallEnginePaper` (voir
-  [API JavaScript](#api-javascript-des-fonds-web)).
+- **Video**: seamless loop; the same video shown on several screens (or in the preview) is decoded and heard only
+  **once**. After a long pause, the decoder is released and playback resumes at the same spot. "Fill", "fit" or
+  "stretch". The available codecs are the Windows ones (H.264, and HEVC/VP9/AV1 depending on installed extensions).
+- **Image / video**: nothing is redrawn while the image does not change (new frame, parallax movement, setting): a
+  still image costs almost nothing.
+- **Web, 100% local**: the wallpaper folder is served on a virtual domain (`https://wallpaper.example/`); every
+  request or navigation to the outside is blocked (and logged), the browser network services (component updates,
+  sync, SmartScreen…) are turned off. Profile: `%LOCALAPPDATA%\WallEnginePaper\WebView2`. Since the desktop icons
+  capture the mouse, moves and clicks are replayed in the page (`pointermove`, `mousemove`, `mousedown`,
+  `mouseup`, `click`) and exposed through the `window.wallEnginePaper` object (see
+  [JavaScript API](#javascript-api-for-web-wallpapers)).
 
-  Morceau en cours : `GlobalSystemMediaTransportControlsSessionManager` (C++/WinRT, thread dédié) — tout lecteur
-  qui s'affiche dans le contrôle multimédia de Windows (Spotify, navigateurs, lecteur Windows…). Statistiques :
-  `GetSystemTimes`, `GlobalMemoryStatusEx`, compteurs PDH « GPU Engine » (moteurs 3D) et « GPU Adapter Memory »,
-  `GetSystemPowerStatus`. Thème : `AppsUseLightTheme` et couleur d'accent DWM, poussés au chargement et à chaque
-  changement. Désactivables dans *Paramètres › Intégration système*. Rien n'est envoyé hors du PC ; le journal ne
-  contient ni titre ni artiste.
+  Now playing: `GlobalSystemMediaTransportControlsSessionManager` (C++/WinRT, dedicated thread) — any player that
+  shows up in the Windows media controls (Spotify, browsers, Windows player…). Statistics: `GetSystemTimes`,
+  `GlobalMemoryStatusEx`, PDH counters "GPU Engine" (3D engines) and "GPU Adapter Memory", `GetSystemPowerStatus`.
+  Theme: `AppsUseLightTheme` and the DWM accent color, pushed on load and on every change. Can be turned off in
+  *Settings › Library › System integration*. Nothing is sent outside the PC; the log contains neither title nor
+  artist.
 
-  Fonds d'exemple : **Now Playing** (`assets/web/nowplaying` : pochette floutée en fond avec fondu croisé, titre,
-  progression, spectre en miroir, pulsation au beat, mode démonstration sans musique) et **Widgets**
-  (`assets/web/widgets` : grande horloge, date, jauges processeur / mémoire / graphique / batterie, thème clair ou
-  sombre et couleur d'accent de Windows).
+  Sample wallpapers: **Now Playing** (`assets/web/nowplaying`: blurred cover art in the background with a
+  crossfade, title, progress, mirrored spectrum, beat pulse, demo mode without music) and **Widgets**
+  (`assets/web/widgets`: large clock, date, processor / memory / graphics / battery gauges, Windows light or dark
+  theme and accent color).
 
-  `project.json` d'un fond web (exemple complet : `assets/web/constellation`) :
+  `project.json` of a web wallpaper (full example: `assets/web/constellation`):
 
   ```json
   { "title": "Constellation", "type": "web", "file": "index.html", "preview": "preview.png",
-    "properties": { "count": { "type": "slider", "label": "Étoiles", "value": 220, "min": 40, "max": 600 },
+    "properties": { "count": { "type": "slider", "label": "Stars", "value": 220, "min": 40, "max": 600 },
                     "color": { "type": "color", "value": [0.55, 0.42, 1.0] },
                     "attract": { "type": "bool", "value": true } } }
   ```
 
-En cas d'échec (codec manquant, fichier illisible, runtime WebView2 absent), le fond est réessayé une fois puis
-remplacé par le shader de secours, avec une notification.
+On failure (missing codec, unreadable file, missing WebView2 runtime), the wallpaper is retried once, then replaced
+by the fallback shader, with a notification.
 
-## Compilation
+## Building
 
-Prérequis : Visual Studio 2022 (17.8+) ou 2026 avec « Développement Desktop C++ », CMake ≥ 3.26.
-Les dépendances (nlohmann/json, Dear ImGui, SDK WebView2, miniz) sont téléchargées une fois par CMake, empreinte
-SHA-256 vérifiée. Le Release produit aussi `WallEnginePaper.pdb` (même binaire) pour lire les rapports de plantage.
+Requirements: Visual Studio 2022 (17.8+) or 2026 with "Desktop development with C++", CMake ≥ 3.26.
+The dependencies (nlohmann/json, Dear ImGui, WebView2 SDK, miniz) are downloaded once by CMake, SHA-256 hash
+verified. The Release build also produces `WallEnginePaper.pdb` (same binary) to read crash reports.
 
 ```powershell
-cmake --preset vs2022            # ou vs2026
+cmake --preset vs2022            # or vs2026
 cmake --build --preset vs2022-release
 ```
 
-**CI** (GitHub Actions, `.github/workflows/ci.yml`) : à chaque push sur `main` et à chaque pull request, compilation
-Release et `ctest` sur `windows-latest`, dépendances mises en cache (clé : empreinte de `cmake/Dependencies.cmake`).
+**CI** (GitHub Actions, `.github/workflows/ci.yml`): on every push to `main` and every pull request, Release build
+and `ctest` on `windows-latest`, dependencies cached (key: hash of `cmake/Dependencies.cmake`).
 
-**Release** (`.github/workflows/release.yml`) : pousser un tag `vX.Y.Z` compile, teste, puis `tools/package.ps1`
-produit le zip portable, le zip des symboles et l'installateur Inno Setup (`installer/WallEnginePaper.iss`),
-attachés à une GitHub Release (notes : `docs/release-notes.md`). Lancé à la main (*Run workflow*), il fait de même
-sans publier (artefacts seulement). Localement, sans installateur :
+**Release** (`.github/workflows/release.yml`): pushing a `vX.Y.Z` tag builds, tests, then `tools/package.ps1`
+produces the portable zip, the symbols zip and the Inno Setup installer (`installer/WallEnginePaper.iss`), attached
+to a GitHub Release (notes: `docs/release-notes.md`). Run by hand (*Run workflow*), it does the same without
+publishing (artifacts only). Locally, without the installer:
 
 ```powershell
-powershell -File tools/package.ps1 -BuildDir build/vs2026/Release -Version 2.0.0   # dist/
+powershell -File tools/package.ps1 -BuildDir build/vs2026/Release -Version 2.1.0   # dist/
 ```
 
-La CI est le seul endroit où du réseau est utilisé en dehors du téléchargement des dépendances ; l'application
-n'en utilise jamais.
+The CI is the only place where the network is used besides downloading the dependencies; the application never
+uses it.
 
-## Arborescence
+## Source tree
 
 ```
-CMakeLists.txt, CMakePresets.json, cmake/      Build, dépendances FetchContent, version
-.github/workflows/                           CI (build + tests) et Release (tag v*)
-installer/WallEnginePaper.iss                Installateur Inno Setup ; tools/package.ps1 : zip portable, symboles, installateur
-res/                                         app.ico (multi-tailles), logo.png, manifeste, ressources
-assets/shaders/                              aurora, plasma_spectrum, starfield + pack (ondes_de_choc, tunnel_spectral,
-                                             synthwave, nebuleuse, reaction_diffusion, encre, ocean, geode)
+CMakeLists.txt, CMakePresets.json, cmake/      Build, FetchContent dependencies, version
+.github/workflows/                           CI (build + tests) and Release (v* tag)
+installer/WallEnginePaper.iss                Inno Setup installer; tools/package.ps1: portable zip, symbols, installer
+res/                                         app.ico (multi-size), logo.png, manifest, resources
+assets/shaders/                              aurora, plasma_spectrum, starfield + pack (shockwaves, spectral_tunnel,
+                                             synthwave, nebula, reaction_diffusion, ink, ocean, geode)
+assets/images/valley/                        Valley in relief (image + depth map, tools/gen-depth-demo.js)
+assets/web/                                  constellation, nowplaying, widgets, sphere (WebGL2), orbits (Canvas)
 src/
   main.cpp
-  app/AppServices.h            Interface lue/pilotée par l'UI (découplage UI ⇄ moteur)
-  app/Application.*            Boucle cadencée (fonds + UI), surfaces, pauses, playlist, tray
-  audio/                       AudioCapture (WASAPI loopback), SpectrumAnalyzer (FFT 64 bandes, zones),
+  app/AppServices.h            Interface read / driven by the UI (UI ⇄ engine decoupling)
+  app/Application.*            Paced loop (wallpapers + UI), surfaces, pauses, playlist, tray, lock screen
+  audio/                       AudioCapture (WASAPI loopback), SpectrumAnalyzer (64-band FFT, zones),
                                BeatDetector (beats, tempo)
-  i18n/                        Tr / TrFormat, langue (auto, fr, en), English.inc (traductions)
-  core/                        Log, chemins (%APPDATA%\WallEnginePaper), UTF-8/16, RAII Win32
-  config/                      AppConfig + JSON, ConfigManager (sauvegarde atomique différée)
-  desktop/                     DesktopHost (WorkerW classique + 24H2), écrans, MonitorContext (surface)
-  input/InputForwarder.*       Curseur global sans hook
-  library/Library.*            Catalogue local (assets, fonds importés, dossiers, project.json)
-  library/Package.*            Paquets .wep : export, import sécurisé (miniz)
-  system/FileAssociation.*     Association .wep (HKCU)
-  render/                      Device D3D11 partagé, FrameLimiter, RenderTexture, TextureLoader (WIC),
-                               TransitionRenderer (shader de transition), TextureWriter (captures PNG),
-                               EffectsRenderer (post-effets, particules, ondulations, traînée),
-                               HdrOutput (écran HDR, blanc SDR, conversion sRGB → scRGB)
-  effects/Interaction.*        Ondulations et traînée du curseur (logique pure)
-  system/Autostart.*           Clé Run de l'utilisateur
-  system/LockScreen.*          Écran de verrouillage (WinRT, thread MTA dédié)
-  system/SystemInfo.*          Thème clair/sombre, animations Windows, couleur d'accent, application au premier plan
-  system/MediaSession.*        Morceau en cours (SMTC, C++/WinRT) ; system/SystemStats.* CPU, RAM, GPU (PDH), batterie
-  control/                     SunTimes (NOAA), Scheduler, Profiles (réglages effectifs), HotkeyManager
-  watchdog/PerformanceWatchdog.*  Plein écran / maximisé par écran, batterie, mode présentation
-  wallpaper/IWallpaperBackend.h, WallpaperFactory.*   Contrat commun, fabrique
-  wallpaper/shader/            ShaderBackend (HLSL style Shadertoy)
-  wallpaper/media/             MediaCompositor : ajustement, parallaxe, couleur (images et vidéos)
-  wallpaper/scene/             SceneBackend (images), GifAnimation (GIF animés), DepthMap (parallaxe 2.5D)
-  wallpaper/video/             VideoPlayer (Media Engine partagé), VideoBackend, VideoThumbnail
-  wallpaper/web/               WebBackend (WebView2 verrouillé en local + pont JS)
-  ui/                          ControlPanel (fenêtre + ImGui), ControlPanelViews, ShaderEditor, UiStyle, TrayIcon,
-                               Juice (animations, ressorts, particules, sons synthétisés),
+  i18n/                        Tr / TrFormat / TrText, language (auto, fr, en), French.inc (translations)
+  core/                        Log, paths (%APPDATA%\WallEnginePaper), UTF-8/16, Win32 RAII, FileWatcher
+  config/                      AppConfig + JSON, ConfigManager (deferred atomic save)
+  desktop/                     DesktopHost (classic WorkerW + 24H2), screens, MonitorContext (surface)
+  input/InputForwarder.*       Global cursor without a hook
+  library/Library.*            Local catalog (assets, imported wallpapers, folders, project.json)
+  library/Package.*            .wep packages: export, safe import (miniz)
+  render/                      Shared D3D11 device, FrameLimiter, RenderTexture, TextureLoader (WIC),
+                               TransitionRenderer, TextureWriter (PNG captures),
+                               EffectsRenderer (post effects, particles, ripples, trail),
+                               HdrOutput (HDR screen, SDR white, sRGB → scRGB conversion)
+  effects/Interaction.*        Cursor ripples and trail (pure logic)
+  system/                      Autostart (Run key), FileAssociation (.wep, HKCU), LockScreen (WinRT, MTA thread),
+                               SystemInfo (theme, animations, accent, foreground app), MediaSession (SMTC),
+                               SystemStats (CPU, RAM, GPU through PDH, battery), GpuUsage (measurements)
+  control/                     SunTimes (NOAA), Scheduler, Profiles (effective settings), HotkeyManager
+  watchdog/PerformanceWatchdog.*  Fullscreen / maximized per screen, battery, presentation mode
+  wallpaper/IWallpaperBackend.h, WallpaperFactory.*   Shared contract, factory
+  wallpaper/shader/            ShaderBackend (Shadertoy-style HLSL), ShaderSource (@param, @buffer, @channel,
+                               compiler messages)
+  wallpaper/media/             MediaCompositor: fit, parallax, color, 2.5D relief (images and videos)
+  wallpaper/scene/             SceneBackend (images), GifAnimation (animated GIFs), DepthMap (2.5D parallax)
+  wallpaper/video/             VideoPlayer (shared Media Engine), VideoBackend, VideoThumbnail
+  wallpaper/web/               WebBackend (WebView2 locked to local content + JS bridge)
+  ui/                          ControlPanel (window + ImGui), ControlPanelViews, ShaderEditor, UiStyle, TrayIcon,
+                               Juice (animations, springs, particles, synthesized sounds, precise sliders),
                                FileDialogs
-  core/FileWatcher.*           Surveillance de dossier (ReadDirectoryChangesW, asynchrone)
-  wallpaper/shader/ShaderSource.*  Annotations (@param, @buffer, @channel), messages du compilateur
-assets/images/vallee/          Vallée en relief (image + carte de profondeur, tools/gen-depth-demo.js)
-assets/web/                    constellation, nowplaying, widgets, sphere (WebGL2), orbites (Canvas)
 tests/                         Tests (ctest)
 ```
 
-## Fonds réactifs au son
+## Audio-reactive wallpapers
 
-- **Capture** : WASAPI « loopback » sur la sortie audio par défaut : uniquement ce que le PC envoie aux
-  haut-parleurs (jamais le micro), analysé localement. Thread dédié, suit le changement de sortie (casque…).
-- **Analyse** : FFT de 2048 échantillons (fenêtre de Hann), nouvelle analyse tous les 512 échantillons
-  (~94/s), 64 bandes normalisées en dB (compensation +3 dB/octave), attaque rapide, relâchement lent.
-  Au-dessus d'environ 1 kHz les bandes sont logarithmiques ; en dessous, une bande par bin de FFT. Graves :
-  bandes 0 à 9 (~20–260 Hz), médiums 10 à 48 (~260 Hz–3,9 kHz), aigus 49 à 63.
-- **Gain automatique** (activé par défaut) : une source calme est remontée jusqu'à +18 dB (enveloppe RMS lente,
-  ~4 s), jamais atténuée, gelée pendant les silences pour éviter un sursaut à la reprise.
-- **Validation** : sinusoïdes (100 Hz, 1 kHz, 8 kHz), bruit rose et kick à 120 BPM joués réellement et relus en
-  loopback avec `--audio-debug` : bonne bande, bruit rose plat (~0,5 sur les trois zones), retour à 0 en moins
-  d'une seconde de silence, latence estimée < 50 ms (fenêtre de 43 ms + sondage de 10 ms). Une capture
-  interrompue (périphérique désactivé, format de mixage modifié) est rouverte automatiquement.
-- **Graves / médiums / aigus** : trois zones par fréquence (~20–250 Hz, 250 Hz–4 kHz, 4–16 kHz), mélange du
-  maximum et de la moyenne des bandes, lissées par une attaque et un relâchement réglables (10 ms / 200 ms).
-- **Beat et tempo** : flux spectral « SuperFlux » (hausse du spectre en dB par rapport au maximum des bins voisins
-  de l'analyse précédente, graves pondérés ×1, médiums ×0,4, aigus ×0,1) ; un beat est un pic local au-dessus d'un
-  seuil adaptatif (moyenne + 1,5 σ sur 1,5 s, 2 × la moyenne, 30 % des attaques fortes des 3 dernières secondes,
-  divisés par la sensibilité). Tempo : autocorrélation de la nouveauté sur 6 s, 2 fois par seconde, pondérée
-  autour de 120 BPM (évite les erreurs d'octave), interpolation parabolique, changement confirmé deux fois ;
-  oublié après 5 s sans beat. L'intensité vaut 1 au beat et décroît sur un quart de période.
-  Mesuré en loopback réel : kick à 120 BPM → 119,8 BPM, kick à 128 BPM → 127,9 BPM (en ~3 s), bruit rose → aucun beat.
-- **Utilisation** : shaders (`iBass`, `iMid`, `iTreble`, `iBeat`, `iBpm`, `iBeatTime`, `iBeatCount`,
-  `AudioBand(i)`, `AudioSample(x)`, `iAudioLevel`), fonds web (`wep.audioBands`, `wep.bpm`,
-  `wep.on('beat', …)`, `wep.on('audio', …)`), aperçu de l'interface. Réglages : *Paramètres › Audio*
-  (activation, sensibilité, gain automatique, sensibilité du beat, attaque / relâchement, spectre en direct,
-  vumètre graves / médiums / aigus avec pastille de beat et tempo).
-- **Coût** : la capture ne tourne que si quelque chose est dessiné ; en pause ou en jeu plein écran, aucun
-  thread audio.
+- **Capture**: WASAPI "loopback" on the default audio output: only what the PC sends to the speakers (never the
+  microphone), analyzed locally. Dedicated thread, follows output changes (headset…).
+- **Analysis**: 2048-sample FFT (Hann window), a new analysis every 512 samples (~94/s), 64 bands normalized in dB
+  (+3 dB/octave compensation), fast attack, slow release. Above about 1 kHz the bands are logarithmic; below, one
+  band per FFT bin. Bass: bands 0 to 9 (~20–260 Hz), mids 10 to 48 (~260 Hz–3.9 kHz), treble 49 to 63.
+- **Auto gain** (on by default): a quiet source is raised by up to +18 dB (slow RMS envelope, ~4 s), never
+  attenuated, frozen during silences to avoid a jump when the sound resumes.
+- **Validation**: sine waves (100 Hz, 1 kHz, 8 kHz), pink noise and a 120 BPM kick actually played and read back in
+  loopback with `--audio-debug`: right band, flat pink noise (~0.5 on the three zones), back to 0 within a second of
+  silence, estimated latency < 50 ms (43 ms window + 10 ms polling). An interrupted capture (device disabled, mix
+  format changed) is reopened automatically.
+- **Bass / mid / treble**: three frequency zones (~20–250 Hz, 250 Hz–4 kHz, 4–16 kHz), a mix of the maximum and the
+  average of the bands, smoothed by an adjustable attack and release (10 ms / 200 ms).
+- **Beat and tempo**: "SuperFlux" spectral flux (rise of the dB spectrum compared with the maximum of the
+  neighboring bins of the previous analysis, bass weighted ×1, mids ×0.4, treble ×0.1); a beat is a local peak above
+  an adaptive threshold (mean + 1.5 σ over 1.5 s, 2 × the mean, 30% of the strong attacks of the last 3 seconds,
+  divided by the sensitivity). Tempo: autocorrelation of the novelty over 6 s, twice per second, weighted around
+  120 BPM (avoids octave errors), parabolic interpolation, a change must be confirmed twice; forgotten after 5 s
+  without beats. Intensity is 1 on the beat and decays over a quarter period.
+  Measured in real loopback: kick at 120 BPM → 119.8 BPM, kick at 128 BPM → 127.9 BPM (in ~3 s), pink noise → no beat.
+- **Use**: shaders (`iBass`, `iMid`, `iTreble`, `iBeat`, `iBpm`, `iBeatTime`, `iBeatCount`, `AudioBand(i)`,
+  `AudioSample(x)`, `iAudioLevel`), web wallpapers (`wep.audioBands`, `wep.bpm`, `wep.on('beat', …)`,
+  `wep.on('audio', …)`), interface preview. Settings: *Settings › Audio* (on/off, sensitivity, auto gain, beat
+  sensitivity, attack / release, live spectrum, bass / mid / treble meter with beat dot and tempo).
+- **Cost**: the capture only runs when something is drawn; while paused or in a fullscreen game, no audio thread.
 
 ## Tests
 
@@ -429,108 +424,107 @@ cmake --build --preset vs2026-release --target WallEnginePaperTests
 ctest --test-dir build/vs2026 -C Release
 ```
 
-`tests/SpectrumAnalyzerTest.cpp` : sinusoïdes pures (100 Hz à 12 kHz) dans la bonne bande, silence nul,
-retombée, niveau proportionnel au volume, gain automatique (source calme remontée, son fort intact, silence),
-zones graves / médiums / aigus, relâchement réglable.
-`tests/BeatDetectorTest.cpp` : clics à 90/120/128/140 BPM et kick + charleston à 100/120/128 BPM (tempo à ±2 BPM,
-nombre de beats, charleston ignoré), décroissance de l'intensité, silence, bruit rose et son tenu sans beat, oubli
-du tempo, sensibilité. `LWE_BEAT_TRACE=1` affiche la nouveauté et le seuil image par image.
-`tests/ConfigTest.cpp` : aller-retour JSON des nouveaux réglages (dont écran de verrouillage et interface), ancien `config.json` (valeurs par défaut),
-valeurs aberrantes bornées, transition aléatoire toujours concrète.
-`tests/EffectsTest.cpp` : activité et animation des réglages d'effets, aller-retour JSON, ordre invalide remplacé,
-ondulations (8 au plus, durée de vie) et traînée (espacement, 24 points, effacement).
-`tests/ShaderSourceTest.cpp` : annotations `@param` / `@buffer` / `@channel` (feedback, résolution, image, audio,
-clavier, erreurs signalées), messages du compilateur ramenés à la ligne du fichier, modèle « Nouveau shader ».
-`tests/PackageTest.cpp` : chemins d'archive sûrs ou refusés, `project.json`, nom de dossier, aller-retour export →
-import (shader + image de canal, réglages, effets), archives hostiles refusées sans rien écrire (zip-slip, chemin
-absolu, bombe zip, taille, sans `project.json`, pas un zip), dossier racine unique accepté.
-`tests/ControlTest.cpp` : lever / coucher du soleil (Paris été / hiver, New York, Sydney, Tromsø polaire),
-plages horaires (passage de minuit, trou, fin exclue), modes soleil et thème, format et lecture des raccourcis,
-correspondance d'exécutable, priorité des profils, réglages effectifs (profil, animations réduites).
-`tests/I18nTest.cpp` : langue forcée ou automatique, repli sur le français, identifiants ImGui `##` conservés,
-`TrFormat`, table anglaise cohérente (clés uniques, mêmes champs `{}`, retours à la ligne et `%` dans les deux
-langues : une traduction ne peut pas provoquer d'erreur de formatage).
-`tests/DepthMapTest.cpp` : carte associée (`_depth`, `.depth`, carte sans image = fond ordinaire), plage étirée
-malgré un pixel aberrant, inversion, carte uniforme, dilatation du premier plan et adoucissement des marches, zoom de
-couverture suffisant pour tout plan de mise au point, nombre de pas.
+`tests/SpectrumAnalyzerTest.cpp`: pure sine waves (100 Hz to 12 kHz) in the right band, empty silence, falloff,
+level proportional to the volume, auto gain (quiet source raised, loud sound untouched, silence), bass / mid /
+treble zones, adjustable release.
+`tests/BeatDetectorTest.cpp`: clicks at 90/120/128/140 BPM and kick + hi-hat at 100/120/128 BPM (tempo within
+±2 BPM, number of beats, hi-hat ignored), intensity decay, silence, pink noise and sustained tone without beats,
+tempo forgotten, sensitivity. `LWE_BEAT_TRACE=1` prints the novelty and the threshold frame by frame.
+`tests/ConfigTest.cpp`: JSON round trip of the newer settings (lock screen and interface included), old
+`config.json` (defaults), out-of-range values clamped, random transition always concrete.
+`tests/EffectsTest.cpp`: activity and animation of effect settings, JSON round trip, invalid order replaced,
+ripples (8 at most, lifetime) and trail (spacing, 24 points, fading).
+`tests/ShaderSourceTest.cpp`: `@param` / `@buffer` / `@channel` annotations (feedback, resolution, image, audio,
+keyboard, reported errors), compiler messages mapped back to the file line, "New shader" template.
+`tests/PackageTest.cpp`: safe or rejected archive paths, `project.json`, folder name, export → import round trip
+(shader + channel image, settings, effects; image + depth map), hostile archives rejected without writing anything
+(zip-slip, absolute path, zip bomb, size, no `project.json`, not a zip), single root folder accepted.
+`tests/ControlTest.cpp`: sunrise / sunset (Paris summer / winter, New York, Sydney, polar Tromsø), time slots
+(across midnight, gap, end excluded), sun and theme modes, hotkey formatting and parsing, executable matching,
+profile priority, effective settings (profile, reduced motion).
+`tests/I18nTest.cpp`: forced or automatic language, fallback to English, ImGui `##` identifiers preserved,
+`TrFormat`, `TrText`, consistent French table (unique keys, same `{}` fields, line breaks and `%` in both languages:
+a translation can never cause a formatting error).
+`tests/DepthMapTest.cpp`: matching map (`_depth`, `.depth`, a map without an image = ordinary wallpaper), range
+stretched despite an outlier pixel, inversion, uniform map, foreground dilation and step smoothing, cover zoom large
+enough for any focus plane, number of steps.
 
-## Points d'architecture
+## Architecture notes
 
-**Accroche au bureau.** `DesktopHost` envoie `0x052C` à `Progman` puis détecte la disposition : *classique*
-(WorkerW de premier niveau derrière les icônes) ou *24H2+* (WorkerW enfant de Progman : nos surfaces sont
-insérées sous `SHELLDLL_DefView`, avec `WS_EX_LAYERED`). À la fermeture, le papier peint natif est repeint ; un
-filtre d'exception fait de même en cas de plantage. Redémarrage de l'Explorateur et changements d'écrans gérés.
+**Desktop attachment.** `DesktopHost` sends `0x052C` to `Progman`, then detects the layout: *classic* (top-level
+WorkerW behind the icons) or *24H2+* (WorkerW child of Progman: our surfaces are inserted below
+`SHELLDLL_DefView`, with `WS_EX_LAYERED`). On exit, the native wallpaper is repainted; an exception filter does the
+same on a crash. Explorer restarts and screen changes are handled.
 
-**Pauses.** Pause globale (manuelle, écran éteint, session verrouillée, batterie) et pause **par écran** :
-toutes les 500 ms, `PerformanceWatchdog` repère une application plein écran ou borderless (ou maximisée, en
-option) sur chaque écran ; seul l'écran recouvert cesse d'être dessiné. Quand plus rien n'est dessiné, le thread
-dort (0 % CPU) et la mémoire temporaire du pilote est rendue (`IDXGIDevice3::Trim`).
+**Pauses.** Global pause (manual, display off, locked session, battery) and **per-screen** pause: every 500 ms,
+`PerformanceWatchdog` spots a fullscreen or borderless application (or a maximized one, optionally) on each
+screen; only the covered screen stops being drawn. When nothing is drawn anymore, the thread sleeps (0% CPU) and
+the driver's temporary memory is given back (`IDXGIDevice3::Trim`).
 
-**Coût.** Device créé avec `PREVENT_INTERNAL_THREADING_OPTIMIZATIONS`, swap chains flip avec objet d'attente de
-latence, priorité CPU basse et priorité GPU abaissée, shaders compilés une seule fois pour N écrans.
-Mesuré (RTX 3080, 2 écrans 1080p, 60 FPS) : ~2,3 % d'un cœur et ~47 Mo fenêtre fermée ; ~3 % et ~56 Mo
-fenêtre ouverte.
+**Cost.** Device created with `PREVENT_INTERNAL_THREADING_OPTIMIZATIONS`, flip swap chains with a latency waitable
+object, low CPU priority and lowered GPU priority, shaders compiled once for N screens. Measured (RTX 3080, two
+1080p screens, 60 FPS): ~2.3% of a core and ~47 MB with the window closed; ~3% and ~56 MB with the window open.
 
-**Repos.** Quand aucune surface n'a rien présenté depuis ~0,5 s (image fixe, vidéo entre deux trames lentes) et
-que la souris ne bouge pas, la boucle ne se réveille plus que 10 fois par seconde au lieu de 60 : une image fixe
-passe de ~1 à 3 % d'un cœur à ~0,3 à 0,9 %. Le moindre mouvement de souris (parallaxe), un réglage ou un
-changement de fond rétablit aussitôt la cadence normale.
+**Idle.** When no surface has presented anything for ~0.5 s (still image, video between two slow frames) and the
+mouse does not move, the loop only wakes up 10 times per second instead of 60: a still image goes from ~1–3% of a
+core to ~0.3–0.9%. The slightest mouse movement (parallax), a setting or a wallpaper change immediately restores the
+normal pace.
 
-## Créer son fond
+## Making your own wallpaper
 
-Quatre chemins, du plus simple au plus libre :
+Four ways, from the simplest to the freest:
 
-1. **Une image ou une vidéo** : *Bibliothèque › Importer…* (ou glisser-déposer le fichier sur la fenêtre). Le
-   fichier est copié dans `%APPDATA%\WallEnginePaper\library` ; réglages (ajustement, parallaxe, couleur) et
-   effets (bloom, pluie…) dans le panneau latéral.
-2. **Un shader** : onglet *Éditeur › Nouveau*. Le modèle commenté est enregistré dans la bibliothèque et s'affiche
-   dans l'aperçu à chaque frappe ; les erreurs sont surlignées à la ligne. Ajouter des réglages avec `@param`, du
-   son avec `iBass` / `iBeat`, des passes avec `@buffer` (voir [Écrire un shader](#écrire-un-shader)), puis
-   *Appliquer comme fond*. Un éditeur externe convient aussi : chaque sauvegarde recompile à chaud.
-3. **Une page web** : un dossier avec `index.html` et `project.json` (titre, type `web`, aperçu, réglages),
-   importé par *Importer…* (choisir le dossier ou le `project.json`). Tout est servi en local : pas de CDN,
-   embarquer bibliothèques, polices et images dans le dossier. Exemples à copier : `assets/web/constellation`
-   (Canvas 2D, réglages, souris), `assets/web/sphere` (WebGL2, son), `assets/web/nowplaying` (morceau en cours),
-   `assets/web/widgets` (statistiques, thème).
-4. **Le partager** : clic droit › *Exporter en paquet .wep…* ; le destinataire double-clique sur le fichier.
+1. **An image or a video**: *Library › Import…* (or drag and drop the file onto the window). The file is copied to
+   `%APPDATA%\WallEnginePaper\library`; settings (fit, parallax, color) and effects (bloom, rain…) in the side
+   panel. Add a `_depth.png` next to an image for 2.5D relief.
+2. **A shader**: *Editor › New* tab. The commented template is saved in the library and shown in the preview on
+   every keystroke; errors are highlighted on their line. Add settings with `@param`, sound with `iBass` /
+   `iBeat`, passes with `@buffer` (see [Writing a shader](#writing-a-shader)), then *Apply as wallpaper*. An
+   external editor works too: every save hot-recompiles.
+3. **A web page**: a folder with `index.html` and `project.json` (title, `web` type, preview, settings), imported
+   through *Import…* (pick the folder or the `project.json`). Everything is served locally: no CDN, ship
+   libraries, fonts and images in the folder. Examples to copy: `assets/web/constellation` (Canvas 2D, settings,
+   mouse), `assets/web/sphere` (WebGL2, sound), `assets/web/nowplaying` (now playing), `assets/web/widgets`
+   (statistics, theme).
+4. **Share it**: right-click › *Export as .wep package…*; the recipient double-clicks the file.
 
-Champs de `project.json` : `title`, `type` (`shader`, `video`, `image`, `web`), `file` (fichier principal,
-relatif au dossier), `preview` (image affichée dans la bibliothèque), `description`, `author`, `properties`.
-Une propriété : `type` `slider` (`value`, `min`, `max`), `bool` ou `color` (`[r, g, b]` entre 0 et 1), `label`.
+`project.json` fields: `title`, `type` (`shader`, `video`, `image`, `web`), `file` (main file, relative to the
+folder), `preview` (image shown in the library), `description`, `author`, `properties`. A property: `type` `slider`
+(`value`, `min`, `max`), `bool` or `color` (`[r, g, b]` between 0 and 1), `label`.
 
-### API JavaScript des fonds web
+### JavaScript API for web wallpapers
 
-Injectée avant le chargement de la page, en lecture seule : `const wep = window.wallEnginePaper;`
+Injected before the page loads, read-only: `const wep = window.wallEnginePaper;`
 
-| Membre | Type | Contenu |
+| Member | Type | Content |
 |---|---|---|
-| `wep.mouse` | objet | `x`, `y` (pixels de la page), `nx`, `ny` (0–1), `inside` (curseur sur cet écran) |
-| `wep.audio` | `Float32Array(64)` | spectre, 0–1, des graves aux aigus |
-| `wep.audioLevel` | nombre | niveau global, 0–1 |
-| `wep.audioBands` | objet | `bass`, `mid`, `treble`, 0–1, lissés |
-| `wep.bpm` | nombre | tempo estimé (0 si inconnu) |
-| `wep.beat` | nombre | 1 au beat, décroît jusqu'au suivant |
-| `wep.params` | objet | valeurs des `properties` du `project.json` (nombre, booléen, `[r, g, b, a]`) |
-| `wep.volume`, `wep.muted` | nombre, booléen | volume de l'application (appliqué aussi aux `<audio>` / `<video>` de la page) |
-| `wep.paused` | booléen | fond en pause (plein écran, pause manuelle…) : arrêter les animations coûteuses |
-| `wep.media` | objet | `available`, `title`, `artist`, `album`, `app`, `playing`, `position`, `duration` (s), `artwork` (data URL) |
-| `wep.mediaPosition()` | fonction | position du morceau extrapolée depuis la dernière mise à jour (s) |
-| `wep.system` | objet ou `null` | `cpu` (%), `ram {percent, used, total}` (Go), `gpu` (%), `vram {used, total}`, `battery {percent, charging}`, `time` |
-| `wep.theme` | objet | `dark`, `accent` (`'#rrggbb'`), `accentRgb` (`[r, g, b]`) |
-| `wep.on(type, fn)` | fonction | abonnement à un évènement (ci-dessous) |
+| `wep.mouse` | object | `x`, `y` (page pixels), `nx`, `ny` (0–1), `inside` (cursor on this screen) |
+| `wep.audio` | `Float32Array(64)` | spectrum, 0–1, from bass to treble |
+| `wep.audioLevel` | number | overall level, 0–1 |
+| `wep.audioBands` | object | `bass`, `mid`, `treble`, 0–1, smoothed |
+| `wep.bpm` | number | estimated tempo (0 when unknown) |
+| `wep.beat` | number | 1 on the beat, decays until the next one |
+| `wep.params` | object | values of the `project.json` `properties` (number, boolean, `[r, g, b, a]`) |
+| `wep.volume`, `wep.muted` | number, boolean | application volume (also applied to the page's `<audio>` / `<video>`) |
+| `wep.paused` | boolean | wallpaper paused (fullscreen, manual pause…): stop expensive animations |
+| `wep.media` | object | `available`, `title`, `artist`, `album`, `app`, `playing`, `position`, `duration` (s), `artwork` (data URL) |
+| `wep.mediaPosition()` | function | track position extrapolated since the last update (s) |
+| `wep.system` | object or `null` | `cpu` (%), `ram {percent, used, total}` (GB), `gpu` (%), `vram {used, total}`, `battery {percent, charging}`, `time` |
+| `wep.theme` | object | `dark`, `accent` (`'#rrggbb'`), `accentRgb` (`[r, g, b]`) |
+| `wep.on(type, fn)` | function | subscribes to an event (below) |
 
-| Évènement | Argument | Fréquence |
+| Event | Argument | Frequency |
 |---|---|---|
-| `'params'` | `wep.params` | au chargement et à chaque réglage |
-| `'mouse'` | `wep.mouse` | à chaque mouvement ou clic (aussi rejoués en `pointermove`, `mousedown`, `click`… sur la page) |
-| `'audio'` | `wep.audio` | à chaque image quand le son est actif |
-| `'beat'` | `{bpm, count, time}` (`time` : `performance.now()`) | à chaque beat |
-| `'pause'` | booléen | à chaque pause / reprise |
-| `'media'` | `wep.media` | une fois par seconde et au changement de morceau (pochette seulement au changement) |
-| `'system'` | `wep.system` | une fois par seconde |
-| `'theme'` | `wep.theme` | au chargement et au changement de thème ou d'accent |
+| `'params'` | `wep.params` | on load and on every setting change |
+| `'mouse'` | `wep.mouse` | on every move or click (also replayed as `pointermove`, `mousedown`, `click`… on the page) |
+| `'audio'` | `wep.audio` | every frame while sound is active |
+| `'beat'` | `{bpm, count, time}` (`time`: `performance.now()`) | on every beat |
+| `'pause'` | boolean | on every pause / resume |
+| `'media'` | `wep.media` | once per second and on track change (cover art only on change) |
+| `'system'` | `wep.system` | once per second |
+| `'theme'` | `wep.theme` | on load and when the theme or accent changes |
 
-`'media'` et `'system'` ne sont collectés que si la page s'y abonne. Exemple minimal :
+`'media'` and `'system'` are only collected when the page subscribes. Minimal example:
 
 ```html
 <canvas id="c"></canvas>
@@ -550,90 +544,91 @@ Injectée avant le chargement de la page, en lecture seule : `const wep = window
 </script>
 ```
 
-## Écrire un shader
+## Writing a shader
 
 ```hlsl
-// @title Mon fond
-// @description Affichée dans la bibliothèque.
-// @param float intensity 1.0 0.0 2.0 "Intensité"
-// @param color baseColor 0.2 0.5 1.0 "Couleur"
-// @param bool  showBars  true        "Afficher le spectre"
+// @title My wallpaper
+// @description Shown in the library.
+// @param float intensity 1.0 0.0 2.0 "Intensity"
+// @param color baseColor 0.2 0.5 1.0 "Color"
+// @param bool  showBars  true        "Show spectrum"
 
 void mainImage(out float4 fragColor, in float2 fragCoord)
 {
-    float2 uv = fragCoord / iResolution.xy;          // origine en bas à gauche (Shadertoy)
+    float2 uv = fragCoord / iResolution.xy;          // bottom-left origin (Shadertoy)
     float3 col = baseColor.rgb * intensity * (0.5 + AudioBass());
     fragColor = float4(col, 1.0);
 }
 ```
 
-Uniformes : `iResolution`, `iTime`, `iTimeDelta`, `iFrame`, `iFrameRate`, `iDate`, `iMouse`, `iMouseNorm`,
-`iParallax`, `iMouseInside`, `iAudioLevel`, `iAudioSpectrum[16]` (via `AudioBand(i)`, `AudioSample(x)`).
+Uniforms: `iResolution`, `iTime`, `iTimeDelta`, `iFrame`, `iFrameRate`, `iDate`, `iMouse`, `iMouseNorm`,
+`iParallax`, `iMouseInside`, `iAudioLevel`, `iAudioSpectrum[16]` (through `AudioBand(i)`, `AudioSample(x)`).
 
-| Uniforme audio | Contenu |
+| Audio uniform | Content |
 |---|---|
-| `iBass`, `iMid`, `iTreble` | zones ~20–250 Hz, 250 Hz–4 kHz, 4–16 kHz, lissées, [0, 1] (aussi `AudioBass()`…) |
-| `iBeat` | 1 au beat, décroît jusqu'au suivant |
-| `iBpm` | tempo estimé (0 si inconnu) |
-| `iBeatTime` | secondes depuis le dernier beat |
-| `iBeatCount` | nombre de beats depuis l'affichage du fond |
+| `iBass`, `iMid`, `iTreble` | zones ~20–250 Hz, 250 Hz–4 kHz, 4–16 kHz, smoothed, [0, 1] (also `AudioBass()`…) |
+| `iBeat` | 1 on the beat, decays until the next one |
+| `iBpm` | estimated tempo (0 when unknown) |
+| `iBeatTime` | seconds since the last beat |
+| `iBeatCount` | number of beats since the wallpaper was shown |
 
-Chaque `@param` (16 max) devient une macro et un réglage dans l'interface. Alias GLSL fournis (`vec2/3/4`,
-`fract`, `mix`, `mod`, `texture`, `texelFetch`…). Le dossier du shader est surveillé (`ReadDirectoryChangesW`) :
-sauvegarder le fichier, un `#include` ou une image de canal, même depuis un autre éditeur, recompile à chaud ;
-une erreur garde la version précédente et part dans le journal.
+Each `@param` (16 at most) becomes a macro and a setting in the interface; its label is translated when it matches
+an entry of the French table. GLSL aliases are provided (`vec2/3/4`, `fract`, `mix`, `mod`, `texture`,
+`texelFetch`…). The shader folder is watched (`ReadDirectoryChangesW`): saving the file, an `#include` or a channel
+image, even from another editor, hot-recompiles; an error keeps the previous version and goes to the log.
 
-### Multi-passes et canaux
+### Multipass and channels
 
-Jusqu'à quatre buffers (A à D, flottants 16 bits) rendus dans l'ordre avant l'image, avec feedback : une passe
-qui lit son propre buffer, ou un buffer pas encore rendu, obtient l'image précédente (ping-pong).
+Up to four buffers (A to D, 16-bit floats) rendered in order before the image, with feedback: a pass reading its own
+buffer, or a buffer not rendered yet, gets the previous frame (ping-pong).
 
 ```hlsl
-// @buffer A half                      // passe mainBufferA, à mi-résolution (ou quarter, 0.1 à 1)
-// @channel A 0 A                      // iChannel0 de A = A à l'image précédente (feedback)
-// @channel A 1 audio                  // texture 64x2 : spectre (v = 0,25) et forme d'onde (v = 0,75)
-// @channel image 0 A                  // l'image lit le buffer A de cette image
-// @channel image 1 image bruit.png    // image (chemin relatif au shader), répétée ; « clamp » pour borner
-// @channel image 2 keyboard           // 256x3 : enfoncée, appuyée à cette image, bascule
+// @buffer A half                      // mainBufferA pass, at half resolution (or quarter, 0.1 to 1)
+// @channel A 0 A                      // iChannel0 of A = A from the previous frame (feedback)
+// @channel A 1 audio                  // 64x2 texture: spectrum (v = 0.25) and waveform (v = 0.75)
+// @channel image 0 A                  // the image reads buffer A of this frame
+// @channel image 1 image noise.png    // image (path relative to the shader), repeated; "clamp" to clamp
+// @channel image 2 keyboard           // 256x3: held, pressed this frame, toggle
 
 void mainBufferA(out float4 fragColor, in float2 fragCoord) { /* ... Channel0(uv) ... */ }
 void mainImage(out float4 fragColor, in float2 fragCoord) { fragColor = Channel0(fragCoord / iResolution.xy); }
 ```
 
-Lecture des canaux dans la convention Shadertoy (v = 0 en bas) : `Channel0(uv)` … `Channel3(uv)`,
-`ChannelFetch(iChannel0, pixel)`, `iChannelResolution[n].xy`. Dans une passe de buffer, `iResolution` est la taille
-du buffer et la sortie est brute (ni teinte ni luminosité). Le clavier n'est lu que lorsque le bureau lui-même a le
-focus, et seulement pour quelques touches de jeu (flèches, ZQSD/WASD, espace, 1-5).
+Channels are read in the Shadertoy convention (v = 0 at the bottom): `Channel0(uv)` … `Channel3(uv)`,
+`ChannelFetch(iChannel0, pixel)`, `iChannelResolution[n].xy`. In a buffer pass, `iResolution` is the buffer size and
+the output is raw (no hue nor brightness). The keyboard is only read when the desktop itself has the focus, and only
+for a few game keys (arrows, ZQSD/WASD, space, 1-5).
 
-### Éditeur intégré
+### Built-in editor
 
-Onglet **Éditeur** (ou *Modifier dans l'éditeur* depuis la Bibliothèque) : coloration (mots-clés, types,
-fonctions, uniformes, annotations), numéros de ligne, erreurs HLSL surlignées à la ligne avec leur message,
-liste cliquable des erreurs, aperçu en direct recompilé 0,35 s après la dernière frappe (l'aperçu garde la
-dernière version valide), Ctrl+S, *Appliquer comme fond*. Un fichier modifié dans un autre éditeur est rechargé,
-ou signalé si le texte ouvert n'est pas enregistré. **Nouveau** part d'un modèle commenté (réglages, audio,
-pistes pour le multi-passes) enregistré dans la bibliothèque de l'utilisateur.
+**Editor** tab (or *Edit* from the Library): highlighting (keywords, types, functions, uniforms, annotations), line
+numbers, HLSL errors highlighted on their line with their message, clickable error list, live preview recompiled
+0.35 s after the last keystroke (the preview keeps the last valid version), Ctrl+S, *Apply as wallpaper*. A file
+changed in another editor is reloaded, or flagged when the open text is not saved. **New** starts from a commented
+template (settings, audio, multipass hints) saved in the user library.
 
-### Pack de contenu
+### Content pack
 
-| Fond | Type | Particularités |
+| Wallpaper | Type | Highlights |
 |---|---|---|
-| Ondes de choc | shader, son | un anneau par beat, cœur sur les graves, cercle de spectre |
-| Tunnel spectral | shader, son | parois = spectre, vitesse suivant le tempo |
-| Coucher synthwave | shader, son | ville = spectre, grille qui s'illumine au beat |
-| Nébuleuse pulsée | shader, son | étoiles sur les aigus, couleurs sur les médiums, cœur au beat |
-| Réaction-diffusion | shader multi-passes | Gray-Scott sur deux buffers (2 pas par image), souris et beats ensemencent |
-| Encre dans l'eau | shader multi-passes | encre transportée par un courant sans divergence, feedback |
-| Océan au crépuscule | shader | houle analytique, scintillement du soleil, nuages |
-| Géode | shader | cristaux de Voronoï en anneaux, facettes et éclats |
-| Sphère audio | web (WebGL2) | 18 000 points, latitude = bande de fréquence |
-| Orbites | web (Canvas) | planètes éclairées avec traînées, soleil au beat |
+| Shockwaves | shader, sound | one ring per beat, core on the bass, spectrum circle |
+| Spectral tunnel | shader, sound | walls = spectrum, speed following the tempo |
+| Synthwave sunset | shader, sound | city = spectrum, grid lighting up on the beat |
+| Pulsing nebula | shader, sound | stars on the treble, colors on the mids, core on the beat |
+| Reaction-diffusion | multipass shader | Gray-Scott on two buffers (2 steps per frame), mouse and beats seed it |
+| Ink in water | multipass shader | ink carried by a divergence-free current, feedback |
+| Ocean at dusk | shader | analytic swell, sun glitter, clouds |
+| Geode | shader | Voronoi crystals in rings, facets and sparkles |
+| Valley in relief | image + depth map | 2.5D parallax, automatic motion |
+| Audio sphere | web (WebGL2) | 18,000 points, latitude = frequency band |
+| Orbits | web (Canvas) | lit planets with trails, sun on the beat |
 
-Coût mesuré (RTX 3080, 2 écrans 1080p à 60 FPS, `docs/bench-phase6.txt`) : de 2,5 % (synthwave) à 11 %
-(nébuleuse) de GPU. Un écran 4K compte deux fois plus de pixels que ces deux écrans réunis : environ 5 à 22 %
-de ce GPU, soit une marge confortable pour 60 FPS en 4K sur une carte trois fois moins puissante.
+Measured cost (RTX 3080, two 1080p screens at 60 FPS, `docs/bench-phase6.txt`): from 2.5% (synthwave) to 11%
+(nebula) GPU. A 4K screen has twice as many pixels as these two screens together: about 5 to 22% of this GPU, a
+comfortable margin for 60 FPS in 4K on a card three times less powerful.
 
 ## Configuration
 
-`%APPDATA%\WallEnginePaper\config.json` (reprise automatique de l'ancien `%APPDATA%\LocalWallpaperEngine`).
-Fonds importés : `%APPDATA%\WallEnginePaper\library`. Journal : `%APPDATA%\WallEnginePaper\log.txt`.
+`%APPDATA%\WallEnginePaper\config.json` (automatic takeover of the former `%APPDATA%\LocalWallpaperEngine`; paths of
+bundled wallpapers renamed in 2.1 are migrated on load). Imported wallpapers: `%APPDATA%\WallEnginePaper\library`.
+Log: `%APPDATA%\WallEnginePaper\log.txt`.

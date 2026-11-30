@@ -35,15 +35,15 @@ struct FrameTiming {
 
 enum class SurfaceStatus { Presented, Skipped, DeviceLost, Error };
 
-// Transition demandee lors d'un changement de fond (type deja resolu : jamais Random).
+// Transition requested on a wallpaper change (type already resolved: never Random).
 struct TransitionRequest {
     TransitionType type = TransitionType::Fade;
     float seconds = 0.0f;  // 0 = coupe nette
-    float seed = 0.0f;     // [0, 1] : direction du balayage, motif du dissolve
+    float seed = 0.0f; // [0, 1]: wipe direction, dissolve pattern
 };
 
-// Une surface de rendu = une fenetre enfant de la couche du papier peint + sa swap chain DXGI
-// + le backend de fond d'ecran qui y dessine. Une par ecran (ou une seule en mode Span).
+// A render surface = a child window in the wallpaper layer + its DXGI swap chain
+// + the wallpaper backend drawing into it. One per screen (or a single one in Span mode).
 class MonitorContext {
 public:
     MonitorContext(RenderDevice& device, const DesktopHost& host, HINSTANCE instance, MonitorInfo info);
@@ -51,18 +51,18 @@ public:
     MonitorContext(const MonitorContext&) = delete;
     MonitorContext& operator=(const MonitorContext&) = delete;
 
-    // hdrRequested : sortie scRGB FP16 si l'ecran est en HDR (forceHdr : meme en SDR, pour les tests).
+    // hdrRequested: scRGB FP16 output when the screen is in HDR (forceHdr: even in SDR, for tests).
     bool Create(float renderScale, bool hdrRequested, std::wstring& error, bool forceHdr = false);
     const DisplayColorInfo& DisplayColor() const noexcept { return color_; }
     bool HdrActive() const noexcept { return hdrActive_; }
 
-    // Avec une transition : l'ancien backend continue d'etre rendu (texture "depuis") jusqu'a la fin du
-    // fondu, puis il est libere. Sans transition, ou si l'un des deux fonds s'affiche lui-meme (web), coupe nette.
+    // With a transition: the old backend keeps being rendered (the "from" texture) until the end of the
+    // fade, then it is released. Without a transition, or when either wallpaper displays itself (web), hard cut.
     void AttachBackend(std::unique_ptr<IWallpaperBackend> backend, WallpaperDesc desc,
                        const TransitionRequest& transition = {});
     bool InTransition() const noexcept { return outgoing_ != nullptr; }
 
-    // Post-effets, particules et interaction souris du fond affiche (sans effet actif : aucun cout).
+    // Post effects, particles and mouse interaction of the displayed wallpaper (none active: no cost).
     void SetEffects(const EffectSettings& effects);
     IWallpaperBackend* Backend() const noexcept { return backend_.get(); }
     const WallpaperDesc& Desc() const noexcept { return desc_; }
@@ -74,20 +74,20 @@ public:
     bool UsesFlipModel() const noexcept { return flipModel_; }
 
     void UpdatePointer(const GlobalPointerState& pointer, float deltaSeconds);
-    // Animations reduites (accessibilite) : la parallaxe reste au centre.
+    // Reduced motion (accessibility): the parallax stays centered.
     void SetParallaxEnabled(bool enabled) noexcept { parallaxEnabled_ = enabled; }
     SurfaceStatus RenderFrame(const FrameTiming& timing, const AudioSpectrum& audio);
     void Show();
 
-    // `globalPause` : pause manuelle, ecran eteint, batterie... ; `autoPause` : cet ecran est recouvert
-    // par une application plein ecran (PerformanceWatchdog). Le backend n'est notifie qu'aux transitions.
+    // `globalPause`: manual pause, display off, battery...; `autoPause`: this screen is covered
+    // by a fullscreen application (PerformanceWatchdog). The backend is only notified on changes.
     void SetPaused(bool globalPause, bool autoPause);
     bool IsPaused() const noexcept { return paused_; }
     bool IsAutoPaused() const noexcept { return autoPaused_; }
 
     void MaintenanceTick();
 
-    // Enregistre la prochaine image du fond en PNG (--capture), reduite a maxWidth pixels de large.
+    // Saves the next wallpaper frame as PNG (--capture), scaled down to maxWidth pixels wide.
     void RequestCapture(std::filesystem::path file, uint32_t maxWidth);
 
 private:
@@ -95,7 +95,7 @@ private:
     bool CreateSwapChain(std::wstring& error);
     HRESULT TryCreateSwapChain(DXGI_SWAP_EFFECT effect, UINT bufferCount);
     bool PrepareTransition();
-    // Cible de l'image finale : la swap chain, ou la texture SDR convertie ensuite en scRGB.
+    // Final image target: the swap chain, or the SDR texture converted to scRGB afterwards.
     ID3D11RenderTargetView* FinalTarget() const noexcept { return hdrActive_ ? sdrTexture_.rtv.Get() : renderTarget_.Get(); }
     void ProbeHdrConversion();
     void EndTransition();
@@ -108,7 +108,7 @@ private:
     HWND window_ = nullptr;
     Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain_;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> renderTarget_;
-    UniqueHandle frameLatencyWaitable_;  // signale quand la swap chain peut accepter une nouvelle image
+    UniqueHandle frameLatencyWaitable_; // signaled when the swap chain can accept a new frame
     uint32_t bufferWidth_ = 1;
     uint32_t bufferHeight_ = 1;
     bool flipModel_ = false;
@@ -116,7 +116,7 @@ private:
     std::unique_ptr<IWallpaperBackend> backend_;
     WallpaperDesc desc_;
 
-    // Transition en cours (outgoing_ != nullptr).
+    // Transition in progress (outgoing_ != nullptr).
     std::unique_ptr<IWallpaperBackend> outgoing_;
     TransitionRequest transition_;
     float transitionElapsed_ = 0.0f;
@@ -128,7 +128,7 @@ private:
 
     bool latencyTokenHeld_ = false;
     bool parallaxEnabled_ = true;
-    // Effets (effectsOn_ : textures pretes et au moins un effet actif).
+    // Effects (effectsOn_: textures ready and at least one effect active).
     EffectSettings effects_;
     std::unique_ptr<EffectsRenderer> effectsRenderer_;
     bool effectsOn_ = false;

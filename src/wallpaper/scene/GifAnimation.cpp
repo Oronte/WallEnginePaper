@@ -42,7 +42,7 @@ bool GifAnimation::Load(const std::filesystem::path& file, std::wstring& error) 
     if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) ||
         FAILED(factory->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand,
                                                   &decoder))) {
-        error = L"image illisible";
+        error = L"unreadable image";
         return false;
     }
     GUID container{};
@@ -73,7 +73,7 @@ bool GifAnimation::Load(const std::filesystem::path& file, std::wstring& error) 
         frame.top = ReadUInt(metadata.Get(), L"/imgdesc/Top", 0);
         frame.width = width;
         frame.height = height;
-        // Delai en centiemes de seconde ; comme les navigateurs, on corrige les valeurs nulles ou minuscules.
+        // Delay in hundredths of a second; like browsers, zero or tiny values are corrected.
         const uint32_t delay = ReadUInt(metadata.Get(), L"/grctlext/Delay", 10);
         frame.delay = delay <= 1 ? 0.1 : delay / 100.0;
         frame.disposal = static_cast<uint8_t>(ReadUInt(metadata.Get(), L"/grctlext/Disposal", 0));
@@ -94,7 +94,7 @@ bool GifAnimation::Load(const std::filesystem::path& file, std::wstring& error) 
     }
     if (frames_.size() < 2 || width_ == 0 || height_ == 0 || width_ > kMaxDimension || height_ > kMaxDimension) {
         frames_.clear();
-        error = L"GIF anime non pris en charge";
+        error = L"unsupported animated GIF";
         return false;
     }
 
@@ -149,13 +149,13 @@ bool GifAnimation::Advance(double seconds) {
         DisposeFrame(current_);
         current_ = (current_ + 1) % frames_.size();
         if (current_ == 0) {
-            std::fill(canvas_.begin(), canvas_.end(), uint8_t{0});  // nouvelle boucle : toile vierge
+            std::fill(canvas_.begin(), canvas_.end(), uint8_t{0});  // new loop: blank canvas
         }
         DrawFrame(current_);
         changed = true;
     }
     if (guard >= 64) {
-        timeInFrame_ = 0.0;  // retard enorme (sortie de pause) : on ne rattrape pas
+        timeInFrame_ = 0.0;  // huge delay (resuming from pause): do not catch up
     }
     return changed;
 }

@@ -41,13 +41,13 @@ std::unique_ptr<IWallpaperBackend> CreateWallpaperBackend(WallpaperType type, st
         if (WebBackend::RuntimeAvailable()) {
             return std::make_unique<WebBackend>();
         }
-        error = L"le runtime Microsoft Edge WebView2 n'est pas installé";
+        error = L"the Microsoft Edge WebView2 runtime is not installed";
         return nullptr;
 #else
         break;
 #endif
     }
-    error = std::format(L"le type de fond « {} » n'est pas disponible dans cette version",
+    error = std::format(L"the \"{}\" wallpaper type is not available in this version",
                         Utf8ToWide(ToString(type)));
     return nullptr;
 }

@@ -41,7 +41,7 @@ bool FrameLimiter::IsFrameDue() const noexcept {
 
 void FrameLimiter::OnFrameRendered() noexcept {
     next_ += period_;
-    // Trop en retard (pause, deplacement de fenetre, hibernation) : on se recale au lieu de rattraper.
+    // Too late (pause, window move, hibernation): resync instead of catching up.
     const int64_t now = Now();
     if (next_ < now - period_) {
         next_ = now;
@@ -54,7 +54,7 @@ void FrameLimiter::WaitUntil(int64_t deadline) const {
         return;
     }
     LARGE_INTEGER due{};
-    due.QuadPart = -(remaining * 10'000'000 / frequency_);  // relatif, unites de 100 ns
+    due.QuadPart = -(remaining * 10'000'000 / frequency_); // relative, in 100 ns units
     if (due.QuadPart == 0) {
         return;
     }

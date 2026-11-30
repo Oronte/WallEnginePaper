@@ -7,7 +7,7 @@ namespace lwe {
 
 void RippleSet::Add(float x, float y) {
     if (ripples_.size() >= kMaxRipples) {
-        // La plus ancienne (age le plus grand) laisse sa place.
+        // The oldest one (largest age) makes room.
         const auto oldest = std::max_element(ripples_.begin(), ripples_.end(),
                                              [](const Ripple& a, const Ripple& b) { return a.age < b.age; });
         ripples_.erase(oldest);
@@ -33,7 +33,7 @@ void CursorTrail::Update(float x, float y, bool inside, float seconds) {
     if (!points_.empty()) {
         const TrailPoint& last = points_.front();
         if (std::hypot(x - last.x, y - last.y) < kMinSpacing) {
-            return;  // curseur immobile : rien de nouveau, la trainee s'estompe
+            return; // cursor still: nothing new, the trail fades
         }
     }
     points_.insert(points_.begin(), TrailPoint{x, y, 0.0f});

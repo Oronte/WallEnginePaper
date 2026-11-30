@@ -1,14 +1,14 @@
-// @title Aurore boréale
-// @description Trois rideaux d'aurore au-dessus des montagnes, parallaxe souris et réaction aux basses.
+// @title Aurora borealis
+// @description Three curtains of aurora above the mountains, mouse parallax and reaction to the bass.
 // @author WallEnginePaper
-// Aurora - fond par defaut de WallEnginePaper.
-// Aurore boreale en trois rideaux au-dessus d'une chaine de montagnes, avec parallaxe souris
-// (montagnes, etoiles et aurore bougent a des profondeurs differentes) et reaction aux basses.
+// Aurora - default WallEnginePaper wallpaper.
+// Northern lights in three curtains above a mountain range, with mouse parallax
+// (mountains, stars and aurora move at different depths) and a reaction to the bass.
 //
-// @param float intensity  1.0  0.2 2.0  "Intensité de l'aurore"
-// @param color skyColor   0.015 0.025 0.07  "Couleur du ciel"
-// @param float audioBoost 0.6  0.0 2.0  "Réaction aux basses"
-// @param float starDensity 1.0 0.0 2.0  "Densité d'étoiles"
+// @param float intensity  1.0  0.2 2.0  "Aurora intensity"
+// @param color skyColor   0.015 0.025 0.07  "Sky color"
+// @param float audioBoost 0.6  0.0 2.0  "Bass reaction"
+// @param float starDensity 1.0 0.0 2.0  "Star density"
 
 float hash21(float2 p)
 {
@@ -51,7 +51,7 @@ void mainImage(out float4 fragColor, in float2 fragCoord)
     // Ciel : degrade vertical
     float3 color = lerp(skyColor.rgb * 2.2, skyColor.rgb * 0.6, uv.y);
 
-    // Etoiles (plan le plus lointain : parallaxe faible)
+    // Stars (farthest plane: weak parallax)
     float2 starUv = float2(uv.x * aspect, uv.y) * 220.0 + iParallax * 3.0;
     float2 cell = floor(starUv);
     float rnd = hash21(cell);
@@ -62,7 +62,7 @@ void mainImage(out float4 fragColor, in float2 fragCoord)
     float star = step(threshold, rnd) * smoothstep(0.12, 0.0, starDist) * twinkle;
     color += star * smoothstep(0.25, 0.9, uv.y) * float3(0.9, 0.95, 1.0);
 
-    // Aurore : trois rideaux a des profondeurs differentes
+    // Aurora: three curtains at different depths
     float2 p = float2((uv.x - 0.5) * aspect, uv.y);
     [unroll] for (int layer = 0; layer < 3; ++layer)
     {
@@ -77,7 +77,7 @@ void mainImage(out float4 fragColor, in float2 fragCoord)
         color += tone * curtain * rays * intensity * (0.45 + bass) * 0.55;
     }
 
-    // Montagnes : deux plans, le plus proche bouge le plus avec la souris
+    // Mountains: two planes, the nearest one moves the most with the mouse
     float far = 0.20 + 0.07 * fbm(float2(uv.x * 2.2 * aspect + iParallax.x * 0.05, 3.0));
     color = lerp(color, float3(0.012, 0.02, 0.04), smoothstep(far + 0.002, far - 0.002, uv.y));
     float nearRidge = 0.11 + 0.08 * fbm(float2(uv.x * 3.1 * aspect + iParallax.x * 0.12, 9.0));

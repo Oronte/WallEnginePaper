@@ -9,7 +9,7 @@
 
 namespace lwe {
 
-// Extrait une trame (vers 1,5 s) d'une video avec IMFSourceReader et la reduit pour servir de miniature.
+// Extracts a frame (around 1.5 s) of a video with IMFSourceReader and scales it down for a thumbnail.
 LoadedTexture LoadVideoThumbnail(ID3D11Device* device, const std::filesystem::path& file, uint32_t maxDimension);
 
 }  // namespace lwe

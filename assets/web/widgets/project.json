@@ -1,13 +1,13 @@
 {
   "title": "Widgets",
-  "description": "Grande horloge et jauges du processeur, de la mémoire, de la carte graphique et de la batterie, aux couleurs de Windows.",
+  "description": "Large clock and gauges for the processor, memory, graphics card and battery, in the Windows colors.",
   "type": "web",
   "file": "index.html",
   "preview": "preview.png",
   "properties": {
-    "showSeconds": { "type": "bool", "label": "Secondes", "value": true },
-    "h24": { "type": "bool", "label": "Format 24 h", "value": true },
-    "showGpu": { "type": "bool", "label": "Carte graphique", "value": true },
-    "showBattery": { "type": "bool", "label": "Batterie", "value": true }
+    "showSeconds": { "type": "bool", "label": "Seconds", "value": true },
+    "h24": { "type": "bool", "label": "24-hour format", "value": true },
+    "showGpu": { "type": "bool", "label": "Graphics card", "value": true },
+    "showBattery": { "type": "bool", "label": "Battery", "value": true }
   }
 }

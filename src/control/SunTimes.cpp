@@ -27,9 +27,9 @@ double Wrap360(double degrees) {
 }  // namespace
 
 SunTimes ComputeSunTimes(int year, int month, int day, double latitude, double longitude, double utcOffsetHours) {
-    // Position du soleil a midi local (formules du tableur NOAA).
+    // Sun position at local noon (NOAA spreadsheet formulas).
     const double jd = JulianDay(year, month, day) + 0.5 - utcOffsetHours / 24.0;
-    const double t = (jd - 2451545.0) / 36525.0;  // siecles juliens depuis J2000
+    const double t = (jd - 2451545.0) / 36525.0;  // Julian centuries since J2000
 
     const double meanLongitude = Wrap360(280.46646 + t * (36000.76983 + t * 0.0003032));
     const double meanAnomaly = 357.52911 + t * (35999.05029 - 0.0001537 * t);
@@ -55,7 +55,7 @@ SunTimes ComputeSunTimes(int year, int month, int day, double latitude, double l
 
     const double solarNoon = 720.0 - 4.0 * longitude - equationOfTime + utcOffsetHours * 60.0;
 
-    // Angle horaire du lever : soleil a -0,833 deg (refraction + demi-diametre).
+    // Sunrise hour angle: sun at -0.833 deg (refraction + half diameter).
     const double phi = latitude * kDeg;
     const double cosHourAngle =
         std::cos(90.833 * kDeg) / (std::cos(phi) * std::cos(declination)) - std::tan(phi) * std::tan(declination);

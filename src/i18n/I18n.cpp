@@ -14,29 +14,29 @@ namespace lwe {
 namespace {
 
 struct Entry {
-    const char* french;
     const char* english;
+    const char* french;
 };
 
-constexpr Entry kEnglish[] = {
-#include "i18n/English.inc"
+constexpr Entry kFrench[] = {
+#include "i18n/French.inc"
 };
 
-std::atomic<Language> g_language{Language::French};
+std::atomic<Language> g_language{Language::English};
 
-const std::unordered_map<std::string_view, const char*>& EnglishTable() {
+const std::unordered_map<std::string_view, const char*>& FrenchTable() {
     static const std::unordered_map<std::string_view, const char*> table = [] {
         std::unordered_map<std::string_view, const char*> map;
-        map.reserve(std::size(kEnglish));
-        for (const auto& entry : kEnglish) {
-            map.emplace(entry.french, entry.english);
+        map.reserve(std::size(kFrench));
+        for (const auto& entry : kFrench) {
+            map.emplace(entry.english, entry.french);
         }
         return map;
     }();
     return table;
 }
 
-// Chaines composees ("traduction" + "##id") : memoire stable pour toute la duree du programme.
+// Composed strings (translation + "##id"): memory that stays valid for the whole program.
 std::mutex g_composedMutex;
 std::unordered_map<std::string, std::string>& Composed() {
     static std::unordered_map<std::string, std::string> composed;
@@ -67,20 +67,20 @@ Language Current() noexcept {
 
 }  // namespace i18n
 
-const char* Tr(const char* french) {
-    if (!french || g_language == Language::French) {
-        return french;
+const char* Tr(const char* english) {
+    if (!english || g_language == Language::English) {
+        return english;
     }
-    const std::string_view text(french);
-    const auto& table = EnglishTable();
+    const std::string_view text(english);
+    const auto& table = FrenchTable();
     const size_t id = text.find("##");
     if (id == std::string_view::npos) {
         const auto it = table.find(text);
-        return it == table.end() ? french : it->second;
+        return it == table.end() ? english : it->second;
     }
     const auto it = table.find(text.substr(0, id));
     if (it == table.end()) {
-        return french;
+        return english;
     }
     std::scoped_lock lock(g_composedMutex);
     auto& composed = Composed();
@@ -91,13 +91,13 @@ const char* Tr(const char* french) {
     return entry->second.c_str();
 }
 
-std::wstring TrW(const wchar_t* french) {
-    if (!french || g_language == Language::French) {
-        return french ? std::wstring(french) : std::wstring();
+std::wstring TrW(const wchar_t* english) {
+    if (!english || g_language == Language::English) {
+        return english ? std::wstring(english) : std::wstring();
     }
-    const std::string key = WideToUtf8(french);
+    const std::string key = WideToUtf8(english);
     const char* translated = Tr(key.c_str());
-    return translated == key.c_str() ? std::wstring(french) : Utf8ToWide(translated);
+    return translated == key.c_str() ? std::wstring(english) : Utf8ToWide(translated);
 }
 
 }  // namespace lwe

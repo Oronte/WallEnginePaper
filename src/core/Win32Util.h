@@ -10,7 +10,7 @@
 
 namespace lwe {
 
-// Exception portee par les erreurs COM/DirectX fatales a l'initialisation.
+// Exception carrying COM/DirectX errors that are fatal at initialization.
 class HrError : public std::runtime_error {
 public:
     HrError(HRESULT hr, const char* what);
@@ -26,7 +26,7 @@ inline void ThrowIfFailed(HRESULT hr, const char* what) {
     }
 }
 
-// "0x887A0005 : L'instance de l'appareil GPU a ete suspendue..." (message systeme localise).
+// "0x887A0005: The GPU device instance has been suspended..." (localized system message).
 std::wstring HResultToString(HRESULT hr);
 
 inline uintptr_t HwndValue(HWND hwnd) noexcept {
@@ -42,7 +42,7 @@ struct HandleCloser {
 };
 using UniqueHandle = std::unique_ptr<void, HandleCloser>;
 
-// Initialisation COM liee a la portee (STA : requis par WebView2 et le Shell).
+// Scoped COM initialization (STA: required by WebView2 and the Shell).
 class ScopedComInit {
 public:
     explicit ScopedComInit(DWORD model = COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) noexcept

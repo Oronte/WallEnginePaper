@@ -6,9 +6,9 @@
 
 namespace lwe {
 
-// Cadence le rendu a N images/s sans attente active : un timer haute resolution (Windows 10 1803+)
-// est attendu avec MsgWaitForMultipleObjectsEx, si bien que les messages (tray, notifications)
-// sont traites immediatement et que le CPU dort entre deux images.
+// Paces rendering at N frames per second without busy waiting: a high-resolution timer (Windows 10 1803+)
+// is waited on with MsgWaitForMultipleObjectsEx, so that messages (tray, notifications)
+// are handled immediately and the CPU sleeps between two frames.
 class FrameLimiter {
 public:
     FrameLimiter();
@@ -20,12 +20,12 @@ public:
     bool IsFrameDue() const noexcept;
     void OnFrameRendered() noexcept;
 
-    // Retourne quand l'image suivante est due OU qu'un message arrive dans la file.
+    // Returns when the next frame is due OR a message arrives in the queue.
     void WaitForFrameOrMessage() const { WaitUntil(next_); }
 
-    // Echeance de la prochaine image (unites QueryPerformanceCounter).
+    // Deadline of the next frame (QueryPerformanceCounter units).
     int64_t NextDeadline() const noexcept { return next_; }
-    // Attend jusqu'a `deadline` (QPC) ou l'arrivee d'un message ; permet de combiner plusieurs cadences.
+    // Waits until `deadline` (QPC) or a message arrives; allows combining several paces.
     void WaitUntil(int64_t deadline) const;
 
     bool UsesHighResolutionTimer() const noexcept { return highResolution_; }

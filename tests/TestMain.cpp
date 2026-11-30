@@ -1,4 +1,4 @@
-// Point d'entree des tests ctest (cible WallEnginePaperTests).
+// Entry point of the ctest tests (WallEnginePaperTests target).
 #include <cstdio>
 
 #include "TestUtil.h"
@@ -23,7 +23,7 @@ int main() {
     RunPackageTests();
     RunI18nTests();
     RunDepthMapTests();
-    std::printf("\n%s (%d echec(s))\n", lwe::test::g_failures == 0 ? "TOUS LES TESTS PASSENT" : "DES TESTS ECHOUENT",
+    std::printf("\n%s (%d failure(s))\n", lwe::test::g_failures == 0 ? "ALL TESTS PASS" : "SOME TESTS FAIL",
                 lwe::test::g_failures);
     return lwe::test::g_failures == 0 ? 0 : 1;
 }

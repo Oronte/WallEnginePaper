@@ -17,16 +17,16 @@ struct LoadedTexture {
     explicit operator bool() const noexcept { return view != nullptr; }
 };
 
-// Decodage WIC (PNG, JPEG, BMP, GIF, WebP si le codec Windows est present) vers une texture RGBA
-// immuable, reduite si necessaire pour que la plus grande dimension ne depasse pas `maxDimension`.
+// WIC decoding (PNG, JPEG, BMP, GIF, WebP when the Windows codec is present) into an immutable RGBA
+// texture, scaled down when needed so that the largest dimension does not exceed `maxDimension`.
 LoadedTexture LoadTextureFromFile(ID3D11Device* device, const std::filesystem::path& file, uint32_t maxDimension);
 LoadedTexture LoadTextureFromMemory(ID3D11Device* device, const void* data, size_t size, uint32_t maxDimension);
 
-// Niveaux de gris (0..1, precision 16 bits) d'une image, reduite si necessaire (cartes de profondeur).
+// Grayscale (0..1, 16-bit precision) of an image, scaled down when needed (depth maps).
 bool LoadGrayscalePixels(const std::filesystem::path& file, uint32_t maxDimension, std::vector<float>& pixels,
                          uint32_t& width, uint32_t& height);
 
-// Ressource RCDATA embarquee dans l'executable (ex. le logo).
+// RCDATA resource embedded in the executable (e.g. the logo).
 LoadedTexture LoadTextureFromResource(ID3D11Device* device, int resourceId, uint32_t maxDimension);
 
 }  // namespace lwe

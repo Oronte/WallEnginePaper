@@ -1,5 +1,5 @@
-// Tests de la configuration : aller-retour JSON des nouveaux reglages et compatibilite avec un ancien
-// config.json (reglages absents -> valeurs par defaut, valeurs aberrantes -> bornees).
+// Configuration tests: JSON round trip of the newer settings and compatibility with an older
+// config.json (missing settings -> defaults, out-of-range values -> clamped).
 #include <cstdio>
 #include <string>
 
@@ -26,16 +26,16 @@ void RunConfigTests() {
         const bool ok = lwe::DeserializeConfig(lwe::SerializeConfig(config), loaded, error);
         Check(ok && loaded.transition == config.transition && loaded.playlist.customTransition &&
                   loaded.playlist.transition == config.playlist.transition,
-              "aller-retour JSON : transitions globale et de playlist");
+              "JSON round trip: global and playlist transitions");
         Check(loaded.audio.beatSensitivity == 1.5f && loaded.audio.attackMs == 25.0f && loaded.audio.releaseMs == 400.0f &&
                   !loaded.audio.autoGain,
-              "aller-retour JSON : reglages audio (beat, lissage, gain automatique)");
+              "JSON round trip: audio settings (beat, smoothing, auto gain)");
     }
 
     {
         lwe::AppConfig config;
         config.lockScreen.mode = lwe::LockScreenMode::Follow;
-        config.lockScreen.image = L"C:/Images/Montagne é.png";
+        config.lockScreen.image = L"C:/Images/Mountain é.png";
         config.lockScreen.originalBackup = L"C:/Data/lockscreen/original.jpg";
         config.ui.animations = false;
         config.ui.sounds = false;
@@ -44,19 +44,35 @@ void RunConfigTests() {
         lwe::AppConfig loaded;
         std::string error;
         const bool ok = lwe::DeserializeConfig(lwe::SerializeConfig(config), loaded, error);
-        Check(ok && loaded.lockScreen == config.lockScreen, "aller-retour JSON : ecran de verrouillage (mode, image, copie d'origine)");
-        Check(ok && loaded.ui == config.ui, "aller-retour JSON : interface (animations, sons, volume)");
+        Check(ok && loaded.lockScreen == config.lockScreen, "JSON round trip: lock screen (mode, image, original backup)");
+        Check(ok && loaded.ui == config.ui, "JSON round trip: interface (animations, particles, sounds, volume)");
         const lwe::AppConfig defaults;
         Check(defaults.lockScreen.mode == lwe::LockScreenMode::Off && defaults.ui.animations && defaults.ui.sounds,
-              "par defaut : ecran de verrouillage inchange, animations et sons actifs");
+              "defaults: lock screen unchanged, animations and sounds on");
         lwe::AppConfig odd;
         lwe::DeserializeConfig(R"({"lockScreen": {"mode": "???"}, "interface": {"soundVolume": 7}})", odd, error);
         Check(odd.lockScreen.mode == lwe::LockScreenMode::Off && odd.ui.soundVolume == 1.0f,
-              "mode inconnu -> rien ne change ; volume borne");
+              "unknown mode -> nothing changes; volume clamped");
     }
 
     {
-        // config.json de la v0.3 : aucun des nouveaux reglages.
+        // 2.1: bundled wallpapers renamed in English; references and per-wallpaper keys follow.
+        const char* old = R"({"version": 2, "defaultWallpaper": {"type": "shader", "source": "assets/shaders/ondes_de_choc.hlsl"},
+                              "wallpaperSettings": {"assets/shaders/encre.hlsl": {"flow": 2.0}},
+                              "spanWallpaper": {"type": "scene", "source": "assets/images/vallee/vallee.png"}})";
+        lwe::AppConfig loaded;
+        std::string error;
+        const bool ok = lwe::DeserializeConfig(old, loaded, error);
+        Check(ok && loaded.defaultWallpaper.source == L"assets/shaders/shockwaves.hlsl" &&
+                  loaded.spanWallpaper.source == L"assets/images/valley/valley.png" &&
+                  loaded.wallpaperSettings.contains("assets/shaders/ink.hlsl"),
+              "renamed bundled wallpapers: old paths and settings keys migrated");
+        std::printf("    %s / %ls / %ls / %zu\n", error.c_str(), loaded.defaultWallpaper.source.c_str(),
+                    loaded.spanWallpaper.source.c_str(), loaded.wallpaperSettings.size());
+    }
+
+    {
+        // config.json from v0.3: none of the newer settings.
         const char* legacy = R"({"version": 2, "fpsLimit": 30, "audio": {"volume": 0.4, "muted": false},
                                  "playlist": {"enabled": true, "intervalMinutes": 5}})";
         lwe::AppConfig loaded;
@@ -66,18 +82,18 @@ void RunConfigTests() {
         Check(ok && loaded.fpsLimit == 30 && loaded.playlist.enabled && loaded.transition == defaults.transition &&
                   !loaded.playlist.customTransition && loaded.audio.autoGain &&
                   loaded.audio.beatSensitivity == defaults.audio.beatSensitivity,
-              "ancien config.json : nouveaux reglages a leur valeur par defaut");
+              "old config.json: newer settings at their default value");
     }
 
     {
-        const char* broken = R"({"transition": {"type": "inconnu", "seconds": 99},
+        const char* broken = R"({"transition": {"type": "unknown", "seconds": 99},
                                  "audio": {"beatSensitivity": -3, "releaseMs": 1e9}})";
         lwe::AppConfig loaded;
         std::string error;
         lwe::DeserializeConfig(broken, loaded, error);
         Check(loaded.transition.type == lwe::TransitionType::Fade && loaded.transition.seconds == 3.0f &&
                   loaded.audio.beatSensitivity == 0.25f && loaded.audio.releaseMs == 3000.0f,
-              "valeurs aberrantes bornees, type inconnu ignore");
+              "out-of-range values clamped, unknown type ignored");
     }
 
     {
@@ -90,6 +106,6 @@ void RunConfigTests() {
         }
         Check(allConcrete && seen[0] && seen[1] && seen[2] && seen[3] &&
                   lwe::ResolveTransitionType(lwe::TransitionType::Wipe, 0.9f) == lwe::TransitionType::Wipe,
-              "transition aleatoire : toujours un type concret, les quatre possibles");
+              "random transition: always a concrete type, all four possible");
     }
 }

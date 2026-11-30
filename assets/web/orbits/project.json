@@ -1,0 +1,13 @@
+{
+  "title": "Orbits",
+  "description": "A stylized planetary system seen in perspective: lit planets with trails, a dust belt, a sun pulsing on the beat. The mouse tilts the orbital plane.",
+  "type": "web",
+  "file": "index.html",
+  "preview": "preview.png",
+  "properties": {
+    "speed": { "type": "slider", "label": "Speed", "value": 1.0, "min": 0.0, "max": 4.0 },
+    "tilt": { "type": "slider", "label": "Tilt", "value": 0.55, "min": 0.15, "max": 1.0 },
+    "trails": { "type": "bool", "label": "Trails", "value": true },
+    "belt": { "type": "bool", "label": "Dust belt", "value": true }
+  }
+}

@@ -32,7 +32,7 @@ LockScreenResult Run(const std::filesystem::path& image, const std::filesystem::
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
     try {
         if (!backupFolder.empty()) {
-            // Copie de l'image actuelle (Windows peut la remplacer ensuite : « Windows a la une », mises a jour).
+            // Copy of the current image (Windows may replace it later: Windows Spotlight, updates).
             const std::filesystem::path original = PathFromUri(wsu::LockScreen::OriginalImageFile());
             std::error_code ec;
             if (!original.empty() && std::filesystem::is_regular_file(original, ec)) {
@@ -45,13 +45,13 @@ LockScreenResult Run(const std::filesystem::path& image, const std::filesystem::
         }
         const ws::StorageFile file = ws::StorageFile::GetFileFromPathAsync(std::filesystem::absolute(image).wstring()).get();
         wsu::LockScreen::SetImageFileAsync(file).get();
-        log::Info(L"Ecran de verrouillage : {}", image.wstring());
+        log::Info(L"Lock screen: {}", image.wstring());
     } catch (const winrt::hresult_error& e) {
         result.error = std::wstring(e.message());
         if (result.error.empty()) {
-            result.error = std::format(L"erreur 0x{:08X}", static_cast<uint32_t>(e.code().value));
+            result.error = std::format(L"error 0x{:08X}", static_cast<uint32_t>(e.code().value));
         }
-        log::Error(L"Ecran de verrouillage impossible ({}) : {}", image.wstring(), result.error);
+        log::Error(L"Lock screen failed ({}): {}", image.wstring(), result.error);
     }
     winrt::uninit_apartment();
     return result;

@@ -15,7 +15,7 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-constexpr LONGLONG kSeekPosition = 15'000'000;  // 1,5 s en unites de 100 ns
+constexpr LONGLONG kSeekPosition = 15'000'000;  // 1.5 s in 100 ns units
 constexpr int kMaxSamplesToRead = 60;
 
 }  // namespace
@@ -53,7 +53,7 @@ LoadedTexture LoadVideoThumbnail(ID3D11Device* device, const std::filesystem::pa
     PropVariantInit(&position);
     position.vt = VT_I8;
     position.hVal.QuadPart = kSeekPosition;
-    reader->SetCurrentPosition(GUID_NULL, position);  // video trop courte : on garde la premiere trame
+    reader->SetCurrentPosition(GUID_NULL, position);  // video too short: keep the first frame
     PropVariantClear(&position);
 
     ComPtr<IMFSample> sample;
@@ -81,7 +81,7 @@ LoadedTexture LoadVideoThumbnail(ID3D11Device* device, const std::filesystem::pa
         return {};
     }
 
-    // Reduction par moyenne de blocs (facteur entier) : suffisant pour une miniature.
+    // Block-average downscaling (integer factor): good enough for a thumbnail.
     const uint32_t factor = std::max<uint32_t>(1, (std::max(width, height) + maxDimension - 1) / maxDimension);
     const uint32_t outWidth = std::max<uint32_t>(1, width / factor);
     const uint32_t outHeight = std::max<uint32_t>(1, height / factor);

@@ -2,21 +2,21 @@ cmake_minimum_required(VERSION 3.26)
 
 project(WallEnginePaper
     VERSION 2.1.0
-    DESCRIPTION "Moteur de fonds d'ecran animes 100 % local pour Windows 10/11"
+    DESCRIPTION "100% local animated wallpaper engine for Windows 10/11"
     LANGUAGES C CXX RC)
 
 if(NOT WIN32)
-    message(FATAL_ERROR "WallEnginePaper cible uniquement Windows 10/11.")
+    message(FATAL_ERROR "WallEnginePaper only targets Windows 10/11.")
 endif()
 if(NOT MSVC)
-    message(FATAL_ERROR "Compilez avec MSVC (Visual Studio 2022 17.8+ ou plus recent).")
+    message(FATAL_ERROR "Build with MSVC (Visual Studio 2022 17.8+ or newer).")
 endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-# CRT statique : un seul .exe, aucune dependance au redistribuable VC++.
+# Static CRT: a single .exe, no dependency on the VC++ redistributable.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 
@@ -54,7 +54,7 @@ set(LWE_SOURCES
 
     src/i18n/I18n.h
     src/i18n/I18n.cpp
-    src/i18n/English.inc
+    src/i18n/French.inc
 
     src/config/AppConfig.h
     src/config/AppConfig.cpp
@@ -182,7 +182,7 @@ target_compile_definitions(WallEnginePaper PRIVATE
 
 target_compile_options(WallEnginePaper PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:/W4 /permissive- /utf-8 /Zc:__cplusplus /EHsc /MP /sdl>
-    # Symboles meme en Release (PDB a part, binaire identique) : rend les rapports de plantage lisibles.
+    # Symbols even in Release (separate PDB, identical binary): makes crash reports readable.
     $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Release>>:/Zi>
 )
 target_link_options(WallEnginePaper PRIVATE
@@ -205,12 +205,12 @@ if(LWE_ENABLE_WEBVIEW2)
     target_compile_definitions(WallEnginePaper PRIVATE LWE_HAS_WEBVIEW2=1)
 endif()
 
-# Les fonds d'exemple sont copies a cote de l'executable (chemins relatifs dans config.json).
+# The sample wallpapers are copied next to the executable (relative paths in config.json).
 add_custom_command(TARGET WallEnginePaper POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/assets"
             "$<TARGET_FILE_DIR:WallEnginePaper>/assets"
-    COMMENT "Copie des assets a cote de l'executable")
+    COMMENT "Copying assets next to the executable")
 
 set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT WallEnginePaper)
 set_target_properties(WallEnginePaper PROPERTIES

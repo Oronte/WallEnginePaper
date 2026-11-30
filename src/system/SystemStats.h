@@ -11,19 +11,19 @@ struct IDXGIAdapter;
 
 namespace lwe {
 
-// Statistiques systeme pour les fonds web (wep.system) : CPU (GetSystemTimes), RAM (GlobalMemoryStatusEx),
-// GPU et memoire video (compteurs PDH "GPU Engine" / "GPU Adapter Memory"), batterie. Echantillonnees une
-// fois par seconde sur le thread principal, seulement quand une page s'abonne ; Stop() libere tout.
+// System statistics for web wallpapers (wep.system): CPU (GetSystemTimes), RAM (GlobalMemoryStatusEx),
+// GPU and video memory (PDH "GPU Engine" / "GPU Adapter Memory" counters), battery. Sampled once
+// per second on the main thread, only when a page subscribes; Stop() releases everything.
 class SystemStats {
 public:
     ~SystemStats() { Stop(); }
 
-    // `adapter` (facultatif) : taille de la memoire video dediee.
+    // `adapter` (optional): size of the dedicated video memory.
     void Start(IDXGIAdapter* adapter);
     void Stop();
     bool IsRunning() const noexcept { return running_; }
 
-    // Nouvel echantillon (deltas depuis le precedent).
+    // New sample (deltas since the previous one).
     void Sample(SystemStatsInfo& out);
 
 private:

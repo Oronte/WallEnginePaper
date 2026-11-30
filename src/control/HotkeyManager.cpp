@@ -27,7 +27,7 @@ void HotkeyManager::Apply(HWND window, const HotkeySettings& settings) {
             status_[i] = HotkeyStatus::Unset;
             continue;
         }
-        // Deux actions sur la meme combinaison : seule la premiere est enregistree.
+        // Two actions on the same combination: only the first one is registered.
         bool duplicate = false;
         for (size_t j = 0; j < i; ++j) {
             duplicate = duplicate || (registered_[j] && settings.keys[j] == hotkey);
@@ -38,7 +38,7 @@ void HotkeyManager::Apply(HWND window, const HotkeySettings& settings) {
             status_[i] = HotkeyStatus::Registered;
         } else {
             status_[i] = HotkeyStatus::Conflict;
-            log::Warn(L"Raccourci {} ({}) indisponible : deja utilise", Utf8ToWide(ToString(static_cast<HotkeyAction>(i))),
+            log::Warn(L"Hotkey {} ({}) unavailable: already in use", Utf8ToWide(ToString(static_cast<HotkeyAction>(i))),
                       Utf8ToWide(FormatHotkey(hotkey, true)));
         }
     }

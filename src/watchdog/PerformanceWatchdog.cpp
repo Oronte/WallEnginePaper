@@ -28,14 +28,14 @@ bool Intersects(const RECT& a, const RECT& b) noexcept {
     return IntersectRect(&out, &a, &b) != FALSE;
 }
 
-// Elements du shell qui couvrent parfois tout l'ecran sans etre des applications.
+// Shell elements that sometimes cover the whole screen without being applications.
 bool IsShellChrome(HWND window) {
     wchar_t name[64] = {};
     GetClassNameW(window, name, static_cast<int>(std::size(name)));
     static constexpr const wchar_t* kIgnored[] = {
         L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"Progman", L"WorkerW",
-        L"XamlExplorerHostIslandWindow",  // Alt+Tab / vue des taches (Windows 11)
-        L"Windows.UI.Core.CoreWindow",    // menu Demarrer, recherche, centre de notifications
+        L"XamlExplorerHostIslandWindow",  // Alt+Tab / task view (Windows 11)
+        L"Windows.UI.Core.CoreWindow",    // Start menu, search, notification center
         L"ForegroundStaging", L"MultitaskingViewFrame",
     };
     return std::any_of(std::begin(kIgnored), std::end(kIgnored),
@@ -81,8 +81,8 @@ bool PerformanceWatchdog::IsMonitorCovered(const MonitorInfo& monitor, const Pau
     if (!rules.onFullscreenApp && !rules.onMaximizedApp) {
         return false;
     }
-    // Candidats : la fenetre au centre de l'ecran (couvre les videos plein ecran en arriere-plan)
-    // et la fenetre active si elle est sur cet ecran (jeux en plein ecran exclusif).
+    // Candidates: the window at the center of the screen (covers fullscreen background videos)
+    // and the active window when it is on this screen (games in exclusive fullscreen).
     const POINT center{(monitor.bounds.left + monitor.bounds.right) / 2, (monitor.bounds.top + monitor.bounds.bottom) / 2};
     HWND candidates[2] = {nullptr, nullptr};
     if (HWND hit = WindowFromPoint(center)) {

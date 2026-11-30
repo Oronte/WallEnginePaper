@@ -28,9 +28,9 @@ cbuffer CompositorConstants : register(b0)
     float  hue;
     float  brightness;
     float2 padding;
-    float2 depthShift;  // deplacement d'un point au premier plan, en fraction de la largeur affichee
-    float  depthFocus;  // profondeur qui ne bouge pas
-    float  depthSteps;  // pas de la recherche de relief
+    float2 depthShift;  // displacement of a foreground point, as a fraction of the displayed width
+    float  depthFocus;  // depth that does not move
+    float  depthSteps;  // relief search steps
 };
 
 float3 HueShift(float3 color, float degrees)
@@ -48,7 +48,7 @@ float4 main(float4 position : SV_Position) : SV_Target
     float2 ratio = targetSize / sourceSize;
     float scale = fitMode < 0.5 ? max(ratio.x, ratio.y) : min(ratio.x, ratio.y);
     float2 displayed = (fitMode > 1.5 ? targetSize : sourceSize * scale) * zoom;
-    // Marge disponible de chaque cote : la parallaxe ne l'excede jamais (aucun bord visible).
+    // Margin available on each side: the parallax never exceeds it (no visible edge).
     float2 slack = max(displayed - targetSize, 0.0) * 0.5;
     float2 origin = (targetSize - displayed) * 0.5 + slack * parallax * float2(-1.0, 1.0);
     float2 uv = (position.xy - origin) / displayed;
@@ -60,9 +60,9 @@ float4 main(float4 position : SV_Position) : SV_Target
 }
 )hlsl";
 
-// Parallaxe 2.5D : un point de profondeur z (1 = proche) se deplace de depthShift * (z - depthFocus). Pour chaque
-// pixel, on cherche le point source qui y arrive : couches parcourues du premier plan vers le fond, premiere
-// couche sous la surface, puis interpolation entre les deux dernieres (« parallax occlusion mapping »).
+// 2.5D parallax: a point at depth z (1 = near) moves by depthShift * (z - depthFocus). For each
+// pixel, the source point landing there is searched: layers walked from the foreground to the background, first
+// layer below the surface, then interpolation between the last two ("parallax occlusion mapping").
 constexpr char kDepthShaderBody[] = R"hlsl(
 Texture2D gDepth : register(t1);
 
@@ -76,7 +76,7 @@ float4 main(float4 position : SV_Position) : SV_Target
     if (any(uv < 0.0) || any(uv > 1.0))
         return float4(0.0, 0.0, 0.0, 1.0);
 
-    float2 shift = depthShift * float2(1.0, displayed.x / displayed.y);  // meme deplacement en pixels sur x et y
+    float2 shift = depthShift * float2(1.0, displayed.x / displayed.y);  // same displacement in pixels on x and y
     int steps = (int)depthSteps;
     float layer = 1.0 / depthSteps;
     float t = 1.0;
@@ -131,14 +131,14 @@ bool AssignFloat(const ParamValue& value, float& out) {
 }  // namespace
 
 std::vector<ParamDescriptor> MediaAppearance::Descriptors(float defaultParallax) {
-    ParamDescriptor fit{"fit", "Ajustement", ParamKind::Choice, 0.0f, 0.0f, 2.0f};
-    fit.options = {"Remplir l'écran (rogner)", "Adapter (bandes noires)", "Étirer"};
+    ParamDescriptor fit{"fit", "Fit", ParamKind::Choice, 0.0f, 0.0f, 2.0f};
+    fit.options = {"Fill the screen (crop)", "Fit (black bars)", "Stretch"};
     return {
         fit,
-        {"parallax", "Parallaxe souris", ParamKind::Float, defaultParallax, 0.0f, 2.0f},
-        {"hue", "Teinte (degrés)", ParamKind::Float, 0.0f, -180.0f, 180.0f},
-        {"tint", "Filtre couleur", ParamKind::Color, Color{1.0f, 1.0f, 1.0f, 1.0f}, 0.0f, 1.0f},
-        {"brightness", "Luminosité", ParamKind::Float, 1.0f, 0.0f, 2.0f},
+        {"parallax", "Mouse parallax", ParamKind::Float, defaultParallax, 0.0f, 2.0f},
+        {"hue", "Hue (degrees)", ParamKind::Float, 0.0f, -180.0f, 180.0f},
+        {"tint", "Colour filter", ParamKind::Color, Color{1.0f, 1.0f, 1.0f, 1.0f}, 0.0f, 1.0f},
+        {"brightness", "Brightness", ParamKind::Float, 1.0f, 0.0f, 2.0f},
     };
 }
 
@@ -181,19 +181,19 @@ void MediaAppearance::Store(ParamMap& values) const {
 
 bool MediaCompositor::Initialize(RenderDevice& device, std::wstring& error, bool wantDepth) {
     device_ = &device;
-    static ComPtr<ID3DBlob> code;  // bytecode independant du device : compile une seule fois
+    static ComPtr<ID3DBlob> code;  // device-independent bytecode: compiled only once
     if (!code) {
         std::string diagnostics;
         code = RenderDevice::CompileShader(kCompositorShader, "lwe_media_compositor", "main", "ps_5_0", diagnostics);
         if (!code) {
-            error = L"compilation du compositeur media impossible";
+            error = L"cannot compile the media compositor";
             return false;
         }
     }
     HRESULT hr = device.Device()->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr,
                                                     &pixelShader_);
     if (SUCCEEDED(hr) && wantDepth) {
-        // Variante 2.5D : memes constantes et fonctions, autre fonction principale.
+        // 2.5D variant: same constants and functions, another main function.
         static ComPtr<ID3DBlob> depthCode;
         if (!depthCode) {
             std::string source(kCompositorShader);
@@ -201,7 +201,7 @@ bool MediaCompositor::Initialize(RenderDevice& device, std::wstring& error, bool
             std::string diagnostics;
             depthCode = RenderDevice::CompileShader(source, "lwe_media_depth", "main", "ps_5_0", diagnostics);
             if (!depthCode) {
-                error = L"compilation de la parallaxe 2.5D impossible : " + Utf8ToWide(diagnostics);
+                error = L"cannot compile the 2.5D parallax: " + Utf8ToWide(diagnostics);
                 return false;
             }
         }
@@ -224,7 +224,7 @@ bool MediaCompositor::Initialize(RenderDevice& device, std::wstring& error, bool
         hr = device.Device()->CreateSamplerState(&sampler, &sampler_);
     }
     if (FAILED(hr)) {
-        error = L"compositeur media : " + HResultToString(hr);
+        error = L"media compositor: " + HResultToString(hr);
         return false;
     }
     return true;
@@ -253,15 +253,15 @@ void MediaCompositor::Draw(ID3D11RenderTargetView* target, uint32_t targetWidth,
     c.fitMode = static_cast<float>(appearance.fit);
     const bool useDepth = depth && depth->view && depthShader_;
     if (useDepth) {
-        // Amplitude : 4 % de la largeur affichee pour un point de vue au bord (1) et un relief de 1. Le zoom ne
-        // depend que des reglages (jamais de la souris) : l'image ne « respire » pas quand le curseur bouge.
+        // Amplitude: 4% of the displayed width for a viewpoint at the edge (1) and a relief of 1. The zoom only
+        // depends on the settings (never on the mouse): the image does not "breathe" when the cursor moves.
         constexpr float kMaxView = 1.5f;
         const float amplitude = 0.04f * std::max(0.0f, depth->strength);
         const float focus = std::clamp(depth->focus, 0.0f, 1.0f);
         c.depthShift[0] = -std::clamp(depth->x, -kMaxView, kMaxView) * amplitude;
         c.depthShift[1] = std::clamp(depth->y, -kMaxView, kMaxView) * amplitude;
         c.depthFocus = focus;
-        // Le zoom couvre le plus grand deplacement (vertical compris, en pixels egaux) : aucun bord devoile.
+        // The zoom covers the largest displacement (vertical included, in equal pixels): no edge revealed.
         const float aspect = appearance.fit == MediaAppearance::kStretch
                                  ? static_cast<float>(targetWidth) / static_cast<float>(std::max(1u, targetHeight))
                                  : static_cast<float>(sourceWidth) / static_cast<float>(std::max(1u, sourceHeight));
@@ -296,7 +296,7 @@ void MediaCompositor::Draw(ID3D11RenderTargetView* target, uint32_t targetWidth,
     context->PSSetSamplers(0, 1, &sampler);
     context->Draw(3, 0);
     ID3D11ShaderResourceView* none[2] = {};
-    context->PSSetShaderResources(0, useDepth ? 2 : 1, none);  // la texture video redevient cible de TransferVideoFrame
+    context->PSSetShaderResources(0, useDepth ? 2 : 1, none);  // the video texture becomes a TransferVideoFrame target again
 }
 
 }  // namespace lwe

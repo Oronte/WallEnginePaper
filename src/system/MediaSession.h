@@ -10,9 +10,9 @@
 
 namespace lwe {
 
-// Morceau en cours via les controles multimedia de Windows (GlobalSystemMediaTransportControlsSessionManager,
-// C++/WinRT) : titre, artiste, album, pochette, lecture / pause, position. API locale de Windows, aucune
-// requete reseau. Interroge une fois par seconde sur un thread dedie (MTA), seulement quand une page s'abonne.
+// Track now playing through the Windows media controls (GlobalSystemMediaTransportControlsSessionManager,
+// C++/WinRT): title, artist, album, cover art, play / pause, position. Local Windows API, no network
+// request. Polled once per second on a dedicated (MTA) thread, only when a page subscribes.
 class MediaSession {
 public:
     MediaSession();
@@ -23,7 +23,7 @@ public:
     void SetEnabled(bool enabled);
     bool IsEnabled() const noexcept { return thread_.joinable(); }
 
-    // Copie l'etat courant ; retourne son numero de serie (incremente a chaque changement).
+    // Copies the current state; returns its serial number (incremented on every change).
     uint64_t Snapshot(MediaInfo& out) const;
 
 private:

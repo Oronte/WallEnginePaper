@@ -1,4 +1,4 @@
-// Tests de la phase 5 : reglages d'effets (activite, animation, JSON) et interaction souris (ondulations, trainee).
+// Effects tests: effect settings (activity, animation, JSON) and mouse interaction (ripples, trail).
 #include <cstdio>
 #include <string>
 
@@ -9,7 +9,7 @@
 using lwe::test::Check;
 
 void RunEffectsTests() {
-    lwe::test::Section("Effets");
+    lwe::test::Section("Effects");
     {
         lwe::EffectSettings none;
         lwe::EffectSettings vignette;
@@ -22,7 +22,7 @@ void RunEffectsTests() {
         ripples.ripples = true;
         Check(!none.Active() && vignette.Active() && !vignette.Animated() && grain.Animated() && snow.Animated() &&
                   ripples.Active() && !ripples.Animated(),
-              "activite : rien par defaut, vignettage statique, grain et particules animes, ondulations a la demande");
+              "activity: nothing by default, static vignette, animated grain and particles, ripples on demand");
     }
     {
         lwe::AppConfig config;
@@ -40,19 +40,19 @@ void RunEffectsTests() {
         std::string error;
         const bool ok = lwe::DeserializeConfig(lwe::SerializeConfig(config), loaded, error);
         Check(ok && loaded.effects.size() == 1 && loaded.effects.begin()->second == e,
-              "aller-retour JSON des effets (forces, ordre, particules, interaction)");
+              "JSON round trip of effects (strengths, order, particles, interaction)");
 
         const char* broken = R"({"effects": {"x": {"strength": {"vignette": 7, "grain": -1},
-                                                    "order": ["vignette", "vignette", "blur"], "overlay": "volcan"}}})";
+                                                    "order": ["vignette", "vignette", "blur"], "overlay": "volcano"}}})";
         lwe::AppConfig repaired;
         lwe::DeserializeConfig(broken, repaired, error);
         const lwe::EffectSettings& r = repaired.effects["x"];
         Check(r.Strength(lwe::EffectId::Vignette) == 1.0f && r.Strength(lwe::EffectId::Grain) == 0.0f &&
                   r.order == lwe::EffectSettings{}.order && r.overlay == lwe::OverlayType::None,
-              "valeurs bornees, ordre incomplet ou en double remplace par l'ordre par defaut");
+              "values clamped, incomplete or duplicated order replaced by the default order");
     }
 
-    lwe::test::Section("Interaction souris");
+    lwe::test::Section("Mouse interaction");
     {
         lwe::RippleSet set;
         for (int i = 0; i < 10; ++i) {
@@ -61,12 +61,12 @@ void RunEffectsTests() {
         }
         const bool capped = set.Items().size() == lwe::RippleSet::kMaxRipples && set.Items().front().x == 2.0f;
         set.Advance(lwe::RippleSet::kLifetime);
-        Check(capped && set.Empty(), "ondulations : 8 au plus (les plus anciennes cedent), disparition apres 1,6 s");
+        Check(capped && set.Empty(), "ripples: 8 at most (oldest give way), gone after 1.6 s");
     }
     {
         lwe::CursorTrail trail;
         trail.Update(100.0f, 100.0f, true, 0.016f);
-        trail.Update(101.0f, 100.0f, true, 0.016f);  // trop proche : ignore
+        trail.Update(101.0f, 100.0f, true, 0.016f);  // too close: ignored
         trail.Update(120.0f, 100.0f, true, 0.016f);
         const bool spaced = trail.Points().size() == 2 && trail.Points().front().x == 120.0f;
         for (int i = 0; i < 40; ++i) {
@@ -75,6 +75,6 @@ void RunEffectsTests() {
         const bool capped = trail.Points().size() == lwe::CursorTrail::kMaxPoints;
         trail.Update(0.0f, 0.0f, false, lwe::CursorTrail::kLifetime);
         Check(spaced && capped && trail.Empty(),
-              "trainee : espacement minimal, 24 points au plus, effacee quand le curseur s'arrete ou sort");
+              "trail: minimal spacing, 24 points at most, cleared when the cursor stops or leaves");
     }
 }

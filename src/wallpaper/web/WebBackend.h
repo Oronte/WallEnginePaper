@@ -14,20 +14,20 @@
 
 namespace lwe {
 
-// Fond web (HTML / CSS / JS / WebGL) affiche par Microsoft WebView2 dans la fenetre de la surface.
+// Web wallpaper (HTML / CSS / JS / WebGL) displayed by Microsoft WebView2 in the surface window.
 //
-// 100 % local : le dossier du fond est servi sous https://wallpaper.example/ (domaine virtuel, aucune
-// requete reseau) ; toute autre requete ou navigation est bloquee, les services d'arriere-plan du
-// navigateur sont desactives.
+// 100% local: the wallpaper folder is served under https://wallpaper.example/ (virtual domain, no
+// network request); every other request or navigation is blocked, the browser background
+// services are turned off.
 //
-// API exposee a la page : window.wallEnginePaper
+// API exposed to the page: window.wallEnginePaper
 //   .mouse { x, y, nx, ny, inside }   .audio (Float32Array(64))   .audioLevel   .audioBands { bass, mid, treble }
 //   .bpm   .beat   .params {...}   .volume  .paused   .media {...}   .system {...}   .theme { dark, accent }
 //   .on('mouse' | 'audio' | 'beat' | 'params' | 'pause' | 'media' | 'system' | 'theme', callback)
-// Les icones du bureau captant la souris, les mouvements et clics sont aussi rejoues dans la page sous
+// The desktop icons capturing the mouse, moves and clicks are also replayed in the page as
 // forme d'evenements pointermove / mousemove / mousedown / mouseup / click.
 //
-// Reglages : section "properties" du project.json, par ex.
+// Settings: "properties" section of project.json, e.g.
 //   "properties": { "count": { "type": "slider", "label": "Particules", "value": 300, "min": 50, "max": 1000 },
 //                   "color": { "type": "color", "value": [0.5, 0.3, 1.0] }, "trails": { "type": "bool", "value": true } }
 class WebBackend final : public IWallpaperBackend {
@@ -80,7 +80,7 @@ private:
     Microsoft::WRL::ComPtr<ICoreWebView2> webview_;
 
     std::vector<Property> properties_;
-    bool registered_ = false;  // compte dans l'environnement WebView2 partage
+    bool registered_ = false;  // counted in the shared WebView2 environment
     bool ready_ = false;
     bool failed_ = false;
     std::wstring error_;
@@ -93,8 +93,8 @@ private:
     bool lastDown_ = false;
     bool lastInside_ = false;
     uint32_t lastBeatCount_ = UINT32_MAX;
-    uint32_t topics_ = 0;            // sujets demandes par la page (wep.on('media' | 'system'))
-    uint64_t sentMediaSerial_ = 0;   // derniers envois (0 : rien envoye depuis le chargement)
+    uint32_t topics_ = 0;            // topics requested by the page (wep.on('media' | 'system'))
+    uint64_t sentMediaSerial_ = 0;   // last sends (0: nothing sent since loading)
     uint64_t sentTrackSerial_ = 0;
     uint64_t sentStatsSerial_ = 0;
     uint64_t sentThemeSerial_ = 0;

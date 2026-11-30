@@ -24,15 +24,15 @@ inline constexpr size_t kAudioBandCount = 64;
 struct AudioSpectrum {
     std::array<float, kAudioBandCount> bands{};
     float level = 0.0f;
-    // Zones de frequences (~20-250 Hz, 250 Hz-4 kHz, 4-16 kHz) lissees (attaque / relachement reglables).
+    // Frequency zones (~20-250 Hz, 250 Hz-4 kHz, 4-16 kHz), smoothed (adjustable attack / release).
     float bass = 0.0f;
     float mid = 0.0f;
     float treble = 0.0f;
-    float beat = 0.0f;       // 1 au beat, decroit jusqu'au suivant
+    float beat = 0.0f;       // 1 on the beat, decays until the next one
     float bpm = 0.0f;        // tempo estime (0 = inconnu)
-    float beatTime = 1e6f;   // secondes depuis le dernier beat
-    uint32_t beatCount = 0;  // incremente a chaque beat (detection de front)
-    // Forme d'onde recente (~21 ms), 0,5 = silence : ligne 1 de la texture audio des shaders.
+    float beatTime = 1e6f;   // seconds since the last beat
+    uint32_t beatCount = 0;  // incremented on every beat (edge detection)
+    // Recent waveform (~21 ms), 0.5 = silence: row 1 of the shaders' audio texture.
     std::array<float, kAudioBandCount> waveform = MakeSilentWaveform();
 
     static std::array<float, kAudioBandCount> MakeSilentWaveform() noexcept {
@@ -42,26 +42,26 @@ struct AudioSpectrum {
     }
 };
 
-// Etat du pointeur vu depuis une surface donnee (calcule par MonitorContext a partir de InputForwarder).
+// Pointer state seen from a given surface (computed by MonitorContext from InputForwarder).
 struct MouseState {
-    float x = 0.0f;  // pixels du rendu, origine en bas a gauche (convention Shadertoy)
+    float x = 0.0f;  // render pixels, bottom-left origin (Shadertoy convention)
     float y = 0.0f;
-    float clickX = 0.0f;  // position du dernier clic gauche sur le bureau
+    float clickX = 0.0f;  // position of the last left click on the desktop
     float clickY = 0.0f;
-    bool inside = false;   // curseur sur cet ecran
-    bool pressed = false;  // bouton principal enfonce sur le bureau (pas sur une autre fenetre)
-    float normX = 0.0f;    // [-1, 1], 0 = centre de l'ecran, y vers le haut
+    bool inside = false;   // cursor on this screen
+    bool pressed = false;  // primary button held on the desktop (not on another window)
+    float normX = 0.0f;    // [-1, 1], 0 = screen center, y up
     float normY = 0.0f;
-    float parallaxX = 0.0f;  // normX/normY lisses (inertie) pour la parallaxe
+    float parallaxX = 0.0f;  // normX/normY smoothed (inertia) for the parallax
     float parallaxY = 0.0f;
 };
 
 struct FrameContext {
-    double time = 0.0;  // secondes depuis le demarrage (horloge murale, hors pause)
+    double time = 0.0;  // seconds since start (wall clock, pauses excluded)
     float deltaTime = 0.0f;
     uint64_t frameIndex = 0;
     float frameRate = 60.0f;  // FPS cible
-    uint32_t width = 0;       // taille du rendu (pixels du back buffer)
+    uint32_t width = 0;       // render size (back buffer pixels)
     uint32_t height = 0;
     MouseState mouse;
     const AudioSpectrum* audio = nullptr;
@@ -69,7 +69,7 @@ struct FrameContext {
 
 enum class ParamKind : uint8_t { Float, Bool, Color, Choice };
 
-// Parametre expose a l'interface (slider, case a cocher, selecteur de couleur).
+// Parameter exposed to the UI (slider, checkbox, color picker).
 struct ParamDescriptor {
     std::string name;
     std::string label;
@@ -82,16 +82,16 @@ struct ParamDescriptor {
 
 struct BackendInitContext {
     RenderDevice& device;
-    HWND surfaceWindow;  // fenetre enfant du bureau (WebView2 s'y attache)
+    HWND surfaceWindow;  // desktop child window (WebView2 attaches to it)
     uint32_t width;
     uint32_t height;
     const WallpaperDesc& desc;
-    float volume = 0.5f;  // sortie audio des fonds video / web
+    float volume = 0.5f;  // audio output of video / web wallpapers
     bool muted = false;
 };
 
-// Contrat commun a tous les types de fonds d'ecran. Un backend appartient a une seule surface
-// (un ecran, ou l'ensemble des ecrans en mode Span) et vit sur le thread UI/rendu.
+// Contract shared by every wallpaper type. A backend belongs to a single surface
+// (one screen, or all screens in Span mode) and lives on the UI/render thread.
 class IWallpaperBackend {
 public:
     virtual ~IWallpaperBackend() = default;
@@ -101,16 +101,16 @@ public:
     virtual bool Initialize(const BackendInitContext& context, std::wstring& error) = 0;
     virtual void Resize(uint32_t width, uint32_t height) = 0;
 
-    // Dessine une image dans `target` (back buffer de la swap chain de la surface).
-    // Retourne false si rien n'a change depuis l'image precedente (image fixe, video sans nouvelle
-    // trame...) : la surface saute alors le Present et l'ecran garde la derniere image, sans aucun cout.
-    // Le premier appel apres Initialize/Resize doit toujours dessiner.
+    // Draws a frame into `target` (back buffer of the surface swap chain).
+    // Returns false when nothing changed since the previous frame (still image, video without a new
+    // frame...): the surface then skips Present and the screen keeps the last image, at no cost.
+    // The first call after Initialize/Resize must always draw.
     virtual bool Render(ID3D11RenderTargetView* target, const FrameContext& frame) = 0;
 
-    // Le prochain Render doit dessiner meme si rien n'a change (changement de cible : transition, effets).
+    // The next Render must draw even if nothing changed (target change: transition, effects).
     virtual void Invalidate() {}
 
-    // false : le backend affiche lui-meme son contenu (ex. WebView2) ; la surface ne fait pas de Present.
+    // false: the backend displays its content itself (e.g. WebView2); the surface does no Present.
     virtual bool PresentsToSwapChain() const noexcept { return true; }
 
     virtual std::vector<ParamDescriptor> Parameters() const = 0;
@@ -120,21 +120,21 @@ public:
     virtual void OnPauseChanged(bool /*paused*/) {}
     virtual void ReleaseNonCriticalResources() {}
 
-    // Appele ~1 fois par seconde hors pause : rechargement a chaud, taches de fond legeres.
+    // Called ~once per second when not paused: hot reload, light background tasks.
     virtual void MaintenanceTick() {}
 
-    // Volume / sourdine globaux (Parametres > Audio), pour les fonds qui produisent du son.
+    // Global volume / mute (Settings > Audio), for wallpapers that make sound.
     virtual void SetAudioOutput(float /*volume*/, bool /*muted*/) {}
 
-    // Donnees systeme (morceau en cours, statistiques, theme) : sujets demandes par le fond (SystemTopic),
-    // puis instantane pousse une fois par seconde (le theme est toujours fourni).
+    // System data (now playing, statistics, theme): topics requested by the wallpaper (SystemTopic),
+    // then a snapshot pushed once per second (the theme is always provided).
     virtual uint32_t SystemTopics() const { return 0; }
-    // Fonds qui s'affichent eux-memes (web) : capture asynchrone de leur contenu en PNG (--capture).
+    // Wallpapers that display themselves (web): asynchronous PNG capture of their content (--capture).
     virtual bool CapturePreview(const std::filesystem::path& /*file*/, uint32_t /*maxWidth*/) { return false; }
     virtual void PushSystemData(const SystemSnapshot& /*snapshot*/) {}
 
-    // Echec asynchrone (fichier video illisible, runtime WebView2 absent...) : l'application remplace
-    // alors le fond par le shader de secours.
+    // Asynchronous failure (unreadable video file, missing WebView2 runtime...): the application then
+    // replaces the wallpaper with the fallback shader.
     virtual bool HasFailed(std::wstring& /*error*/) const { return false; }
 };
 

@@ -6,16 +6,16 @@
 namespace lwe {
 namespace {
 
-constexpr float kHistorySeconds = 6.0f;      // fenetre de l'autocorrelation (tempo)
-constexpr float kThresholdSeconds = 1.5f;    // fenetre du seuil adaptatif
+constexpr float kHistorySeconds = 6.0f;      // autocorrelation window (tempo)
+constexpr float kThresholdSeconds = 1.5f;    // adaptive threshold window
 constexpr float kTempoIntervalSeconds = 0.5f;
-constexpr float kMinTempoSeconds = 3.0f;     // historique minimal avant une premiere estimation
-constexpr float kMinBeatGapSeconds = 0.2f;   // 300 BPM au plus
-constexpr float kForgetSeconds = 5.0f;       // sans beat : le tempo est oublie
-constexpr float kMinNovelty = 0.3f;          // plancher absolu (unites : dizaines de dB de hausse moyenne)
-constexpr float kPeakMemorySeconds = 3.0f;   // memoire des attaques fortes recentes
-constexpr float kPeakFraction = 0.3f;        // un beat atteint au moins 30 % des attaques fortes recentes
-constexpr float kPreferredBpm = 120.0f;      // centre de la ponderation (evite les erreurs d'octave)
+constexpr float kMinTempoSeconds = 3.0f;     // minimal history before a first estimate
+constexpr float kMinBeatGapSeconds = 0.2f;   // 300 BPM at most
+constexpr float kForgetSeconds = 5.0f;       // without beats: the tempo is forgotten
+constexpr float kMinNovelty = 0.3f;          // absolute floor (units: tens of dB of average rise)
+constexpr float kPeakMemorySeconds = 3.0f;   // memory of recent strong attacks
+constexpr float kPeakFraction = 0.3f;        // a beat reaches at least 30% of the recent strong attacks
+constexpr float kPreferredBpm = 120.0f;      // center of the weighting (avoids octave errors)
 constexpr float kPreferenceOctaves = 0.9f;
 
 }  // namespace
@@ -45,7 +45,7 @@ bool BeatDetector::Process(float novelty) {
 
     bool beat = false;
     if (filled_ >= 3) {
-        // Seuil adaptatif sur la fenetre recente (hors candidat).
+        // Adaptive threshold over the recent window (candidate excluded).
         const size_t window = std::min(thresholdWindow_, filled_ - 1);
         double sum = 0.0;
         double sumSq = 0.0;
@@ -56,8 +56,8 @@ bool BeatDetector::Process(float novelty) {
         }
         const double mean = sum / static_cast<double>(window);
         const double deviation = std::sqrt(std::max(0.0, sumSq / static_cast<double>(window) - mean * mean));
-        // Trois garde-fous : au-dessus de la dispersion recente, nettement au-dessus de la moyenne (bruit
-        // stationnaire), et pas trop loin des attaques fortes recentes (charleston entre deux kicks).
+        // Three safeguards: above the recent spread, clearly above the average (steady
+        // noise), and not too far below the recent strong attacks (hi-hat between two kicks).
         const double k = 1.5 / sensitivity_;
         const double ratio = 1.0 + 1.0 / sensitivity_;
         const double threshold = std::max({mean + k * deviation, mean * ratio,
@@ -65,7 +65,7 @@ bool BeatDetector::Process(float novelty) {
                                  kMinNovelty / sensitivity_;
         threshold_ = static_cast<float>(threshold);
 
-        // Pic local : le candidat (analyse precedente) domine ses deux voisins.
+        // Local peak: the candidate (previous analysis) dominates both neighbors.
         const float candidate = History(1);
         const bool peak = candidate > History(2) && candidate >= History(0);
         const float period = bpm_ > 0.0f ? 60.0f / bpm_ : 0.0f;
@@ -73,7 +73,7 @@ bool BeatDetector::Process(float novelty) {
         if (peak && candidate > threshold && sinceBeat_ - frameSeconds_ >= minGap) {
             beat = true;
             ++beatCount_;
-            sinceBeat_ = frameSeconds_;  // le beat a eu lieu a l'analyse precedente
+            sinceBeat_ = frameSeconds_;  // the beat happened at the previous analysis
         }
     }
 
@@ -105,13 +105,13 @@ void BeatDetector::Advance(float seconds) {
 }
 
 void BeatDetector::UpdateIntensity() {
-    // Decroissance sur un quart de periode : le pulse est retombe bien avant le beat suivant.
+    // Decay over a quarter period: the pulse is gone well before the next beat.
     const float tau = bpm_ > 0.0f ? 0.25f * 60.0f / bpm_ : 0.12f;
     intensity_ = beatCount_ == 0 ? 0.0f : std::exp(-std::max(0.0f, sinceBeat_ - frameSeconds_) / tau);
 }
 
 void BeatDetector::EstimateTempo() {
-    // Fonction d'onset centree et redressee (du plus ancien au plus recent).
+    // Centered and rectified onset function (oldest to newest).
     const size_t n = filled_;
     std::vector<float> onset(n);
     double mean = 0.0;
@@ -140,7 +140,7 @@ void BeatDetector::EstimateTempo() {
         return;
     }
 
-    // Score : periode + sa double (renforce la vraie pulsation), pondere vers ~120 BPM.
+    // Score: period + its double (reinforces the real pulse), weighted toward ~120 BPM.
     const auto score = [&](size_t lag) -> float {
         if (lag < 1 || lag > maxNeeded) {
             return 0.0f;
@@ -162,7 +162,7 @@ void BeatDetector::EstimateTempo() {
     if (best == 0) {
         return;
     }
-    // Interpolation parabolique autour du maximum (precision sub-analyse).
+    // Parabolic interpolation around the maximum (sub-analysis precision).
     float lag = static_cast<float>(best);
     const float left = score(best - 1);
     const float right = score(best + 1);
@@ -177,7 +177,7 @@ void BeatDetector::EstimateTempo() {
     }
     confidence_ = confidence_ * 0.5f + confidence * 0.5f;
 
-    // Lissage : petites variations integrees doucement ; un vrai changement doit etre confirme deux fois.
+    // Smoothing: small variations blended in gently; a real change must be confirmed twice.
     const auto close = [](float a, float b) { return a > 0.0f && std::fabs(a - b) / a < 0.04f; };
     if (bpm_ <= 0.0f) {
         bpm_ = estimate;

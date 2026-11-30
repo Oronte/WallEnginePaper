@@ -11,10 +11,10 @@ inline constexpr char kSpanMonitorId[] = "span";
 
 struct MonitorInfo {
     HMONITOR handle = nullptr;
-    std::string id;             // identifiant stable (chemin du peripherique d'affichage), cle de config.json
-    std::wstring gdiName;       // \\.\DISPLAYn : peut changer d'un demarrage a l'autre
-    std::wstring friendlyName;  // nom EDID du moniteur ("DELL U2720Q")
-    RECT bounds{};              // pixels physiques, coordonnees de l'ecran virtuel
+    std::string id; // stable identifier (display device path), config.json key
+    std::wstring gdiName; // \\.\DISPLAYn: may change from one boot to the next
+    std::wstring friendlyName; // EDID name of the monitor ("DELL U2720Q")
+    RECT bounds{}; // physical pixels, virtual screen coordinates
     RECT workArea{};
     UINT dpi = 96;
     bool primary = false;
@@ -23,11 +23,11 @@ struct MonitorInfo {
     int Height() const noexcept { return bounds.bottom - bounds.top; }
 };
 
-// Ecrans actifs, ecran principal en premier puis tries de gauche a droite.
-// Le processus etant Per-Monitor DPI Aware v2, toutes les coordonnees sont en pixels physiques.
+// Active screens, main screen first, then sorted from left to right.
+// The process being Per-Monitor DPI Aware v2, all coordinates are physical pixels.
 std::vector<MonitorInfo> EnumerateMonitors();
 
-// Pseudo-ecran couvrant le rectangle englobant de tous les ecrans (mode "etendre").
+// Pseudo screen covering the bounding rectangle of all screens ("span" mode).
 MonitorInfo MakeSpanMonitor(const std::vector<MonitorInfo>& monitors);
 
 }  // namespace lwe

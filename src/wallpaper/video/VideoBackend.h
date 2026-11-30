@@ -9,8 +9,8 @@
 
 namespace lwe {
 
-// Fond video (.mp4, .webm, .mkv, .mov...) en boucle, decode par le GPU. Ne redessine que lorsqu'une
-// nouvelle trame arrive (ou que la parallaxe / un reglage change).
+// Looping video wallpaper (.mp4, .webm, .mkv, .mov...), decoded by the GPU. Only redraws when a
+// new frame arrives (or the parallax / a setting changes).
 class VideoBackend final : public IWallpaperBackend {
 public:
     ~VideoBackend() override;

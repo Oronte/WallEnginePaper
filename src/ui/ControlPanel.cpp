@@ -44,7 +44,7 @@ bool IsDeviceLost(HRESULT hr) noexcept {
 ControlPanel::ControlPanel(HINSTANCE instance, IAppServices& services) : instance_(instance), services_(services) {}
 
 ControlPanel::~ControlPanel() {
-    views_.reset();  // libere les textures avant le backend ImGui
+    views_.reset();  // releases the textures before the ImGui backend
     if (imguiReady_) {
         ImGui_ImplDX11_Shutdown();
         ImGui_ImplWin32_Shutdown();
@@ -76,7 +76,7 @@ bool ControlPanel::Create(std::wstring& error) {
         return false;
     }
 
-    // Taille initiale adaptee a l'ecran ou se trouve le curseur.
+    // Initial size suited to the screen the cursor is on.
     POINT cursor{};
     GetCursorPos(&cursor);
     HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
@@ -100,7 +100,7 @@ bool ControlPanel::Create(std::wstring& error) {
         error = L"CreateWindowEx (interface)";
         return false;
     }
-    DragAcceptFiles(window_, TRUE);  // glisser-deposer de fonds et de paquets .wep
+    DragAcceptFiles(window_, TRUE);  // drag and drop of wallpapers and .wep packages
     const BOOL dark = TRUE;
     DwmSetWindowAttribute(window_, kDwmUseImmersiveDarkMode, &dark, sizeof(dark));
     const COLORREF caption = RGB(14, 14, 21);
@@ -113,7 +113,7 @@ bool ControlPanel::Create(std::wstring& error) {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
-    io.IniFilename = nullptr;  // aucun fichier imgui.ini : l'etat de l'interface vit dans config.json
+    io.IniFilename = nullptr;  // no imgui.ini file: the UI state lives in config.json
     io.LogFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     ImGui_ImplWin32_Init(window_);
@@ -122,7 +122,7 @@ bool ControlPanel::Create(std::wstring& error) {
 
     views_ = std::make_unique<ControlPanelViews>(services_, window_);
     ApplyDpi();
-    log::Info(L"Interface ouverte");
+    log::Info(L"User interface opened");
     return true;
 }
 
@@ -142,7 +142,7 @@ bool ControlPanel::CreateSwapChain(std::wstring& error) {
     RenderDevice& device = services_.Device();
     HRESULT hr = device.Factory()->CreateSwapChainForHwnd(device.Device(), window_, &desc, nullptr, nullptr, &swapChain_);
     if (FAILED(hr)) {
-        error = L"Swap chain de l'interface : " + HResultToString(hr);
+        error = L"UI swap chain: " + HResultToString(hr);
         return false;
     }
     device.Factory()->MakeWindowAssociation(window_, DXGI_MWA_NO_ALT_ENTER);
@@ -152,7 +152,7 @@ bool ControlPanel::CreateSwapChain(std::wstring& error) {
         hr = device.Device()->CreateRenderTargetView(backBuffer.Get(), nullptr, &renderTarget_);
     }
     if (FAILED(hr)) {
-        error = L"Cible de rendu de l'interface : " + HResultToString(hr);
+        error = L"UI render target: " + HResultToString(hr);
         return false;
     }
     return true;
@@ -187,7 +187,7 @@ void ControlPanel::ApplyDpi() {
     const float scale = DpiScale();
     fonts_ = ui::BuildFonts(scale);
     ui::ApplyTheme(scale);
-    ImGui_ImplDX11_InvalidateDeviceObjects();  // l'atlas de polices est recree au prochain NewFrame
+    ImGui_ImplDX11_InvalidateDeviceObjects();  // the font atlas is rebuilt on the next NewFrame
     if (views_) {
         views_->SetStyle(fonts_, scale);
     }
@@ -199,8 +199,8 @@ void ControlPanel::Show() {
     }
     closeRequested_ = false;
     ShowWindow(window_, IsIconic(window_) ? SW_RESTORE : SW_SHOWNORMAL);
-    // Au premier ShowWindow du processus, Windows peut imposer l'etat du lanceur (STARTUPINFO, raccourci
-    // "Reduite"...) : l'utilisateur a demande la fenetre, on la restaure.
+    // On the first ShowWindow of the process, Windows may impose the launcher state (STARTUPINFO, "Minimized"
+    // shortcut...): the user asked for the window, so restore it.
     if (IsIconic(window_)) {
         ShowWindow(window_, SW_RESTORE);
     }
@@ -256,9 +256,9 @@ bool ControlPanel::RenderFrame(float deltaSeconds) {
         std::wstring error;
         if (SUCCEEDED(swapChain_->GetBuffer(0, IID_PPV_ARGS(&backBuffer))) &&
             SaveTextureToPng(services_.Device(), backBuffer.Get(), capturePath_, 0, error)) {
-            log::Info(L"Capture de l'interface : {}", capturePath_.wstring());
+            log::Info(L"UI capture: {}", capturePath_.wstring());
         } else {
-            log::Error(L"Capture de l'interface impossible : {}", error);
+            log::Error(L"UI capture failed: {}", error);
         }
         capturePath_.clear();
     }
@@ -279,7 +279,7 @@ LRESULT CALLBACK ControlPanel::StaticWindowProc(HWND window, UINT message, WPARA
 }
 
 LRESULT ControlPanel::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
-    // Saisie d'un raccourci clavier : la touche est capturee avant ImGui (Alt, F10... compris).
+    // Typing a hotkey: the key is captured before ImGui (Alt, F10... included).
     if ((message == WM_KEYDOWN || message == WM_SYSKEYDOWN) && views_ && views_->OnKeyDown(static_cast<UINT>(wParam))) {
         return 0;
     }
@@ -290,8 +290,8 @@ LRESULT ControlPanel::WindowProc(HWND window, UINT message, WPARAM wParam, LPARA
     case WM_SIZE:
         if (wParam != SIZE_MINIMIZED) {
             resizePending_ = true;
-            // Pendant un redimensionnement, la boucle principale est bloquee par la boucle modale de
-            // Windows : on redessine ici pour garder une interface fluide.
+            // While resizing, the main loop is blocked by the Windows modal loop:
+            // redraw here to keep the UI smooth.
             if (inSizeMove_ && !inFrame_) {
                 RenderFrame(1.0f / 60.0f);
             }
@@ -335,7 +335,7 @@ LRESULT ControlPanel::WindowProc(HWND window, UINT message, WPARAM wParam, LPARA
     case WM_ERASEBKGND:
         return 1;
     case WM_CLOSE:
-        // L'application continue dans la zone de notification ; la fenetre est detruite par Application.
+        // The application keeps running in the notification area; the window is destroyed by Application.
         closeRequested_ = true;
         ShowWindow(window, SW_HIDE);
         return 0;

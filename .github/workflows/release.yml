@@ -1,16 +1,16 @@
 name: Release
 
-# Tag vX.Y.Z : compile, teste, empaquette (zip portable, symboles, installateur Inno Setup) et publie une
-# GitHub Release. Lancement manuel (workflow_dispatch) : meme chose sans publier (artefacts seulement).
+# Tag vX.Y.Z: builds, tests, packages (portable zip, symbols, Inno Setup installer) and publishes a
+# GitHub Release. Manual run (workflow_dispatch): same thing without publishing (artifacts only).
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
-        description: "Version a empaqueter (essai, sans publication)"
+        description: "Version to package (dry run, not published)"
         required: true
-        default: "0.0.0-essai"
+        default: "0.0.0-dryrun"
 
 permissions:
   contents: write
@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache des dependances
+      - name: Dependency cache
         uses: actions/cache@v4
         with:
           path: .deps
@@ -37,17 +37,17 @@ jobs:
       - name: Configuration
         run: cmake -S . -B build/ci -A x64 "-DFETCHCONTENT_BASE_DIR=${{ github.workspace }}/.deps"
 
-      - name: Compilation
+      - name: Build
         run: cmake --build build/ci --config Release --parallel
 
       - name: Tests
         run: ctest --test-dir build/ci -C Release --output-on-failure
 
-      - name: Paquets
+      - name: Packages
         shell: pwsh
         run: ./tools/package.ps1 -BuildDir build/ci/Release -Version "${{ steps.version.outputs.value }}" -Installer
 
-      - name: Artefacts
+      - name: Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: WallEnginePaper-${{ steps.version.outputs.value }}

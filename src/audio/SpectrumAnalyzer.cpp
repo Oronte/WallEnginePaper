@@ -9,20 +9,20 @@ namespace {
 
 constexpr float kMinFrequency = 40.0f;
 constexpr float kMaxFrequency = 16000.0f;
-constexpr float kFloorDb = -72.0f;  // en dessous : bande a zero
+constexpr float kFloorDb = -72.0f;  // below: band at zero
 constexpr float kRangeDb = 60.0f;   // -72 dB -> 0, -12 dB -> 1
-constexpr float kAttack = 0.65f;    // part de la nouvelle valeur quand ca monte
-constexpr float kRelease = 0.86f;   // part de l'ancienne valeur quand ca descend
+constexpr float kAttack = 0.65f;    // share of the new value when rising
+constexpr float kRelease = 0.86f;   // share of the old value when falling
 
 // Gain automatique (voir SetAutoGain).
-constexpr float kAgcTargetDb = -14.0f;   // niveau RMS d'un morceau masterise "fort"
+constexpr float kAgcTargetDb = -14.0f;   // RMS level of a "loud" mastered track
 constexpr float kAgcMaxGainDb = 18.0f;
-constexpr float kAgcGateDb = -60.0f;     // en dessous : silence, l'enveloppe est gelee
-constexpr float kAgcAttack = 0.5f;       // par analyse (~94/s) : monte en quelques centiemes de seconde
-constexpr float kAgcRelease = 0.0027f;   // par analyse : constante de temps ~4 s
+constexpr float kAgcGateDb = -60.0f;     // below: silence, the envelope is frozen
+constexpr float kAgcAttack = 0.5f;       // per analysis (~94/s): rises within a few hundredths of a second
+constexpr float kAgcRelease = 0.0027f;   // per analysis: ~4 s time constant
 
-// Flux spectral : spectre en "dizaines de dB" au-dessus de -80 dBFS ; poids des zones dans la nouveaute
-// (les graves portent le rythme, les cymbales a large bande ne doivent pas dominer).
+// Spectral flux: spectrum in "tens of dB" above -80 dBFS; weight of each zone in the novelty
+// (the bass carries the rhythm, broadband cymbals must not dominate).
 constexpr float kFluxFloorDb = -80.0f;
 constexpr float kZoneWeights[3] = {1.0f, 0.4f, 0.1f};
 
@@ -56,7 +56,7 @@ SpectrumAnalyzer::SpectrumAnalyzer(uint32_t sampleRate)
         twiddles_[i] = std::polar(1.0f, -twoPi * static_cast<float>(i) / static_cast<float>(kFftSize));
     }
 
-    // Bornes des bandes, reparties en echelle logarithmique ; chaque bande couvre au moins un bin.
+    // Band edges on a logarithmic scale; each band covers at least one bin.
     const float binWidth = static_cast<float>(sampleRate_) / static_cast<float>(kFftSize);
     const float maxFrequency = std::min(kMaxFrequency, sampleRate_ * 0.5f - binWidth);
     size_t previous = 1;
@@ -73,7 +73,7 @@ SpectrumAnalyzer::SpectrumAnalyzer(uint32_t sampleRate)
     }
     for (size_t i = 0; i < kAudioBandCount; ++i) {
         const float center = binWidth * 0.5f * static_cast<float>(bandEdges_[i] + bandEdges_[i + 1]);
-        bandTilt_[i] = 3.0f * std::log2(std::max(center, 1.0f) / 1000.0f);  // la musique perd ~3 dB/octave
+        bandTilt_[i] = 3.0f * std::log2(std::max(center, 1.0f) / 1000.0f);  // music loses ~3 dB/octave
         bandZone_[i] = ZoneOf(center);
     }
 
@@ -147,7 +147,7 @@ void SpectrumAnalyzer::Decay(float factor, float seconds) {
 
 void SpectrumAnalyzer::Fft(std::vector<std::complex<float>>& data, const std::vector<std::complex<float>>& twiddles) {
     const size_t n = data.size();
-    // Permutation par inversion de bits.
+    // Bit-reversal permutation.
     for (size_t i = 1, j = 0; i < n; ++i) {
         size_t bit = n >> 1;
         for (; j & bit; bit >>= 1) {
@@ -158,7 +158,7 @@ void SpectrumAnalyzer::Fft(std::vector<std::complex<float>>& data, const std::ve
             std::swap(data[i], data[j]);
         }
     }
-    // Papillons de Cooley-Tukey, facteurs precalcules.
+    // Cooley-Tukey butterflies, precomputed twiddles.
     for (size_t length = 2; length <= n; length <<= 1) {
         const size_t half = length / 2;
         const size_t step = n / length;
@@ -173,13 +173,13 @@ void SpectrumAnalyzer::Fft(std::vector<std::complex<float>>& data, const std::ve
 }
 
 void SpectrumAnalyzer::Analyze() {
-    // Les kFftSize derniers echantillons, du plus ancien au plus recent, fenetres.
+    // The last kFftSize samples, oldest to newest, windowed.
     for (size_t i = 0; i < kFftSize; ++i) {
         work_[i] = std::complex<float>(history_[(writePos_ + i) % kFftSize] * window_[i], 0.0f);
     }
     Fft(work_, twiddles_);
 
-    // Niveau RMS du bloc ecoule et gain automatique.
+    // RMS level of the elapsed block and auto gain.
     const float rms = blockCount_ ? static_cast<float>(std::sqrt(blockEnergy_ / static_cast<double>(blockCount_))) : 0.0f;
     const float rmsDb = 20.0f * std::log10(rms + 1e-9f);
     if (rmsDb > kAgcGateDb) {
@@ -189,7 +189,7 @@ void SpectrumAnalyzer::Analyze() {
     }
     const float gainDb = GainDb();
 
-    // Amplitude d'une sinusoide : |X| * 2 / somme(fenetre), avec somme(Hann) = N/2.
+    // Amplitude of a sine: |X| * 2 / sum(window), with sum(Hann) = N/2.
     const float scale = 4.0f / static_cast<float>(kFftSize);
     std::array<float, 3> zoneMax{};
     std::array<float, 3> zoneSum{};
@@ -206,14 +206,14 @@ void SpectrumAnalyzer::Analyze() {
         zoneSum[zone] += raw;
         zoneCount[zone] += 1.0f;
     }
-    // Niveau d'une zone : melange du maximum (une composante forte suffit) et de la moyenne (largeur).
+    // Zone level: mix of the maximum (one strong component is enough) and the average (width).
     std::array<float, 3> zones{};
     for (size_t z = 0; z < 3; ++z) {
         zones[z] = zoneCount[z] > 0.0f ? 0.6f * zoneMax[z] + 0.4f * zoneSum[z] / zoneCount[z] : 0.0f;
     }
     SmoothZones(zones, hopSeconds_);
 
-    // Forme d'onde : 64 echantillons des 1024 plus recents (gain automatique compris).
+    // Waveform: 64 samples out of the 1024 most recent (auto gain included).
     const float gainLinear = std::pow(10.0f, gainDb / 20.0f);
     for (size_t i = 0; i < kAudioBandCount; ++i) {
         const size_t index = (writePos_ + kFftSize - 1024 + i * 16) % kFftSize;
@@ -225,9 +225,9 @@ void SpectrumAnalyzer::Analyze() {
     blockEnergy_ = 0.0;
     blockCount_ = 0;
 
-    // Flux spectral (nouveaute) : hausse du spectre logarithmique depuis l'analyse precedente, par zone.
-    // Comparaison au maximum des bins voisins de l'analyse precedente ("SuperFlux") : les fluctuations
-    // d'un son stationnaire (bruit, vibrato) ne comptent pas, seules les vraies attaques ressortent.
+    // Spectral flux (novelty): rise of the log spectrum since the previous analysis, per zone.
+    // Compared with the maximum of the neighboring bins of the previous analysis ("SuperFlux"): fluctuations
+    // of a steady sound (noise, vibrato) do not count, only real attacks stand out.
     std::array<float, 3> flux{};
     std::array<float, 3> fluxBins{};
     float before = previousLog_[0];

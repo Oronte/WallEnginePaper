@@ -4,52 +4,52 @@
 
 #include <cstdint>
 
-// « Juice » de l'interface : valeurs animees, ressorts, ondes au clic, interrupteurs, particules et petits sons
-// synthetises. Tout se coupe d'un coup (reglage Interface, ou mode « animations reduites ») : les valeurs
-// sautent alors directement a leur cible et aucune particule n'est creee.
+// UI "juice": animated values, springs, click ripples, switches, particles and small synthesized
+// sounds. Everything turns off at once (Interface setting, or reduced motion mode): values then
+// jump straight to their target and no particle is created.
 namespace lwe::ui::juice {
 
-// Au debut de chaque image de l'interface.
+// At the start of each UI frame.
 void BeginFrame(float deltaSeconds, bool animations, bool particles, bool sounds, float soundVolume);
-// A la fin de l'image (particules dessinees par-dessus tout).
+// At the end of the frame (particles drawn on top of everything).
 void EndFrame();
 bool Enabled();
 double Time();
 
-// Valeur qui rejoint `target` en douceur (exponentielle, `speed` ~ 1 / constante de temps).
+// Value that smoothly reaches `target` (exponential, `speed` ~ 1 / time constant).
 float Smooth(ImGuiID id, float target, float speed = 14.0f);
-// Ressort amorti : depasse legerement la cible puis s'y pose (selection, indicateurs).
+// Damped spring: slightly overshoots the target, then settles (selection, indicators).
 float Spring(ImGuiID id, float target, float stiffness = 260.0f, float damping = 20.0f);
-// Impulsion 1 -> 0 declenchee par Kick (rebond d'un bouton, flash d'une carte).
+// 1 -> 0 impulse triggered by Kick (button bounce, card flash).
 void Kick(ImGuiID id);
 float Impulse(ImGuiID id, float duration = 0.45f);
 
 float EaseOutCubic(float t);
 float EaseOutBack(float t);
 
-// A appeler juste apres un bouton ImGui : halo au survol, onde a l'endroit du clic, son.
+// Call right after an ImGui button: hover glow, ripple where clicked, sound.
 void ItemFx(float rounding);
 // ImGui::Button + ItemFx.
 bool Button(const char* label, const ImVec2& size = ImVec2(0, 0));
-// Bouton principal (accent, degrade, halo pulse au survol).
+// Primary button (accent, gradient, glow pulsing on hover).
 bool PrimaryButton(const char* label, const ImVec2& size = ImVec2(0, 0));
-// Interrupteur anime (remplace une case a cocher) ; libelle a droite, "##id" accepte.
+// Animated switch (replaces a checkbox); label on the right, "##id" accepted.
 bool Switch(const char* label, bool* value);
 
-// Curseurs precis : curseur + champ numerique (saisie exacte au clavier) + fleches quand le curseur a le focus
-// (Maj : pas fin, Ctrl : grand pas, Debut / Fin : bornes). Le libelle visible s'affiche a droite. Apres l'appel,
-// IsItemActive / IsItemDeactivatedAfterEdit decrivent la partie utilisee (curseur, champ ou touche).
-// numericInput = false : pas de champ (format purement textuel, ex. une heure).
+// Precise sliders: slider + numeric field (exact value from the keyboard) + arrow keys when the slider has
+// the focus (Shift: fine step, Ctrl: large step, Home / End: limits). The visible label is drawn on the right.
+// Afterwards, IsItemActive / IsItemDeactivatedAfterEdit describe the part used (slider, field or key).
+// numericInput = false: no field (purely textual format, e.g. a time of day).
 bool SliderFloat(const char* label, float* value, float min, float max, const char* format = "%.2f",
                  ImGuiSliderFlags flags = 0, bool numericInput = true);
 bool SliderInt(const char* label, int* value, int min, int max, const char* format = "%d", ImGuiSliderFlags flags = 0,
                bool numericInput = true);
 
-// Particules (repere ecran).
+// Particles (screen space).
 enum class BurstKind { Confetti, Sparks, Hearts };
 void Burst(ImVec2 at, BurstKind kind, int count = 28);
 
-// Sons de l'interface (synthetises en memoire, joues sans bloquer).
+// UI sounds (synthesized in memory, played without blocking).
 enum class Sound { Click, Toggle, Apply, Success, Error, Whoosh, Heart };
 void Play(Sound sound);
 

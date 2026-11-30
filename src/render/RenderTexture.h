@@ -7,7 +7,7 @@
 
 namespace lwe {
 
-// Texture de rendu hors ecran (miniatures et apercus de l'interface) : RTV pour dessiner, SRV pour l'afficher.
+// Offscreen render texture (UI thumbnails and previews): RTV to draw, SRV to display.
 struct RenderTexture {
     Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
     Microsoft::WRL::ComPtr<ID3D11RenderTargetView> rtv;

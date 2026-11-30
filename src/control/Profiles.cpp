@@ -63,7 +63,7 @@ EffectiveSettings ComputeEffectiveSettings(const AppConfig& config, const Profil
         effective.pause.onMaximizedApp = profile->pauseOnMaximized;
         effective.pause.onBattery = profile->pauseOnBattery;
         effective.volume = profile->volume;
-        effective.muted = profile->muted || config.audio.muted;  // la sourdine manuelle l'emporte toujours
+        effective.muted = profile->muted || config.audio.muted;  // manual mute always wins
     }
     effective.reducedMotion = reducedMotion;
     if (reducedMotion) {

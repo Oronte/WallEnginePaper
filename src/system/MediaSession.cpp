@@ -1,4 +1,4 @@
-// C++/WinRT isole dans ce fichier (en-tetes lourds, macros Windows en conflit).
+// C++/WinRT isolated in this file (heavy headers, conflicting Windows macros).
 #include "system/MediaSession.h"
 
 #include <winrt/Windows.Foundation.h>
@@ -88,12 +88,12 @@ void MediaSession::SetEnabled(bool enabled) {
     if (enabled) {
         ResetEvent(stopEvent_.get());
         thread_ = std::thread(&MediaSession::ThreadMain, this);
-        log::Info(L"Morceau en cours : surveillance demarree");
+        log::Info(L"Now playing: monitoring started");
         return;
     }
     SetEvent(stopEvent_.get());
     thread_.join();
-    log::Info(L"Morceau en cours : surveillance arretee");
+    log::Info(L"Now playing: monitoring stopped");
 }
 
 uint64_t MediaSession::Snapshot(MediaInfo& out) const {
@@ -107,7 +107,7 @@ void MediaSession::ThreadMain() {
     try {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
     } catch (...) {
-        log::Warn(L"Morceau en cours : initialisation WinRT impossible");
+        log::Warn(L"Now playing: cannot initialize WinRT");
         return;
     }
     wmc::GlobalSystemMediaTransportControlsSessionManager manager{nullptr};
@@ -137,7 +137,7 @@ void MediaSession::ThreadMain() {
                 next.durationSeconds = Seconds(timeline.EndTime() - timeline.StartTime());
                 next.positionSeconds = Seconds(timeline.Position() - timeline.StartTime());
                 if (next.playing) {
-                    // La position n'est mise a jour que de temps en temps par l'application : extrapolation.
+                    // The position is only updated now and then by the application: extrapolate.
                     const auto now = winrt::clock::now();
                     const double elapsed = std::chrono::duration<double>(now - timeline.LastUpdatedTime()).count();
                     if (elapsed > 0.0 && elapsed < 24 * 3600) {
@@ -154,10 +154,10 @@ void MediaSession::ThreadMain() {
                     try {
                         artwork = ReadArtwork(properties.Thumbnail());
                     } catch (...) {
-                        artwork.clear();  // pochette illisible : le reste reste valable
+                        artwork.clear(); // unreadable cover art: the rest is still valid
                     }
-                    // Ni titre ni artiste dans le journal (vie privee) : seulement la presence d'une pochette.
-                    log::Info(L"Morceau en cours : nouveau morceau ({}, titre {} car., artiste {} car., pochette {} Ko)",
+                    // Neither title nor artist in the log (privacy): only whether there is cover art.
+                    log::Info(L"Now playing: new track ({}, title {} chars, artist {} chars, cover art {} KB)",
                               next.playing ? L"lecture" : L"pause", next.title.size(), next.artist.size(),
                               artwork.size() * 3 / 4 / 1024);
                 }
@@ -167,7 +167,7 @@ void MediaSession::ThreadMain() {
             loggedError = false;
         } catch (const winrt::hresult_error& e) {
             if (!loggedError) {
-                log::Warn(L"Morceau en cours : {}", std::wstring(e.message()));
+                log::Warn(L"Now playing: {}", std::wstring(e.message()));
                 loggedError = true;
             }
             manager = nullptr;

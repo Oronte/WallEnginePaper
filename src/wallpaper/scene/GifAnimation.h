@@ -7,19 +7,19 @@
 
 namespace lwe {
 
-// GIF anime decode via WIC puis recompose sur le CPU, image par image (decalages, delais, methodes de
-// "disposal"). Seules les sous-images sont gardees en memoire ; la toile complete est reconstruite a
-// chaque changement d'image, puis envoyee au GPU par le backend.
+// Animated GIF decoded through WIC, then recomposed on the CPU frame by frame (offsets, delays, "disposal"
+// methods). Only the sub-images are kept in memory; the full canvas is rebuilt on
+// every frame change, then uploaded to the GPU by the backend.
 class GifAnimation {
 public:
-    // false si le fichier n'est pas un GIF anime (une seule image) ou est illisible.
+    // false when the file is not an animated GIF (a single frame) or is unreadable.
     bool Load(const std::filesystem::path& file, std::wstring& error);
 
     uint32_t Width() const noexcept { return width_; }
     uint32_t Height() const noexcept { return height_; }
     size_t FrameCount() const noexcept { return frames_.size(); }
 
-    // Avance de `seconds` ; retourne true si la toile a change.
+    // Advances by `seconds`; returns true when the canvas changed.
     bool Advance(double seconds);
     const std::vector<uint8_t>& Canvas() const noexcept { return canvas_; }  // RGBA 8 bits
 
@@ -31,7 +31,7 @@ private:
         uint32_t width = 0;
         uint32_t height = 0;
         double delay = 0.1;
-        uint8_t disposal = 0;  // 0/1 : conserver, 2 : effacer la zone, 3 : restaurer l'etat precedent
+        uint8_t disposal = 0;  // 0/1: keep, 2: clear the area, 3: restore the previous state
     };
 
     void DrawFrame(size_t index);

@@ -14,9 +14,9 @@
 
 namespace lwe {
 
-// Fond "image" : PNG, JPEG, BMP, WebP (premiere image) ou GIF anime, avec parallaxe souris.
-// Une image fixe n'est redessinee que lorsque la parallaxe ou un reglage change : cout quasi nul.
-// Avec une carte de profondeur a cote (photo_depth.png), parallaxe 2.5D : chaque plan bouge selon sa distance.
+// "Image" wallpaper: PNG, JPEG, BMP, WebP (first frame) or animated GIF, with mouse parallax.
+// A still image is only redrawn when the parallax or a setting changes: almost free.
+// With a depth map next to it (photo_depth.png), 2.5D parallax: each plane moves according to its distance.
 class SceneBackend final : public IWallpaperBackend {
 public:
     WallpaperType Type() const noexcept override { return WallpaperType::Scene; }
@@ -38,19 +38,19 @@ private:
     RenderDevice* device_ = nullptr;
     MediaCompositor compositor_;
     MediaAppearance appearance_;
-    float speed_ = 1.0f;  // vitesse des GIF animes
+    float speed_ = 1.0f;  // animated GIF speed
 
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> texture_;
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> dynamicTexture_;  // GIF : toile mise a jour a chaque image
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> dynamicTexture_;  // GIF: canvas updated on every frame
     std::unique_ptr<GifAnimation> gif_;
     uint32_t imageWidth_ = 0;
     uint32_t imageHeight_ = 0;
     uint32_t width_ = 1;
     uint32_t height_ = 1;
 
-    // Parallaxe 2.5D (carte de profondeur fournie).
+    // 2.5D parallax (provided depth map).
     std::filesystem::path depthPath_;
-    std::vector<float> depthRaw_;  // valeurs lues, avant preparation (gardees pour l'inversion)
+    std::vector<float> depthRaw_;  // values read, before preparation (kept for inversion)
     uint32_t depthWidth_ = 0;
     uint32_t depthHeight_ = 0;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> depthView_;
@@ -58,7 +58,7 @@ private:
     bool depthInvert_ = false;
     float depthStrength_ = 1.0f;
     float depthFocus_ = 0.5f;
-    float depthAuto_ = 0.0f;  // mouvement automatique (redessine chaque image tant qu'il est actif)
+    float depthAuto_ = 0.0f;  // automatic motion (redraws every frame while active)
     double autoTime_ = 0.0;
 
     bool dirty_ = true;

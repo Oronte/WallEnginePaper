@@ -38,7 +38,7 @@ bool TrayIcon::Readd() {
     NOTIFYICONDATAW add = data_;
     add.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
     if (!Shell_NotifyIconW(NIM_ADD, &add)) {
-        // Apres un redemarrage de l'Explorateur, l'icone peut deja exister : on la met a jour.
+        // After an Explorer restart, the icon may already exist: update it.
         if (!Shell_NotifyIconW(NIM_MODIFY, &add)) {
             added_ = false;
             return false;

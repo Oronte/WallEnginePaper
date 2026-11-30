@@ -7,7 +7,7 @@
 
 namespace lwe {
 
-// Icone de la zone de notification (Shell_NotifyIcon, NOTIFYICON_VERSION_4).
+// Notification area icon (Shell_NotifyIcon, NOTIFYICON_VERSION_4).
 class TrayIcon {
 public:
     static constexpr UINT kCallbackMessage = WM_APP + 1;
@@ -15,7 +15,7 @@ public:
     ~TrayIcon();
 
     bool Add(HWND owner, UINT id, HICON icon, std::wstring_view tooltip);
-    // A appeler sur le message "TaskbarCreated" (redemarrage de l'Explorateur).
+    // Call on the "TaskbarCreated" message (Explorer restart).
     bool Readd();
     void Remove();
 

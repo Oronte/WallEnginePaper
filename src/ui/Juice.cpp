@@ -81,7 +81,7 @@ ImU32 Mix(const ImVec4& a, const ImVec4& b, float t, float alpha = 1.0f) {
 }
 
 // ------------------------------------------------------------------------------------------------
-//  Sons : PCM 16 bits mono 44,1 kHz, generes une fois (et a chaque changement de volume).
+//  Sounds: 16-bit mono PCM at 44.1 kHz, generated once (and on every volume change).
 // ------------------------------------------------------------------------------------------------
 
 constexpr int kRate = 44100;
@@ -107,7 +107,7 @@ std::vector<uint8_t> MakeWav(float duration, float volume, const std::function<f
     put32(40, dataBytes);
     for (uint32_t i = 0; i < samples; ++i) {
         const float t = static_cast<float>(i) / kRate;
-        // Fondu de 3 ms aux extremites : aucun clic parasite.
+        // 3 ms fade at both ends: no stray click.
         const float edge = std::min({1.0f, t / 0.003f, (duration - t) / 0.003f});
         const float value = std::clamp(signal(t) * volume * edge, -1.0f, 1.0f);
         const int16_t sample = static_cast<int16_t>(value * 32000.0f);
@@ -128,14 +128,14 @@ std::array<std::vector<uint8_t>, kSoundCount>& Sounds() {
 float g_builtVolume = -1.0f;
 
 void BuildSounds(float volume) {
-    PlaySoundW(nullptr, nullptr, 0);  // aucun son en cours ne lit les anciens tampons
+    PlaySoundW(nullptr, nullptr, 0);  // no sound playing still reads the old buffers
     auto& sounds = Sounds();
     uint32_t seed = 1;
     const auto noise = [&seed] {
         seed = seed * 1664525u + 1013904223u;
         return static_cast<float>(seed >> 8) / 8388608.0f - 1.0f;
     };
-    // Clic : petit « tic » boise.
+    // Click: a small woody "tick".
     sounds[static_cast<size_t>(Sound::Click)] = MakeWav(0.035f, volume * 0.35f, [&](float t) {
         return Tone(t, 1750.0f) * std::exp(-t * 170.0f) + noise() * 0.35f * std::exp(-t * 500.0f);
     });
@@ -144,7 +144,7 @@ void BuildSounds(float volume) {
         const float f = 520.0f + 4200.0f * t;
         return std::sin(2.0f * kPi * f * t) * std::exp(-t * 38.0f);
     });
-    // Appliquer un fond : arpege do-mi-sol-do, cloche douce.
+    // Applying a wallpaper: C-E-G-C arpeggio, soft bell.
     sounds[static_cast<size_t>(Sound::Apply)] = MakeWav(0.6f, volume * 0.22f, [](float t) {
         const float notes[4] = {523.25f, 659.25f, 783.99f, 1046.5f};
         float v = 0.0f;
@@ -170,7 +170,7 @@ void BuildSounds(float volume) {
         const float local = t < 0.1f ? t : t - 0.1f;
         return (Tone(t, f) + 0.25f * Tone(t, f * 3.0f)) * std::exp(-local * 18.0f);
     });
-    // Souffle : bruit filtre dont la coupure monte puis redescend.
+    // Whoosh: filtered noise whose cutoff rises then falls.
     sounds[static_cast<size_t>(Sound::Whoosh)] = MakeWav(0.28f, volume * 0.35f, [&](float t) {
         static float low = 0.0f;
         if (t == 0.0f) low = 0.0f;
@@ -179,7 +179,7 @@ void BuildSounds(float volume) {
         low += (noise() - low) * cutoff;
         return low * shape * 1.6f;
     });
-    // Coeur : deux battements sourds et une etincelle.
+    // Heart: two muffled beats and a sparkle.
     sounds[static_cast<size_t>(Sound::Heart)] = MakeWav(0.5f, volume * 0.5f, [](float t) {
         float v = 0.0f;
         for (const float at : {0.0f, 0.16f}) {
@@ -257,7 +257,7 @@ float Spring(ImGuiID id, float target, float stiffness, float damping) {
         state = {target, 0.0f};
         return target;
     }
-    // Sous-pas fixes : stable meme si l'image a dure longtemps.
+    // Fixed sub-steps: stable even when the frame took long.
     float remaining = s.dt;
     while (remaining > 0.0f) {
         const float h = std::min(remaining, 1.0f / 240.0f);
@@ -340,7 +340,7 @@ bool PrimaryButton(const char* label, const ImVec2& size) {
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     const float hover = Smooth(id ^ 0x51ED270Bu, ImGui::IsItemHovered() ? 1.0f : 0.0f, 12.0f);
     if (hover > 0.01f && Enabled()) {
-        // Halo qui respire autour du bouton, reflet qui balaie la surface.
+        // Glow breathing around the button, highlight sweeping across the surface.
         const float breathe = 0.5f + 0.5f * std::sin(static_cast<float>(Time()) * 4.0f);
         for (int i = 1; i <= 3; ++i) {
             const float grow = static_cast<float>(i) * (2.0f + breathe);
@@ -396,7 +396,7 @@ bool Switch(const char* label, bool* value) {
     const float radius = height * 0.5f - 3.0f;
     const float knobX = trackMin.x + height * 0.5f + (width - height) * t;
     const ImVec2 center(knobX, trackMin.y + height * 0.5f);
-    // Ecrasement au clic : le bouton s'etire dans le sens du mouvement puis reprend sa forme.
+    // Squash on click: the knob stretches in the direction of motion, then recovers.
     const float stretch = 1.0f + 0.45f * squash;
     drawList->AddEllipseFilled(center + ImVec2(0, 1.5f), ImVec2(radius * stretch, radius / stretch), IM_COL32(0, 0, 0, 60));
     drawList->AddEllipseFilled(center, ImVec2(radius * stretch, radius / std::sqrt(stretch)), ImGui::GetColorU32(ImVec4(1, 1, 1, 1)));
@@ -413,7 +413,7 @@ bool Switch(const char* label, bool* value) {
 
 namespace {
 
-// "%.0f %%" -> "%.0f", "Attaque %.0f ms" -> "%.0f" ; "%d min" -> "%d". Vide si aucun champ numerique.
+// "%.0f %%" -> "%.0f", "Attack %.0f ms" -> "%.0f"; "%d min" -> "%d". Empty when there is no numeric field.
 std::string NumericFormat(const char* format, bool integer) {
     if (!format) {
         return integer ? "%d" : "%.3f";
@@ -440,7 +440,7 @@ std::string NumericFormat(const char* format, bool integer) {
     return {};
 }
 
-// Variante commune float / int : `step` est le pas des fleches, `apply` borne et ecrit la nouvelle valeur.
+// Shared float / int version: the arrow step depends on the range, the value is clamped then written.
 template <class T>
 bool PreciseSlider(const char* label, T* value, T min, T max, const char* format, ImGuiSliderFlags flags, bool numericInput) {
     ImGuiContext& g = *GImGui;
@@ -465,7 +465,7 @@ bool PreciseSlider(const char* label, T* value, T min, T max, const char* format
     const bool sliderFocused = ImGui::IsItemFocused();
     const bool sliderHovered = ImGui::IsItemHovered();
 
-    // 2) Fleches quand le curseur a le focus (clic ou Tab) : la navigation clavier ne vole pas la touche.
+    // 2) Arrow keys when the slider has the focus (click or Tab): keyboard navigation does not steal the key.
     bool stepped = false;
     if (sliderFocused && !ImGui::IsItemActive() && !g.IO.WantTextInput) {
         const double range = static_cast<double>(max) - static_cast<double>(min);
@@ -494,10 +494,10 @@ bool PreciseSlider(const char* label, T* value, T min, T max, const char* format
         }
     }
     if (sliderHovered && !sliderFocused && !numeric.empty()) {
-        ImGui::SetItemTooltip("%s", Tr("Cliquez puis utilisez les flèches (Maj : pas fin, Ctrl : grand pas)"));
+        ImGui::SetItemTooltip("%s", Tr("Click, then use the arrow keys (Shift: fine step, Ctrl: large step)"));
     }
 
-    // 3) Champ numerique : valeur exacte au clavier (Entree ou clic ailleurs pour valider).
+    // 3) Numeric field: exact value from the keyboard (Enter or click elsewhere to confirm).
     ImGuiLastItemData inputData{};
     bool inputUsed = false;
     if (!numeric.empty()) {
@@ -522,8 +522,8 @@ bool PreciseSlider(const char* label, T* value, T min, T max, const char* format
     }
     ImGui::PopID();
 
-    // L'appelant interroge le dernier element : celui qui a vraiment servi. Un pas au clavier compte comme une
-    // modification terminee (IsItemDeactivatedAfterEdit), comme la fin d'un glisser.
+    // The caller queries the last item: the part actually used. A keyboard step counts as a finished
+    // edit (IsItemDeactivatedAfterEdit), like the end of a drag.
     if (stepped) {
         g.LastItemData = sliderData;
         g.LastItemData.StatusFlags &= ~(ImGuiItemStatusFlags_HasDeactivated | ImGuiItemStatusFlags_Deactivated);
@@ -614,7 +614,7 @@ void EndFrame() {
         const ImU32 c = (p.color & ~IM_COL32_A_MASK) | (static_cast<ImU32>(255 * alpha) << IM_COL32_A_SHIFT);
         switch (p.kind) {
         case BurstKind::Confetti: {
-            // Rectangle qui tourne et « bat » (rotation sur un axe : largeur apparente oscillante).
+            // Spinning, "flapping" rectangle (rotation around an axis: oscillating apparent width).
             const float w = p.size * std::fabs(std::cos(p.angle * 1.7f)) + 1.0f;
             const float h = p.size * 0.55f;
             const ImVec2 ax(std::cos(p.angle) * w, std::sin(p.angle) * w);

@@ -18,7 +18,7 @@
     },
     {
       "name": "ninja-release",
-      "displayName": "Ninja + MSVC (Release, depuis une Developer PowerShell)",
+      "displayName": "Ninja + MSVC (Release, from a Developer PowerShell)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/ninja-release",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }

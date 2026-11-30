@@ -37,14 +37,14 @@ std::string Normalize(std::string_view name) {
     return out;
 }
 
-// Les medias deja compresses sont stockes tels quels ; le texte est compresse.
+// Already compressed media are stored as is; text is compressed.
 bool Compressible(const std::filesystem::path& file) {
     const std::wstring ext = ToLower(file.extension().wstring());
     return ext == L".hlsl" || ext == L".hlsli" || ext == L".fx" || ext == L".html" || ext == L".htm" || ext == L".js" ||
            ext == L".css" || ext == L".json" || ext == L".svg" || ext == L".txt" || ext == L".md" || ext == L".glsl";
 }
 
-// --- E/S fichier pour miniz (compile sans stdio : chemins Unicode) ---------------------------------
+// --- File I/O for miniz (built without stdio: Unicode paths) ------------------------------------
 
 struct FileHandle {
     HANDLE handle = INVALID_HANDLE_VALUE;
@@ -85,7 +85,7 @@ size_t WriteAt(void* opaque, mz_uint64 offset, const void* buffer, size_t size) 
     return written;
 }
 
-// Extraction en flux vers un fichier, avec plafond de taille (les tailles annoncees peuvent mentir).
+// Streamed extraction to a file, with a size cap (declared sizes may lie).
 struct ExtractTarget {
     FileHandle file;
     uint64_t written = 0;
@@ -95,7 +95,7 @@ struct ExtractTarget {
 size_t WriteExtracted(void* opaque, mz_uint64 offset, const void* buffer, size_t size) {
     auto* target = static_cast<ExtractTarget*>(opaque);
     if (target->written + size > target->limit) {
-        return 0;  // depasse la taille annoncee : abandon
+        return 0; // beyond the declared size: abort
     }
     const size_t done = WriteAt(&target->file, offset, buffer, size);
     target->written += done;
@@ -107,13 +107,13 @@ bool AddFile(mz_zip_archive& zip, const std::filesystem::path& file, const std::
     source.handle = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     LARGE_INTEGER size{};
     if (source.handle == INVALID_HANDLE_VALUE || !GetFileSizeEx(source.handle, &size)) {
-        error = L"lecture impossible : " + file.wstring();
+        error = L"cannot read: " + file.wstring();
         return false;
     }
     const mz_uint level = Compressible(file) ? MZ_DEFAULT_LEVEL : MZ_NO_COMPRESSION;
     if (!mz_zip_writer_add_read_buf_callback(&zip, name.c_str(), ReadAt, &source, static_cast<mz_uint64>(size.QuadPart),
                                              nullptr, nullptr, 0, level, nullptr, 0, nullptr, 0)) {
-        error = L"ajout de " + file.wstring() + L" : " + Utf8ToWide(mz_zip_get_error_string(mz_zip_get_last_error(&zip)));
+        error = L"adding " + file.wstring() + L": " + Utf8ToWide(mz_zip_get_error_string(mz_zip_get_last_error(&zip)));
         return false;
     }
     return true;
@@ -121,13 +121,13 @@ bool AddFile(mz_zip_archive& zip, const std::filesystem::path& file, const std::
 
 bool AddText(mz_zip_archive& zip, const std::string& name, const std::string& text, std::wstring& error) {
     if (!mz_zip_writer_add_mem(&zip, name.c_str(), text.data(), text.size(), MZ_DEFAULT_LEVEL)) {
-        error = L"ajout de " + Utf8ToWide(name) + L" impossible";
+        error = L"cannot add " + Utf8ToWide(name);
         return false;
     }
     return true;
 }
 
-// Fichiers dont depend un shader : images des canaux et #include "..." (relatifs a son dossier).
+// Files a shader depends on: channel images and #include "..." (relative to its folder).
 std::vector<std::filesystem::path> ShaderDependencies(const std::filesystem::path& shader) {
     std::vector<std::filesystem::path> files;
     std::ifstream stream(shader, std::ios::binary);
@@ -140,7 +140,7 @@ std::vector<std::filesystem::path> ShaderDependencies(const std::filesystem::pat
             const size_t close = open == std::string_view::npos ? open : view.find('"', open + 1);
             if (close != std::string_view::npos) relative = std::string(view.substr(open + 1, close - open - 1));
         } else if (const size_t channel = view.find("@channel"); channel != std::string_view::npos) {
-            // "@channel <passe> <n> image <fichier>" : 3e mot = "image", 4e = fichier (la passe peut s'appeler image).
+            // "@channel <pass> <n> image <file>": 3rd word = "image", 4th = file (the pass may be named image).
             std::vector<std::string> words;
             std::string word;
             for (const char c : view.substr(channel + 8)) {
@@ -181,10 +181,10 @@ bool IsSafeArchivePath(std::string_view raw) {
         const bool last = end == name.size();
         if (part.empty()) {
             if (!last) return false;  // "a//b"
-            break;                    // "dossier/" : entree de dossier
+            break; // "folder/": folder entry
         }
         if (part == "." || part == "..") return false;
-        if (part.back() == '.' || part.back() == ' ') return false;  // Windows tronque : alias d'un autre nom
+        if (part.back() == '.' || part.back() == ' ') return false; // Windows truncates: alias of another name
         for (const char c : part) {
             const auto u = static_cast<unsigned char>(c);
             if (u < 0x20 || c == '<' || c == '>' || c == '"' || c == '|' || c == '?' || c == '*') return false;
@@ -205,7 +205,7 @@ std::optional<PackageManifest> ValidateManifest(std::string_view text, const std
                                                 std::string& error) {
     const json root = json::parse(text.begin(), text.end(), nullptr, false, true);
     if (root.is_discarded() || !root.is_object()) {
-        error = "project.json n'est pas un objet JSON valide";
+        error = "project.json is not a valid JSON object";
         return std::nullopt;
     }
     const auto str = [&](const char* key) {
@@ -217,12 +217,12 @@ std::optional<PackageManifest> ValidateManifest(std::string_view text, const std
     manifest.file = Normalize(str("file"));
     manifest.preview = Normalize(str("preview"));
     if (manifest.title.size() > 200) {
-        error = "titre trop long";
+        error = "title too long";
         return std::nullopt;
     }
     const auto type = ParseType(str("type"));
     if (!type) {
-        error = "type de fond inconnu (shader, video, image, web)";
+        error = "unknown wallpaper type (shader, video, image, web)";
         return std::nullopt;
     }
     manifest.type = *type;
@@ -230,11 +230,11 @@ std::optional<PackageManifest> ValidateManifest(std::string_view text, const std
         return std::any_of(entries.begin(), entries.end(), [&](const std::string& e) { return Normalize(e) == name; });
     };
     if (manifest.file.empty() || !IsSafeArchivePath(manifest.file) || !present(manifest.file)) {
-        error = "fichier principal absent ou chemin refuse : \"" + manifest.file + "\"";
+        error = "main file missing or path rejected: \"" + manifest.file + "\"";
         return std::nullopt;
     }
     if (!manifest.preview.empty() && (!IsSafeArchivePath(manifest.preview) || !present(manifest.preview))) {
-        manifest.preview.clear();  // apercu facultatif : ignore plutot que refuser
+        manifest.preview.clear(); // optional preview: ignored rather than rejected
     }
     if (const auto it = root.find("settings"); it != root.end() && it->is_object()) {
         manifest.settingsJson = it->dump();
@@ -247,7 +247,7 @@ std::optional<PackageManifest> ValidateManifest(std::string_view text, const std
 
 std::wstring SafeFolderName(std::wstring_view title) {
     std::wstring name;
-    bool separator = false;  // caractere interdit rencontre : " - " avant le prochain caractere visible
+    bool separator = false; // forbidden character seen: " - " before the next visible character
     for (const wchar_t c : title) {
         if (c < 0x20 || std::wstring_view(L"<>:\"/\\|?*").find(c) != std::wstring_view::npos) {
             separator = !name.empty();
@@ -266,10 +266,10 @@ std::wstring SafeFolderName(std::wstring_view title) {
     while (!name.empty() && (name.back() == L' ' || name.back() == L'.' || name.back() == L'-')) name.pop_back();
     while (!name.empty() && name.front() == L' ') name.erase(0, 1);
     if (name.size() > 80) name.resize(80);
-    if (name.empty()) name = L"Fond importe";
-    // Nom de peripherique : prefixe.
+    if (name.empty()) name = L"Imported wallpaper";
+    // Device name: prefixed.
     std::string utf8 = WideToUtf8(name);
-    if (!IsSafeArchivePath(utf8)) name = L"Fond " + name;
+    if (!IsSafeArchivePath(utf8)) name = L"Wallpaper " + name;
     return name;
 }
 
@@ -278,8 +278,8 @@ bool ExportPackage(const ExportRequest& request, const std::filesystem::path& ou
     const std::filesystem::path folder = request.entry.parent_path();
     const bool isProject = std::filesystem::exists(folder / L"project.json", ec) || request.type == WallpaperType::Web;
 
-    // Fichiers a emballer : le dossier entier pour un projet (web, project.json), sinon le fichier et ses dependances.
-    std::vector<std::pair<std::filesystem::path, std::string>> files;  // source, nom dans l'archive
+    // Files to pack: the whole folder for a project (web, project.json), otherwise the file and its dependencies.
+    std::vector<std::pair<std::filesystem::path, std::string>> files; // source, name inside the archive
     json manifest = json::object();
     if (isProject) {
         for (auto it = std::filesystem::recursive_directory_iterator(folder, ec); !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
@@ -326,14 +326,14 @@ bool ExportPackage(const ExportRequest& request, const std::filesystem::path& ou
     }
     manifest["settings"] = request.settingsJson.empty() ? json::object() : json::parse(request.settingsJson, nullptr, false);
     manifest["effects"] = request.effectsJson.empty() ? json::object() : json::parse(request.effectsJson, nullptr, false);
-    manifest["wallEnginePaper"] = 1;  // version du format
+    manifest["wallEnginePaper"] = 1; // format version
 
-    // Ecriture dans un fichier temporaire, renomme a la fin (pas d'archive tronquee en cas d'echec).
+    // Written to a temporary file, renamed at the end (no truncated archive on failure).
     const std::filesystem::path temporary = output.wstring() + L".part";
     FileHandle target;
     target.handle = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (target.handle == INVALID_HANDLE_VALUE) {
-        error = L"creation impossible : " + output.wstring();
+        error = L"cannot create: " + output.wstring();
         return false;
     }
     mz_zip_archive zip{};
@@ -352,12 +352,12 @@ bool ExportPackage(const ExportRequest& request, const std::filesystem::path& ou
     CloseHandle(target.handle);
     target.handle = INVALID_HANDLE_VALUE;
     if (!ok) {
-        if (error.empty()) error = L"ecriture de l'archive impossible";
+        if (error.empty()) error = L"cannot write the archive";
         std::filesystem::remove(temporary, ec);
         return false;
     }
     if (!MoveFileExW(temporary.c_str(), output.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-        error = L"enregistrement impossible : " + output.wstring();
+        error = L"cannot save: " + output.wstring();
         std::filesystem::remove(temporary, ec);
         return false;
     }
@@ -370,14 +370,14 @@ bool ImportPackage(const std::filesystem::path& package, const std::filesystem::
     source.handle = CreateFileW(package.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     LARGE_INTEGER size{};
     if (source.handle == INVALID_HANDLE_VALUE || !GetFileSizeEx(source.handle, &size)) {
-        error = L"paquet illisible";
+        error = L"unreadable package";
         return false;
     }
     mz_zip_archive zip{};
     zip.m_pRead = ReadAt;
     zip.m_pIO_opaque = &source;
     if (!mz_zip_reader_init(&zip, static_cast<mz_uint64>(size.QuadPart), 0)) {
-        error = L"ce fichier n'est pas une archive .wep (zip) valide";
+        error = L"this file is not a valid .wep (zip) archive";
         return false;
     }
     struct ZipCloser {
@@ -385,10 +385,10 @@ bool ImportPackage(const std::filesystem::path& package, const std::filesystem::
         ~ZipCloser() { mz_zip_reader_end(zip); }
     } closer{&zip};
 
-    // 1. Inventaire et controles avant toute ecriture.
+    // 1. Inventory and checks before writing anything.
     const mz_uint count = mz_zip_reader_get_num_files(&zip);
     if (count == 0 || count > limits.maxFiles) {
-        error = count == 0 ? L"archive vide" : L"trop de fichiers dans l'archive";
+        error = count == 0 ? L"empty archive" : L"too many files in the archive";
         return false;
     }
     struct Entry {
@@ -401,31 +401,31 @@ bool ImportPackage(const std::filesystem::path& package, const std::filesystem::
     for (mz_uint i = 0; i < count; ++i) {
         mz_zip_archive_file_stat stat{};
         if (!mz_zip_reader_file_stat(&zip, i, &stat)) {
-            error = L"archive endommagee";
+            error = L"damaged archive";
             return false;
         }
         if (stat.m_is_encrypted || !stat.m_is_supported) {
-            error = L"archive chiffree ou compression non prise en charge";
+            error = L"encrypted archive or unsupported compression";
             return false;
         }
         const std::string name = Normalize(stat.m_filename);
         if (!IsSafeArchivePath(name)) {
-            error = L"chemin refuse dans l'archive : " + Utf8ToWide(name);
+            error = L"path rejected in the archive: " + Utf8ToWide(name);
             return false;
         }
         if (stat.m_is_directory) continue;
         if (stat.m_uncomp_size > limits.maxFileBytes || (total += stat.m_uncomp_size) > limits.maxTotalBytes) {
-            error = L"archive trop volumineuse une fois decompressee";
+            error = L"archive too large once decompressed";
             return false;
         }
         if (stat.m_uncomp_size > kRatioThresholdBytes &&
             stat.m_uncomp_size > static_cast<uint64_t>(limits.maxRatio) * std::max<uint64_t>(1, stat.m_comp_size)) {
-            error = L"taux de compression suspect (bombe zip ?)";
+            error = L"suspicious compression ratio (zip bomb?)";
             return false;
         }
         entries.push_back(Entry{i, name, stat.m_uncomp_size});
     }
-    // Un seul dossier racine contenant project.json : il est retire des chemins.
+    // A single root folder containing project.json: it is stripped from the paths.
     std::string prefix;
     const bool rootManifest = std::any_of(entries.begin(), entries.end(), [](const Entry& e) { return e.name == "project.json"; });
     if (!rootManifest) {
@@ -435,7 +435,7 @@ bool ImportPackage(const std::filesystem::path& package, const std::filesystem::
         if (shared && std::any_of(entries.begin(), entries.end(), [&](const Entry& e) { return e.name == first + "project.json"; })) {
             prefix = first;
         } else {
-            error = L"project.json absent de l'archive";
+            error = L"project.json missing from the archive";
             return false;
         }
     }
@@ -447,22 +447,22 @@ bool ImportPackage(const std::filesystem::path& package, const std::filesystem::
         if (entries[i].name == "project.json") manifestIndex = i;
     }
     if (entries[manifestIndex].size > 1024 * 1024) {
-        error = L"project.json trop volumineux";
+        error = L"project.json too large";
         return false;
     }
     std::string manifestText(static_cast<size_t>(entries[manifestIndex].size), '\0');
     if (!mz_zip_reader_extract_to_mem(&zip, entries[manifestIndex].index, manifestText.data(), manifestText.size(), 0)) {
-        error = L"project.json illisible";
+        error = L"unreadable project.json";
         return false;
     }
     std::string why;
     const auto manifest = ValidateManifest(manifestText, names, why);
     if (!manifest) {
-        error = L"paquet refuse : " + Utf8ToWide(why);
+        error = L"package rejected: " + Utf8ToWide(why);
         return false;
     }
 
-    // 2. Extraction dans un dossier temporaire de la bibliotheque, puis renommage.
+    // 2. Extraction into a temporary folder of the library, then rename.
     std::error_code ec;
     std::filesystem::create_directories(libraryDir, ec);
     const std::filesystem::path root = std::filesystem::weakly_canonical(libraryDir, ec);
@@ -481,24 +481,24 @@ bool ImportPackage(const std::filesystem::path& package, const std::filesystem::
     };
     for (const Entry& entry : entries) {
         const std::filesystem::path target = (staging / Utf8ToPath(entry.name)).lexically_normal();
-        // Defense en profondeur : le chemin final reste sous le dossier temporaire.
+        // Defense in depth: the final path stays under the temporary folder.
         const std::wstring relative = target.lexically_relative(staging).wstring();
         if (relative.empty() || relative.starts_with(L"..") || target.is_absolute() == false) {
-            return fail(L"chemin refuse : " + Utf8ToWide(entry.name));
+            return fail(L"path rejected: " + Utf8ToWide(entry.name));
         }
         std::filesystem::create_directories(target.parent_path(), ec);
         ExtractTarget sink;
         sink.limit = entry.size;
         sink.file.handle = CreateFileW(target.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (sink.file.handle == INVALID_HANDLE_VALUE) {
-            return fail(L"ecriture impossible : " + target.wstring());
+            return fail(L"cannot write: " + target.wstring());
         }
         if (!mz_zip_reader_extract_to_callback(&zip, entry.index, WriteExtracted, &sink, 0) || sink.written != entry.size) {
-            return fail(L"extraction de " + Utf8ToWide(entry.name) + L" impossible (archive endommagee ?)");
+            return fail(L"cannot extract " + Utf8ToWide(entry.name) + L" (damaged archive?)");
         }
     }
     if (!MoveFileExW(staging.c_str(), destination.c_str(), 0)) {
-        return fail(L"installation impossible dans " + destination.wstring());
+        return fail(L"cannot install into " + destination.wstring());
     }
     out.folder = destination;
     out.entry = (destination / Utf8ToPath(manifest->file)).lexically_normal();

@@ -12,8 +12,8 @@ namespace lwe {
 class RenderDevice;
 struct MonitorInfo;
 
-// Etat colorimetrique d'un ecran : HDR actif (espace ST.2084), niveau de blanc SDR choisi par l'utilisateur
-// (Parametres Windows > Affichage > HDR > luminosite du contenu SDR), luminance maximale annoncee.
+// Color state of a screen: HDR active (ST.2084 space), SDR white level chosen by the user
+// (Windows Settings > Display > HDR > SDR content brightness), advertised maximum luminance.
 struct DisplayColorInfo {
     bool hdr = false;
     float sdrWhiteNits = 80.0f;
@@ -22,9 +22,9 @@ struct DisplayColorInfo {
 
 DisplayColorInfo QueryDisplayColor(IDXGIFactory2* factory, const MonitorInfo& monitor);
 
-// Conversion de l'image SDR (sRGB 8 bits) vers une swap chain scRGB (FP16 lineaire, 1.0 = 80 nits) :
-// linearisation sRGB puis mise a l'echelle du blanc SDR de Windows. Sans cela, une image sRGB envoyee telle
-// quelle dans une sortie HDR parait delavee (ou trop sombre).
+// Conversion of the SDR image (8-bit sRGB) to an scRGB swap chain (linear FP16, 1.0 = 80 nits):
+// sRGB linearization, then scaling to the Windows SDR white. Without it, an sRGB image sent as is
+// to an HDR output looks washed out (or too dark).
 class HdrConverter {
 public:
     bool Initialize(RenderDevice& device, std::wstring& error);

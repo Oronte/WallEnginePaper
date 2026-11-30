@@ -46,10 +46,10 @@ constexpr UINT kRebuildDebounceMs = 600;
 constexpr uint32_t kRetryWithoutSurfaceTicks = 5;
 constexpr uint32_t kUiFps = 60;
 constexpr UINT kTrayIconId = 1;
-constexpr uint32_t kIdleAfterFrames = 30;  // ~0,5 s sans rien de neuf a 60 FPS
+constexpr uint32_t kIdleAfterFrames = 30;  // ~0.5 s without anything new at 60 FPS
 constexpr uint32_t kIdleWakeupsPerSecond = 10;
 
-// GUID_CONSOLE_DISPLAY_STATE (winnt.h), redefini ici pour ne pas dependre de initguid.h.
+// GUID_CONSOLE_DISPLAY_STATE (winnt.h), redefined here to avoid depending on initguid.h.
 constexpr GUID kConsoleDisplayState = {0x6fe69556, 0x704a, 0x47a0, {0x8f, 0x24, 0xc2, 0x8d, 0x93, 0x6f, 0xda, 0x47}};
 
 enum Command : UINT {
@@ -92,7 +92,7 @@ std::wstring OsVersionString() {
 LONG WINAPI CrashFilter(EXCEPTION_POINTERS* exception) {
     const unsigned code =
         exception && exception->ExceptionRecord ? static_cast<unsigned>(exception->ExceptionRecord->ExceptionCode) : 0u;
-    log::Error(L"Exception non geree 0x{:08X} : restauration du bureau", code);
+    log::Error(L"Unhandled exception 0x{:08X}: restoring the desktop", code);
     DesktopHost::EmergencyRestore();
     return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -159,7 +159,7 @@ Application::~Application() {
 }
 
 // =============================================================================================== //
-//  Cycle de vie
+//  Lifetime
 // =============================================================================================== //
 
 int Application::Run() {
@@ -180,13 +180,13 @@ int Application::Run() {
     const DWORD mutexError = GetLastError();
     instanceMutex_.reset(mutex);
     if (mutexError == ERROR_ALREADY_EXISTS) {
-        // Deja lance : on demande a l'instance existante d'ouvrir son interface.
+        // Already running: ask the existing instance to open its UI.
         if (HWND existing = FindWindowW(kControlWindowClass, nullptr)) {
             DWORD processId = 0;
             GetWindowThreadProcessId(existing, &processId);
             AllowSetForegroundWindow(processId);
             if (!options_.importPath.empty()) {
-                // Double-clic sur un .wep : le chemin est transmis a l'instance en cours.
+                // Double-click on a .wep: the path is passed to the running instance.
                 const std::wstring path = options_.importPath.wstring();
                 COPYDATASTRUCT data{kCopyDataImport, static_cast<DWORD>((path.size() + 1) * sizeof(wchar_t)),
                                     const_cast<wchar_t*>(path.c_str())};
@@ -206,10 +206,10 @@ int Application::Run() {
             exitCode = 1;
         }
     } catch (const std::exception& e) {
-        log::Error(L"Erreur fatale : {}", Utf8ToWide(e.what()));
+        log::Error(L"Fatal error: {}", Utf8ToWide(e.what()));
         exitCode = 2;
     }
-    Shutdown();  // avant la fin de vie de `com`
+    Shutdown();  // before `com` goes away
     return exitCode;
 }
 
@@ -219,7 +219,7 @@ bool Application::Initialize() {
     log::Info(L"{} {} - {}", kProductName, LWE_VERSION_WSTRING, OsVersionString());
 
     SetUnhandledExceptionFilter(CrashFilter);
-    // Le fond d'ecran ne doit jamais voler de temps CPU a l'application au premier plan.
+    // The wallpaper must never steal CPU time from the foreground application.
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
 
     LARGE_INTEGER frequency{};
@@ -240,7 +240,7 @@ bool Application::Initialize() {
     limiter_.SetTargetFps(effective_.fpsLimit);
     uiLimiter_.SetTargetFps(kUiFps);
     if (!limiter_.UsesHighResolutionTimer()) {
-        log::Warn(L"Timer haute resolution indisponible : cadence moins precise");
+        log::Warn(L"High-resolution timer unavailable: less precise pacing");
     }
 
     if (!CreateControlWindow()) {
@@ -254,7 +254,7 @@ bool Application::Initialize() {
         LoadImageW(instance_, MAKEINTRESOURCEW(IDI_APP_ICON), IMAGE_ICON, iconSize, iconSize, LR_SHARED));
     if (!tray_.Add(controlWindow_, kTrayIconId, trayIcon ? trayIcon : LoadIconW(nullptr, IDI_APPLICATION),
                    kProductName)) {
-        log::Warn(L"Icone de notification non ajoutee (barre des taches absente ?)");
+        log::Warn(L"Notification icon not added (no taskbar?)");
     }
     displayNotification_ =
         RegisterPowerSettingNotification(controlWindow_, &kConsoleDisplayState, DEVICE_NOTIFY_WINDOW_HANDLE);
@@ -265,15 +265,15 @@ bool Application::Initialize() {
 
     std::wstring error;
     if (!device_.Create(error)) {
-        log::Error(L"Direct3D 11 : {}", error);
-        MessageBoxW(nullptr, (TrW(L"Impossible d'initialiser Direct3D 11.\n\n") + error).c_str(), kProductName,
+        log::Error(L"Direct3D 11: {}", error);
+        MessageBoxW(nullptr, (TrW(L"Could not initialize Direct3D 11.\n\n") + error).c_str(), kProductName,
                     MB_ICONERROR);
         return false;
     }
-    // Media Foundation (fonds video, miniatures video). Mode "lite" : pas de sockets, rien que du local.
+    // Media Foundation (video wallpapers, video thumbnails). "Lite" mode: no sockets, local only.
     mediaFoundationStarted_ = SUCCEEDED(MFStartup(MF_VERSION, MFSTARTUP_LITE));
     if (!mediaFoundationStarted_) {
-        log::Warn(L"Media Foundation indisponible : les fonds video ne pourront pas etre lus");
+        log::Warn(L"Media Foundation unavailable: video wallpapers cannot be played");
     }
 
     library_.Scan(config_.Data().libraryFolders);
@@ -286,7 +286,7 @@ bool Application::Initialize() {
     }
     running_ = true;
     if (config_.Data().associateWep && !fileassociation::IsRegistered()) {
-        fileassociation::Register();  // l'exe a pu etre deplace : la commande est remise a jour
+        fileassociation::Register();  // the exe may have moved: the command is refreshed
     }
 
     if (!options_.minimized || !options_.importPath.empty()) {
@@ -305,15 +305,15 @@ bool Application::CreateControlWindow() {
     wc.hInstance = instance_;
     wc.lpszClassName = kControlWindowClass;
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-        log::Error(L"RegisterClassEx (controle) : erreur {}", GetLastError());
+        log::Error(L"RegisterClassEx (control): error {}", GetLastError());
         return false;
     }
-    // Fenetre de premier niveau invisible (et non message-only) : elle doit recevoir les diffusions
-    // TaskbarCreated, WM_DISPLAYCHANGE et WM_POWERBROADCAST.
+    // Invisible top-level window (not message-only): it must receive the TaskbarCreated,
+    // WM_DISPLAYCHANGE and WM_POWERBROADCAST broadcasts.
     controlWindow_ = CreateWindowExW(WS_EX_TOOLWINDOW, kControlWindowClass, kProductName, WS_POPUP, 0, 0, 0, 0,
                                      nullptr, nullptr, instance_, this);
     if (!controlWindow_) {
-        log::Error(L"CreateWindowEx (controle) : erreur {}", GetLastError());
+        log::Error(L"CreateWindowEx (control): error {}", GetLastError());
         return false;
     }
     return true;
@@ -341,7 +341,7 @@ void Application::RunMessageLoop() {
         const bool uiActive = panel_ && panel_->IsVisible();
         const bool wallpapersActive = IsRendering();
         if (!uiActive && !wallpapersActive) {
-            // Rien a dessiner : le thread dort jusqu'au prochain message (0 % CPU).
+            // Nothing to draw: the thread sleeps until the next message (0% CPU).
             MsgWaitForMultipleObjectsEx(0, nullptr, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
             continue;
         }
@@ -412,7 +412,7 @@ void Application::Shutdown() {
         DestroyWindow(window);
     }
     if (startTickMs_ != 0) {
-        log::Info(L"Arret termine");
+        log::Info(L"Shutdown complete");
     }
     log::Shutdown();
 }
@@ -458,12 +458,12 @@ void Application::AssignWallpaper(const MonitorInfo& monitor, const WallpaperRef
 
 std::wstring Application::MonitorLabel(const MonitorInfo& monitor) const {
     if (monitor.id == kSpanMonitorId) {
-        return TrW(L"Tous les écrans");
+        return TrW(L"All screens");
     }
     for (size_t i = 0; i < monitors_.size(); ++i) {
         if (monitors_[i].id == monitor.id) {
-            return TrFormatW(L"Écran {} · {}{}", i + 1, monitor.friendlyName,
-                               monitor.primary ? TrW(L" (principal)") : L"");
+            return TrFormatW(L"Screen {} · {}{}", i + 1, monitor.friendlyName,
+                               monitor.primary ? TrW(L" (main)") : L"");
         }
     }
     return monitor.friendlyName;
@@ -480,7 +480,7 @@ void Application::RebuildSurfaces() {
     if (!device_.IsValid()) {
         std::wstring error;
         if (!device_.Create(error)) {
-            log::Error(L"Direct3D 11 : {}", error);
+            log::Error(L"Direct3D 11: {}", error);
             return;
         }
     }
@@ -490,11 +490,11 @@ void Application::RebuildSurfaces() {
 
     monitors_ = EnumerateMonitors();
     if (monitors_.empty()) {
-        log::Warn(L"Aucun ecran actif detecte");
+        log::Warn(L"No active screen detected");
         return;
     }
     for (const auto& m : monitors_) {
-        log::Info(L"Ecran « {} » {}x{} @ ({}, {}), {} dpi{} - id {}", m.friendlyName, m.Width(), m.Height(),
+        log::Info(L"Screen \"{}\" {}x{} @ ({}, {}), {} dpi{} - id {}", m.friendlyName, m.Width(), m.Height(),
                   m.bounds.left, m.bounds.top, m.dpi, m.primary ? L", principal" : L"", Utf8ToWide(m.id));
     }
 
@@ -514,7 +514,7 @@ void Application::RebuildSurfaces() {
         std::wstring error;
         surface->SetParallaxEnabled(!effective_.reducedMotion);
         if (!surface->Create(effective_.renderScale, config.hdrOutput || options_.forceHdr, error, options_.forceHdr)) {
-            log::Error(L"Surface « {} » : {}", surface->Info().friendlyName, error);
+            log::Error(L"Surface \"{}\": {}", surface->Info().friendlyName, error);
             continue;
         }
 
@@ -527,7 +527,7 @@ void Application::RebuildSurfaces() {
         }
         InstallWallpaper(*surface, desc);
 
-        // Premiere image avant affichage : pas de flash noir a l'apparition.
+        // First frame before showing: no black flash when it appears.
         surface->SetPaused(IsPaused(), watchdog_.IsAreaCovered(surface->Info().bounds));
         surface->UpdatePointer(input_.State(), 0.0f);
         surface->RenderFrame(timing, audio_);
@@ -535,7 +535,7 @@ void Application::RebuildSurfaces() {
         surfaces_.push_back(std::move(surface));
     }
     limiter_.Reset();
-    log::Info(L"{} surface(s) active(s)", surfaces_.size());
+    log::Info(L"{} active surface(s)", surfaces_.size());
 }
 
 TransitionRequest Application::MakeTransition(const TransitionSettings& settings) {
@@ -554,23 +554,23 @@ const TransitionSettings& Application::PlaylistTransition() const {
 
 void Application::InstallWallpaper(MonitorContext& surface, const WallpaperDesc& desc,
                                    const TransitionRequest& transition) {
-    idleFrames_ = 0;  // le nouveau fond doit dessiner tout de suite
+    idleFrames_ = 0;  // the new wallpaper must draw right away
     idleUntilQpc_ = 0;
-    // Meme fond (reinstallation apres un reglage, nouvel essai) : jamais de transition.
+    // Same wallpaper (reinstalled after a setting change, retry): never a transition.
     const bool sameSource = PathKey(surface.Desc().source) == PathKey(desc.source) && surface.Backend();
     std::wstring error;
     if (auto backend = CreateWallpaperBackend(desc.type, error)) {
         const BackendInitContext init{device_, surface.Window(),   surface.BufferWidth(), surface.BufferHeight(),
                                       desc,    effective_.volume, effective_.muted};
         if (backend->Initialize(init, error)) {
-            log::Info(L"« {} » affiche {}", surface.Info().friendlyName,
-                      desc.source.empty() ? std::wstring(L"le shader integre") : desc.source.wstring());
+            log::Info(L"\"{}\" shows {}", surface.Info().friendlyName,
+                      desc.source.empty() ? std::wstring(L"the built-in shader") : desc.source.wstring());
             surface.AttachBackend(std::move(backend), desc, sameSource ? TransitionRequest{} : transition);
             surface.SetEffects(EffectsFor(desc.source));
             return;
         }
     }
-    log::Warn(L"Fond {} indisponible sur « {} », shader de secours utilise :\n{}", desc.source.wstring(),
+    log::Warn(L"Wallpaper {} unavailable on \"{}\", fallback shader used:\n{}", desc.source.wstring(),
               surface.Info().friendlyName, error);
 
     WallpaperDesc fallbackDesc;
@@ -581,12 +581,12 @@ void Application::InstallWallpaper(MonitorContext& surface, const WallpaperDesc&
     if (fallback->Initialize(init, fallbackError)) {
         surface.AttachBackend(std::move(fallback), std::move(fallbackDesc));
     } else {
-        log::Error(L"Shader de secours : {}", fallbackError);
+        log::Error(L"Fallback shader: {}", fallbackError);
     }
 }
 
 // =============================================================================================== //
-//  Rendu
+//  Rendering
 // =============================================================================================== //
 
 FrameTiming Application::NextTiming() {
@@ -648,7 +648,7 @@ void Application::UpdateIdleState(bool anyPresented) {
 
 void Application::RecoverFromDeviceLoss() {
     const HRESULT reason = device_.IsValid() ? device_.Device()->GetDeviceRemovedReason() : E_FAIL;
-    log::Warn(L"Peripherique GPU perdu ({}) : recreation complete", HResultToString(reason));
+    log::Warn(L"GPU device lost ({}): full rebuild", HResultToString(reason));
     const bool hadPanel = panel_ != nullptr;
     panel_.reset();
     DestroySurfaces();
@@ -660,7 +660,7 @@ void Application::RecoverFromDeviceLoss() {
 }
 
 // =============================================================================================== //
-//  Pauses et surveillance
+//  Pauses and monitoring
 // =============================================================================================== //
 
 bool Application::AnySurfaceRunning() const {
@@ -676,8 +676,8 @@ void Application::ApplyPauseState() {
     for (auto& surface : surfaces_) {
         const bool covered = watchdog_.IsAreaCovered(surface->Info().bounds);
         if (covered != surface->IsAutoPaused()) {
-            log::Info(L"« {} » {}", surface->Info().friendlyName,
-                      covered ? L"recouvert par une application plein ecran : pause" : L"de nouveau visible : reprise");
+            log::Info(L"\"{}\" {}", surface->Info().friendlyName,
+                      covered ? L"covered by a fullscreen application: paused" : L"visible again: resumed");
         }
         surface->SetPaused(IsPaused(), covered);
     }
@@ -703,7 +703,7 @@ void Application::SetPauseReason(uint32_t reason, bool active) {
         return;
     }
     ApplyPauseState();
-    log::Info(L"Raisons de pause : 0x{:X}", pauseReasons_);
+    log::Info(L"Pause reasons: 0x{:X}", pauseReasons_);
     UpdateTrayTooltip();
 }
 
@@ -727,29 +727,29 @@ void Application::WatchdogTick() {
 
 std::wstring Application::StatusText() const {
     if (pauseReasons_ & kPauseManual) {
-        return TrW(L"En pause");
+        return TrW(L"Paused");
     }
     if (pauseReasons_ & kPauseDisplayOff) {
-        return TrW(L"En pause · écran éteint");
+        return TrW(L"Paused · screen off");
     }
     if (pauseReasons_ & kPauseSessionLocked) {
-        return TrW(L"En pause · session verrouillée");
+        return TrW(L"Paused · session locked");
     }
     if (pauseReasons_ & kPauseBattery) {
-        return TrW(L"En pause · sur batterie");
+        return TrW(L"Paused · on battery");
     }
     if (surfaces_.empty()) {
-        return TrW(L"Aucun écran actif");
+        return TrW(L"No active screen");
     }
     const auto covered = std::count_if(surfaces_.begin(), surfaces_.end(),
                                        [](const auto& surface) { return surface->IsAutoPaused(); });
     if (covered == static_cast<std::ptrdiff_t>(surfaces_.size())) {
-        return TrW(L"En pause · application plein écran");
+        return TrW(L"Paused · fullscreen application");
     }
     if (covered > 0) {
-        return TrFormatW(L"Actif · {} écran(s) en pause", covered);
+        return TrFormatW(L"Active · {} screen(s) paused", covered);
     }
-    return TrW(L"Actif");
+    return TrW(L"Active");
 }
 
 void Application::MaintenanceTick() {
@@ -760,7 +760,7 @@ void Application::MaintenanceTick() {
         warmTickMs_ = GetTickCount64();
         warmFrames_ = framesRendered_;
         if (options_.gpuTiming) {
-            gpuUsage_.Start();  // premier echantillon : les mesures commencent au tick suivant
+            gpuUsage_.Start();  // first sample: measurements start on the next tick
         }
     } else if (warmCpuMs_ >= 0.0 && gpuUsage_.IsRunning()) {
         double render = -1.0;
@@ -774,7 +774,7 @@ void Application::MaintenanceTick() {
     }
     if (options_.exitAfterSeconds > 0.0 &&
         static_cast<double>(GetTickCount64() - startTickMs_) / 1000.0 >= options_.exitAfterSeconds) {
-        log::Info(L"--exit-after atteint : arret");
+        log::Info(L"--exit-after reached: stopping");
         running_ = false;
         return;
     }
@@ -782,13 +782,13 @@ void Application::MaintenanceTick() {
         measuredFps_ = 0.0f;
     }
 
-    // L'Explorateur a pu etre redemarre (ou la couche WorkerW recreee) : nos fenetres sont alors detruites.
+    // Explorer may have restarted (or the WorkerW layer been recreated): our windows are then destroyed.
     bool lost = !surfaces_.empty() && !desktop_.IsAttached();
     for (const auto& surface : surfaces_) {
         lost = lost || !IsWindow(surface->Window());
     }
     if (lost) {
-        log::Warn(L"Couche du bureau perdue : reconstruction des surfaces");
+        log::Warn(L"Desktop layer lost: rebuilding the surfaces");
         ScheduleRebuild();
         return;
     }
@@ -819,7 +819,7 @@ void Application::MaintenanceTick() {
     if (options_.nextEverySeconds > 0.0 &&
         static_cast<double>(GetTickCount64() - lastForcedNextMs_) >= options_.nextEverySeconds * 1000.0) {
         if (lastForcedNextMs_ != 0) {
-            log::Info(L"--next-every : fond suivant");
+            log::Info(L"--next-every: next wallpaper");
             NextWallpaper();
         }
         lastForcedNextMs_ = GetTickCount64();
@@ -835,15 +835,15 @@ void Application::ReplaceFailedBackends() {
         }
         int& retries = failureRetries_[surface->Info().id];
         if (retries == 0 && !surface->Desc().source.empty()) {
-            // Echec transitoire possible (demarrage du runtime, fichier en cours d'ecriture) : un nouvel essai.
+            // Possibly a transient failure (runtime starting, file being written): one retry.
             ++retries;
-            log::Warn(L"« {} » : {} – nouvel essai", surface->Info().friendlyName, error);
+            log::Warn(L"\"{}\": {} - retrying", surface->Info().friendlyName, error);
             const WallpaperDesc desc = surface->Desc();
             InstallWallpaper(*surface, desc);
         } else {
-            log::Error(L"« {} » : {} – remplacement par le shader de secours", surface->Info().friendlyName,
+            log::Error(L"\"{}\": {} - replaced by the fallback shader", surface->Info().friendlyName,
                        error);
-            tray_.ShowNotification(kProductName, TrW(L"Ce fond n'a pas pu être lu : ") + error);
+            tray_.ShowNotification(kProductName, TrW(L"This wallpaper could not be read: ") + error);
             InstallWallpaper(*surface, WallpaperDesc{});
         }
         surface->SetPaused(IsPaused(), surface->IsAutoPaused());
@@ -851,14 +851,14 @@ void Application::ReplaceFailedBackends() {
 }
 
 void Application::UpdateAudioCapture() {
-    // Capture seulement si la reactivite est activee ET que quelque chose est dessine (fonds ou interface) :
-    // en jeu plein ecran ou en pause, aucun thread audio ne tourne.
+    // Capture only when reactivity is on AND something is drawn (wallpapers or UI):
+    // in a fullscreen game or while paused, no audio thread runs.
     const bool uiVisible = panel_ && panel_->IsVisible();
     const bool wanted =
         config_.Data().audio.reactive && !shutDown_ && (IsRendering() || uiVisible || options_.audioDebug);
     if (wanted != audioCapture_.IsEnabled()) {
         audioCapture_.SetEnabled(wanted);
-        log::Info(L"Audio : capture {}", wanted ? L"demarree" : L"arretee");
+        log::Info(L"Audio: capture {}", wanted ? L"demarree" : L"arretee");
     }
 }
 
@@ -974,7 +974,7 @@ void Application::RememberCurrent(const MonitorContext& surface) {
 void Application::AdvanceWallpapers(int direction) {
     const std::vector<const LibraryItem*> candidates = RotationCandidates();
     if (candidates.empty()) {
-        log::Warn(L"Aucun fond disponible pour la rotation");
+        log::Warn(L"No wallpaper available for the rotation");
         return;
     }
     options_.wallpaperOverride.clear();
@@ -991,7 +991,7 @@ void Application::AdvanceWallpapers(int direction) {
         }
         size_t next = 0;
         if (direction < 0) {
-            // Fond precedent : historique de l'ecran, sinon ordre de rotation a rebours.
+            // Previous wallpaper: the screen history, otherwise the rotation order backwards.
             auto& history = history_[surface->Info().id];
             if (!history.empty()) {
                 const WallpaperRef previous = history.back();
@@ -1024,10 +1024,10 @@ void Application::PlaylistTick() {
     const PlaylistSettings& playlist = config_.Data().playlist;
     const uint64_t now = GetTickCount64();
     if (!playlist.enabled || IsPaused() || ScheduleOwnsWallpaper()) {
-        return;  // la planification a la priorite sur la rotation
+        return;  // the schedule takes priority over the rotation
     }
     if (now - playlistAnchorMs_ >= static_cast<uint64_t>(playlist.intervalMinutes) * 60'000) {
-        log::Info(L"Playlist : fond suivant");
+        log::Info(L"Playlist: next wallpaper");
         AdvanceWallpapers();
         playlistAnchorMs_ = now;
     }
@@ -1054,10 +1054,10 @@ bool Application::ImportIntoLibrary(const std::filesystem::path& file, std::wstr
     if (ToLower(file.extension().wstring()) == L".wep") {
         ImportedPackage package;
         if (!ImportPackage(file, UserLibraryDir(), package, error)) {
-            log::Warn(L"Paquet {} refuse : {}", file.wstring(), error);
+            log::Warn(L"Package {} rejected: {}", file.wstring(), error);
             return false;
         }
-        // Reglages et effets du paquet, rattaches au fond installe.
+        // Package settings and effects, attached to the installed wallpaper.
         const std::string key = WallpaperSettingsKey(MakePortablePath(package.entry));
         if (!package.settingsJson.empty()) {
             if (ParamMap params = ParseParams(package.settingsJson); !params.empty()) {
@@ -1070,13 +1070,13 @@ bool Application::ImportIntoLibrary(const std::filesystem::path& file, std::wstr
             }
         }
         config_.MarkDirty();
-        log::Info(L"Paquet importe : {} -> {}", file.wstring(), package.folder.wstring());
+        log::Info(L"Package imported: {} -> {}", file.wstring(), package.folder.wstring());
         RescanLibrary();
         return true;
     }
     std::filesystem::path imported;
     if (!Library::Import(file, imported, error)) {
-        log::Warn(L"Import de {} impossible : {}", file.wstring(), error);
+        log::Warn(L"Cannot import {}: {}", file.wstring(), error);
         return false;
     }
     RescanLibrary();
@@ -1099,10 +1099,10 @@ bool Application::ExportPackage(const LibraryItem& item, const std::filesystem::
     }
     request.previewPng = preview;
     if (!lwe::ExportPackage(request, output, error)) {
-        log::Warn(L"Export de {} impossible : {}", item.source.wstring(), error);
+        log::Warn(L"Cannot export {}: {}", item.source.wstring(), error);
         return false;
     }
-    log::Info(L"Fond exporte : {}", output.wstring());
+    log::Info(L"Wallpaper exported: {}", output.wstring());
     return true;
 }
 
@@ -1116,12 +1116,12 @@ void Application::SetHdrOutput(bool enabled) {
 }
 
 // --------------------------------------------------------------------------------------------- //
-//  Ecran de verrouillage
+//  Lock screen
 // --------------------------------------------------------------------------------------------- //
 
 namespace {
 
-// Une image fixe peut aller telle quelle sur l'ecran de verrouillage ; un GIF anime, non (premiere image capturee).
+// A still image can go to the lock screen as is; an animated GIF cannot (its first frame is captured).
 bool IsStillImage(const std::filesystem::path& source) {
     const std::wstring ext = ToLower(source.extension().wstring());
     return ext == L".png" || ext == L".jpg" || ext == L".jpeg" || ext == L".bmp";
@@ -1140,7 +1140,7 @@ MonitorContext* Application::PrimarySurface() const {
 
 void Application::StartLockScreenJob(const std::filesystem::path& image) {
     if (lockJob_.valid()) {
-        lockQueued_ = image;  // le plus recent l'emporte
+        lockQueued_ = image;  // the most recent one wins
         return;
     }
     LockScreenSettings& settings = config_.Data().lockScreen;
@@ -1155,15 +1155,15 @@ bool Application::CaptureForLockScreen(MonitorContext& surface, bool fixedImage)
     const std::filesystem::path folder = LockScreenFolder();
     std::error_code ec;
     std::filesystem::create_directories(folder, ec);
-    // Nom alterne : Windows ne recharge pas toujours une image dont le chemin n'a pas change.
+    // Alternating name: Windows does not always reload an image whose path did not change.
     const std::filesystem::path file =
-        folder / std::format(L"{}-{}.png", fixedImage ? L"image" : L"bureau", ++lockCaptureCounter_ % 2);
+        folder / std::format(L"{}-{}.png", fixedImage ? L"image" : L"desktop", ++lockCaptureCounter_ % 2);
     std::filesystem::remove(file, ec);
     surface.RequestCapture(file, 0);
     lockCapture_ = file;
     lockCaptureSize_ = 0;
     lockCaptureFixed_ = fixedImage;
-    lockCaptureDeadlineMs_ = GetTickCount64() + 15000;  // ecran en pause : la capture n'arrive jamais
+    lockCaptureDeadlineMs_ = GetTickCount64() + 15000;  // paused screen: the capture never comes
     lockStatus_.busy = true;
     return true;
 }
@@ -1172,7 +1172,7 @@ void Application::LockScreenTick() {
     LockScreenSettings& settings = config_.Data().lockScreen;
     const uint64_t now = GetTickCount64();
 
-    // Envoi a Windows termine ?
+    // Send to Windows finished?
     if (lockJob_.valid() && lockJob_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         const LockScreenResult result = lockJob_.get();
         if (!result.originalBackup.empty()) {
@@ -1183,7 +1183,7 @@ void Application::LockScreenTick() {
         if (result.error.empty()) {
             lockStatus_.lastImage = lockJobImage_;
         } else {
-            tray_.ShowNotification(kProductName, TrW(L"Écran de verrouillage non modifié : ") + result.error);
+            tray_.ShowNotification(kProductName, TrW(L"Lock screen not changed: ") + result.error);
         }
         if (!lockQueued_.empty()) {
             const std::filesystem::path next = std::move(lockQueued_);
@@ -1192,7 +1192,7 @@ void Application::LockScreenTick() {
         }
     }
 
-    // Capture demandee au rendu : terminee quand le fichier existe et ne grossit plus.
+    // Capture requested from the renderer: done when the file exists and stops growing.
     if (!lockCapture_.empty()) {
         std::error_code ec;
         const uintmax_t size = std::filesystem::exists(lockCapture_, ec) ? std::filesystem::file_size(lockCapture_, ec) : 0;
@@ -1206,15 +1206,15 @@ void Application::LockScreenTick() {
             StartLockScreenJob(file);
         } else if (now > lockCaptureDeadlineMs_) {
             lockCapture_.clear();
-            lockFollowed_.clear();  // nouvel essai au prochain passage
-            lockStatus_.lastError = TrW(L"capture impossible (écran en pause ?)");
+            lockFollowed_.clear();  // retry on the next pass
+            lockStatus_.lastError = TrW(L"capture failed (screen paused?)");
         } else {
             lockCaptureSize_ = size;
         }
     }
     lockStatus_.busy = lockJob_.valid() || !lockCapture_.empty();
 
-    // Mode « suivre le fond » : 3 s apres un changement de fond sur l'ecran principal (transition finie).
+    // "Follow the wallpaper" mode: 3 s after a wallpaper change on the main screen (transition over).
     if (settings.mode != LockScreenMode::Follow || !lockCapture_.empty()) {
         return;
     }
@@ -1237,7 +1237,7 @@ void Application::LockScreenTick() {
     lockDueMs_ = 0;
     lockFollowed_ = source;
     if (IsStillImage(source)) {
-        StartLockScreenJob(source);  // image d'origine, pleine qualite
+        StartLockScreenJob(source);  // original image, full quality
     } else {
         CaptureForLockScreen(*primary, false);
     }
@@ -1274,7 +1274,7 @@ bool Application::UseOnLockScreen(const LibraryItem& item, std::wstring& error) 
             return CaptureForLockScreen(*surface, true);
         }
     }
-    error = TrW(L"affichez d'abord ce fond sur un écran : l'écran de verrouillage reçoit une capture de celui-ci");
+    error = TrW(L"show this wallpaper on a screen first: the lock screen receives a capture of it");
     return false;
 }
 
@@ -1286,7 +1286,7 @@ void Application::RestoreLockScreen() {
     if (!settings.originalBackup.empty() && std::filesystem::exists(settings.originalBackup, ec)) {
         StartLockScreenJob(settings.originalBackup);
     } else {
-        lockStatus_.lastError = TrW(L"aucune copie de l'image d'origine");
+        lockStatus_.lastError = TrW(L"no copy of the original image");
     }
 }
 
@@ -1307,7 +1307,7 @@ void Application::SetLanguage(const std::string& language) {
     config_.MarkDirty();
     i18n::SetLanguage(language);
     UpdateTrayTooltip();
-    log::Info(L"Langue : {}", Utf8ToWide(language));
+    log::Info(L"Language: {}", Utf8ToWide(language));
 }
 
 void Application::SetFileAssociation(bool enabled) {
@@ -1464,11 +1464,11 @@ void Application::RefreshEffectiveSettings(const std::string& profile) {
     effective_ = ComputeEffectiveSettings(config, FindProfile(config.profiles, profile), reduced);
 
     if (previous.profile != effective_.profile) {
-        log::Info(L"Profil : {}", effective_.profile.empty() ? std::wstring(L"aucun (reglages de base)")
+        log::Info(L"Profile: {}", effective_.profile.empty() ? std::wstring(L"none (base settings)")
                                                               : Utf8ToWide(effective_.profile));
     }
     if (previous.reducedMotion != effective_.reducedMotion) {
-        log::Info(L"Animations reduites : {}", effective_.reducedMotion ? L"oui" : L"non");
+        log::Info(L"Reduced motion: {}", effective_.reducedMotion ? L"oui" : L"non");
         for (auto& surface : surfaces_) {
             surface->SetParallaxEnabled(!effective_.reducedMotion);
         }
@@ -1495,7 +1495,7 @@ std::string Application::DesiredProfile() const {
 }
 
 void Application::ProfileTick() {
-    // Bascule seulement si le choix reste le meme ~1 s (pas de va-et-vient a chaque Alt+Tab).
+    // Switches only when the choice stays the same for ~1 s (no flip-flopping on every Alt+Tab).
     const std::string desired = DesiredProfile();
     if (desired == effective_.profile) {
         pendingProfileTicks_ = 0;
@@ -1526,10 +1526,10 @@ void Application::ScheduleTick(bool force) {
     const ScheduleSettings& schedule = config_.Data().schedule;
     if (!schedule.enabled) {
         scheduleTarget_ = {};
-        scheduleStatus_ = TrW(L"Désactivée");
+        scheduleStatus_ = TrW(L"Disabled");
         return;
     }
-    // Heure locale et decalage UTC du jour (heure d'ete comprise).
+    // Local time and UTC offset of the day (daylight saving included).
     FILETIME utc{};
     GetSystemTimeAsFileTime(&utc);
     FILETIME local{};
@@ -1553,19 +1553,23 @@ void Application::ScheduleTick(bool force) {
         const SunTimes sun = ComputeSunTimes(context.year, context.month, context.day, schedule.latitude,
                                              schedule.longitude, context.utcOffsetHours);
         detail = sun.kind == SunTimes::Kind::Normal
-                     ? TrFormatW(L" (lever {}, coucher {})", Utf8ToWide(FormatMinutes(sun.sunriseMinutes)),
+                     ? TrFormatW(L" (sunrise {}, sunset {})", Utf8ToWide(FormatMinutes(sun.sunriseMinutes)),
                                    Utf8ToWide(FormatMinutes(sun.sunsetMinutes)))
-                     : std::wstring(sun.kind == SunTimes::Kind::PolarDay ? TrW(L" (soleil de minuit)") : TrW(L" (nuit polaire)"));
+                     : std::wstring(sun.kind == SunTimes::Kind::PolarDay ? TrW(L" (midnight sun)") : TrW(L" (polar night)"));
     }
     if (decision.wallpaper.Empty()) {
-        scheduleStatus_ = TrW(L"Aucun fond prévu pour ce moment") + detail;
+        scheduleStatus_ = TrW(L"No wallpaper scheduled for now") + detail;
         scheduleTarget_ = {};
         return;
     }
-    scheduleStatus_ = TrW(L"Active : ") + Utf8ToWide(decision.reason) + detail;
+    // Reason from the scheduler ("time slot 07:00-19:00", "day", "light theme"...), translated for display.
+    const std::string reason = decision.reason.starts_with("time slot ")
+                                   ? TrFormat("time slot {}", decision.reason.substr(10))
+                                   : TrText(decision.reason);
+    scheduleStatus_ = TrW(L"Active: ") + Utf8ToWide(reason) + detail;
     if (force || !(decision.wallpaper == scheduleTarget_)) {
         scheduleTarget_ = decision.wallpaper;
-        log::Info(L"Planification ({}) : {}", Utf8ToWide(decision.reason), decision.wallpaper.source.wstring());
+        log::Info(L"Schedule ({}): {}", Utf8ToWide(decision.reason), decision.wallpaper.source.wstring());
         ApplyWallpaperRef(decision.wallpaper, std::string(), MakeTransition(config_.Data().transition));
     }
 }
@@ -1669,7 +1673,7 @@ void Application::SetRenderScale(float scale) {
     scale = std::clamp(scale, 0.25f, 1.0f);
     config_.Data().renderScale = scale;
     config_.MarkDirty();
-    RefreshEffectiveSettings(effective_.profile);  // reconstruit les surfaces si la qualite effective change
+    RefreshEffectiveSettings(effective_.profile);  // rebuilds the surfaces when the effective quality changes
 }
 
 void Application::SetLayout(LayoutMode layout) {
@@ -1678,7 +1682,7 @@ void Application::SetLayout(LayoutMode layout) {
     }
     config_.Data().layout = layout;
     config_.MarkDirty();
-    log::Info(L"Disposition : {}", layout == LayoutMode::Span ? L"etendue sur tous les ecrans" : L"par ecran");
+    log::Info(L"Layout: {}", layout == LayoutMode::Span ? L"spanning all screens" : L"per screen");
     RebuildSurfaces();
 }
 
@@ -1697,7 +1701,7 @@ void Application::OpenLogFile() {
 }
 
 // =============================================================================================== //
-//  Interface et zone de notification
+//  User interface and notification area
 // =============================================================================================== //
 
 void Application::ImportFromCommandLine() {
@@ -1709,11 +1713,11 @@ void Application::ImportFromCommandLine() {
     const bool ok = ImportIntoLibrary(file, error);
     OpenControlPanel();
     if (panel_) {
-        panel_->SelectTab(L"bibliotheque");
+        panel_->SelectTab(L"library");
         SetForegroundWindow(panel_->Window());
     }
-    tray_.ShowNotification(kProductName, ok ? TrW(L"Fond importé dans la bibliothèque : ") + file.filename().wstring()
-                                            : TrW(L"Import impossible : ") + error);
+    tray_.ShowNotification(kProductName, ok ? TrW(L"Wallpaper imported into the library: ") + file.filename().wstring()
+                                            : TrW(L"Import failed: ") + error);
 }
 
 void Application::OpenControlPanel() {
@@ -1721,7 +1725,7 @@ void Application::OpenControlPanel() {
         auto panel = std::make_unique<ControlPanel>(instance_, *this);
         std::wstring error;
         if (!panel->Create(error)) {
-            log::Error(L"Ouverture de l'interface impossible : {}", error);
+            log::Error(L"Cannot open the user interface: {}", error);
             return;
         }
         panel_ = std::move(panel);
@@ -1744,10 +1748,10 @@ void Application::CloseControlPanel() {
     if (!IsRendering() && config_.Data().pause.releaseGpuResources) {
         device_.Trim();
     }
-    log::Info(L"Interface fermee (l'application reste dans la zone de notification)");
+    log::Info(L"User interface closed (the application stays in the notification area)");
     if (!trayHintShown_) {
         trayHintShown_ = true;
-        tray_.ShowNotification(kProductName, TrW(L"WallEnginePaper continue de tourner ici. Cliquez sur l'icône pour rouvrir la bibliothèque."));
+        tray_.ShowNotification(kProductName, TrW(L"WallEnginePaper keeps running here. Click the icon to reopen the library."));
     }
 }
 
@@ -1761,7 +1765,7 @@ void Application::RenderControlPanel() {
 }
 
 void Application::UpdateTrayTooltip() {
-    const std::wstring profile = effective_.profile.empty() ? std::wstring() : TrW(L" · profil ") + Utf8ToWide(effective_.profile);
+    const std::wstring profile = effective_.profile.empty() ? std::wstring() : TrW(L" · profile ") + Utf8ToWide(effective_.profile);
     tray_.SetTooltip(std::format(L"{} – {}{}", kProductName, StatusText(), profile));
 }
 
@@ -1793,8 +1797,8 @@ void Application::LogSessionStatistics() const {
         processMs = toMs(kernel) + toMs(user);
     }
     const double seconds = static_cast<double>(GetTickCount64() - startTickMs_) / 1000.0;
-    log::Info(L"Session : {:.1f} s, {} images ({:.1f} FPS), {} reveils de boucle, CPU thread principal {:.0f} ms, "
-              L"CPU processus {:.0f} ms",
+    log::Info(L"Session: {:.1f} s, {} frames ({:.1f} FPS), {} loop wakeups, main thread CPU {:.0f} ms, "
+              L"process CPU {:.0f} ms",
               seconds, framesRendered_, seconds > 0.0 ? static_cast<double>(framesRendered_) / seconds : 0.0,
               loopWakeups_, threadMs, processMs);
     if (warmCpuMs_ >= 0.0) {
@@ -1802,9 +1806,9 @@ void Application::LogSessionStatistics() const {
         if (warmSeconds >= 1.0) {
             const double cpuPerSecond = (processMs - warmCpuMs_) / warmSeconds;
             const double fps = static_cast<double>(framesRendered_ - warmFrames_) / warmSeconds;
-            log::Info(L"Regime etabli : {:.1f} s, {:.1f} FPS, CPU processus {:.1f} ms/s ({:.2f} % d'un coeur){}",
+            log::Info(L"Steady state: {:.1f} s, {:.1f} FPS, process CPU {:.1f} ms/s ({:.2f} % of a core){}",
                       warmSeconds, fps, cpuPerSecond, cpuPerSecond / 10.0,
-                      gpuSamples_ ? std::format(L", GPU 3D {:.2f} %, decodage video {:.2f} %",
+                      gpuSamples_ ? std::format(L", GPU 3D {:.2f} %, video decode {:.2f} %",
                                                 gpuRenderSum_ / gpuSamples_, gpuDecodeSum_ / gpuSamples_)
                                   : std::wstring());
         }
@@ -1821,44 +1825,44 @@ void Application::ShowTrayMenu() {
         AppendMenuW(fpsMenu, MF_STRING | (config.fpsLimit == fps ? MF_CHECKED : 0u), kCmdFpsBase + fps,
                     std::format(L"{} FPS", fps).c_str());
     }
-    AppendMenuW(menu, MF_STRING, kCmdOpen, TrW(L"Ouvrir WallEnginePaper").c_str());
+    AppendMenuW(menu, MF_STRING, kCmdOpen, TrW(L"Open WallEnginePaper").c_str());
     SetMenuDefaultItem(menu, kCmdOpen, FALSE);
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kCmdPause, (manualPause ? TrW(L"Reprendre") : TrW(L"Pause")).c_str());
-    AppendMenuW(menu, MF_STRING | (config.audio.muted ? MF_CHECKED : 0u), kCmdMute, TrW(L"Muet").c_str());
-    AppendMenuW(menu, MF_STRING, kCmdNext, TrW(L"Fond suivant").c_str());
-    AppendMenuW(menu, MF_STRING, kCmdPrevious, TrW(L"Fond précédent").c_str());
-    AppendMenuW(menu, MF_STRING | (config.schedule.enabled ? MF_CHECKED : 0u), kCmdSchedule, TrW(L"Planification").c_str());
+    AppendMenuW(menu, MF_STRING, kCmdPause, (manualPause ? TrW(L"Resume") : TrW(L"Pause")).c_str());
+    AppendMenuW(menu, MF_STRING | (config.audio.muted ? MF_CHECKED : 0u), kCmdMute, TrW(L"Mute").c_str());
+    AppendMenuW(menu, MF_STRING, kCmdNext, TrW(L"Next wallpaper").c_str());
+    AppendMenuW(menu, MF_STRING, kCmdPrevious, TrW(L"Previous wallpaper").c_str());
+    AppendMenuW(menu, MF_STRING | (config.schedule.enabled ? MF_CHECKED : 0u), kCmdSchedule, TrW(L"Schedule").c_str());
     HMENU profileMenu = CreatePopupMenu();
     AppendMenuW(profileMenu, MF_STRING | (config.profiles.active.empty() ? MF_CHECKED : 0u), kCmdNoProfile,
-                TrW(L"Aucun (réglages de base)").c_str());
+                TrW(L"None (base settings)").c_str());
     for (size_t i = 0; i < config.profiles.profiles.size() && i < 100; ++i) {
         const Profile& profile = config.profiles.profiles[i];
-        std::wstring label = Utf8ToWide(profile.name);
+        std::wstring label = Utf8ToWide(TrText(profile.name));
         if (effective_.profile == profile.name && config.profiles.active != profile.name) {
-            label += TrW(L"  (automatique)");
+            label += TrW(L"  (automatic)");
         }
         AppendMenuW(profileMenu, MF_STRING | (config.profiles.active == profile.name ? MF_CHECKED : 0u),
                     kCmdProfileBase + i, label.c_str());
     }
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(profileMenu), TrW(L"Profil").c_str());
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(profileMenu), TrW(L"Profile").c_str());
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING | (config.layout == LayoutMode::Span ? MF_CHECKED : 0u), kCmdSpan,
-                TrW(L"Étendre sur tous les écrans").c_str());
-    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(fpsMenu), TrW(L"Limite d'images par seconde").c_str());
+                TrW(L"Span across all screens").c_str());
+    AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(fpsMenu), TrW(L"Frame rate limit").c_str());
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(menu, MF_STRING, kCmdQuit, TrW(L"Quitter").c_str());
+    AppendMenuW(menu, MF_STRING, kCmdQuit, TrW(L"Quit").c_str());
 
     POINT cursor{};
     GetCursorPos(&cursor);
-    // Indispensable pour que le menu se ferme quand on clique ailleurs.
+    // Required so that the menu closes when clicking elsewhere.
     SetForegroundWindow(controlWindow_);
     const UINT alignment = GetSystemMetrics(SM_MENUDROPALIGNMENT) ? TPM_RIGHTALIGN : TPM_LEFTALIGN;
     const UINT command = static_cast<UINT>(TrackPopupMenuEx(
         menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | alignment, cursor.x, cursor.y,
         controlWindow_, nullptr));
     PostMessageW(controlWindow_, WM_NULL, 0, 0);
-    DestroyMenu(menu);  // detruit aussi le sous-menu
+    DestroyMenu(menu);  // also destroys the submenu
 
     if (command != 0) {
         ExecuteCommand(command);
@@ -1923,7 +1927,7 @@ LRESULT CALLBACK Application::StaticWindowProc(HWND window, UINT message, WPARAM
 
 LRESULT Application::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     if (taskbarCreatedMessage_ != 0 && message == taskbarCreatedMessage_) {
-        log::Info(L"Explorateur redemarre : reinstallation de l'icone et des surfaces");
+        log::Info(L"Explorer restarted: reinstalling the icon and the surfaces");
         tray_.Readd();
         ScheduleRebuild();
         return 0;
@@ -1949,7 +1953,7 @@ LRESULT Application::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
         if (data && data->dwData == kCopyDataImport && data->cbData >= sizeof(wchar_t) && data->cbData < 64 * 1024) {
             const std::wstring path(static_cast<const wchar_t*>(data->lpData), data->cbData / sizeof(wchar_t) - 1);
             options_.importPath = path;
-            PostMessageW(window, kMsgImport, 0, 0);  // traite hors de SendMessage (boites de dialogue, toasts)
+            PostMessageW(window, kMsgImport, 0, 0);  // handled outside SendMessage (dialogs, toasts)
             return TRUE;
         }
         return FALSE;
@@ -1989,7 +1993,7 @@ LRESULT Application::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             const bool wasLight = lightTheme_;
             RefreshTheme();
             if (wasLight != lightTheme_) {
-                log::Info(L"Theme Windows : {}", lightTheme_ ? L"clair" : L"sombre");
+                log::Info(L"Windows theme: {}", lightTheme_ ? L"clair" : L"sombre");
                 ScheduleTick(false);
             }
         }
@@ -2001,7 +2005,7 @@ LRESULT Application::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
 
     case WM_DISPLAYCHANGE:
     case WM_DPICHANGED:
-        // Ajout/retrait d'ecran, changement de resolution ou d'echelle : reconstruction differee
+        // Screen added/removed, resolution or scale change: deferred rebuild
         // (Windows envoie souvent plusieurs messages d'affilee).
         ScheduleRebuild();
         return 0;
@@ -2014,7 +2018,7 @@ LRESULT Application::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
                 SetPauseReason(kPauseDisplayOff, state == 0 && config_.Data().pause.onDisplayOff);
             }
         } else if (wParam == PBT_APMPOWERSTATUSCHANGE) {
-            WatchdogTick();  // branchement / debranchement du secteur
+            WatchdogTick();  // power plugged / unplugged
         } else if (wParam == PBT_APMRESUMEAUTOMATIC) {
             ScheduleRebuild();
         }

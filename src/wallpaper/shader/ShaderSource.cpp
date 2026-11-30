@@ -8,7 +8,7 @@
 namespace lwe {
 namespace {
 
-// Reglages communs appliques par le moteur : noms reserves.
+// Shared settings applied by the engine: reserved names.
 constexpr std::string_view kEngineParamNames[] = {"speed", "hue", "tint", "brightness", "audioSensitivity", "parallax"};
 
 struct Token {
@@ -71,7 +71,7 @@ bool IsIdentifier(std::string_view name) {
     return std::all_of(name.begin(), name.end(), [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; });
 }
 
-// Appelle `visit(line, tokens apres le mot-cle)` pour chaque ligne contenant `tag` (ex. "@param").
+// Calls `visit(line, tokens after the keyword)` for every line containing `tag` (e.g. "@param").
 template <class Visitor>
 void ForEachAnnotation(const std::string& source, std::string_view tag, Visitor&& visit) {
     size_t lineStart = 0;
@@ -91,13 +91,13 @@ void ForEachAnnotation(const std::string& source, std::string_view tag, Visitor&
         }
         const size_t after = at + tag.size();
         if (after < line.size() && !std::isspace(static_cast<unsigned char>(line[after]))) {
-            continue;  // "@parameter" n'est pas "@param"
+            continue;  // "@parameter" is not "@param"
         }
         visit(line, Tokenize(line.substr(after)));
     }
 }
 
-// "A".."D" -> 0..3 ; "image" -> 4 ; sinon -1.
+// "A".."D" -> 0..3; "image" -> 4; otherwise -1.
 int PassIndex(std::string_view name) {
     if (name.size() == 1) {
         const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));
@@ -138,7 +138,7 @@ std::vector<ShaderParamSpec> ParseShaderParams(const std::string& source, std::v
             return;
         }
         if (tokens.size() < 2) {
-            warnings.push_back(std::format("@param incomplet : {}", line));
+            warnings.push_back(std::format("@param incomplete: {}", line));
             return;
         }
         const std::string& kind = tokens[0].text;
@@ -146,19 +146,19 @@ std::vector<ShaderParamSpec> ParseShaderParams(const std::string& source, std::v
         const bool reserved = std::find(std::begin(kEngineParamNames), std::end(kEngineParamNames), name) !=
                               std::end(kEngineParamNames);
         if (!IsIdentifier(name) || reserved) {
-            warnings.push_back(std::format("@param : nom invalide ou reserve \"{}\"", name));
+            warnings.push_back(std::format("@param: invalid or reserved name \"{}\"", name));
             return;
         }
         if (std::any_of(params.begin(), params.end(), [&](const ShaderParamSpec& p) { return p.desc.name == name; })) {
-            warnings.push_back(std::format("@param : \"{}\" declare deux fois", name));
+            warnings.push_back(std::format("@param: \"{}\" declared twice", name));
             return;
         }
         if (params.size() >= kMaxShaderParams) {
-            warnings.push_back(std::format("@param : limite de {} parametres atteinte", kMaxShaderParams));
+            warnings.push_back(std::format("@param: limit of {} parameters reached", kMaxShaderParams));
             limitReached = true;
             return;
         }
-        // Valeurs numeriques jusqu'au libelle optionnel (entre guillemets).
+        // Numeric values up to the optional label (in quotes).
         std::vector<std::string> values;
         std::string label = name;
         for (size_t i = 2; i < tokens.size(); ++i) {
@@ -205,7 +205,7 @@ std::vector<ShaderParamSpec> ParseShaderParams(const std::string& source, std::v
             ok = false;
         }
         if (!ok) {
-            warnings.push_back(std::format("@param \"{}\" : syntaxe invalide (type float|bool|color)", name));
+            warnings.push_back(std::format("@param \"{}\": invalid syntax (type float|bool|color)", name));
             return;
         }
         params.push_back(std::move(param));
@@ -218,7 +218,7 @@ ShaderLayout ParseShaderLayout(const std::string& source, std::vector<std::strin
     ForEachAnnotation(source, "@buffer", [&](std::string_view line, const std::vector<Token>& tokens) {
         const int index = tokens.empty() ? -1 : PassIndex(tokens[0].text);
         if (index < 0 || index >= static_cast<int>(kShaderBufferCount)) {
-            warnings.push_back(std::format("@buffer : passe inconnue (A a D attendu) : {}", line));
+            warnings.push_back(std::format("@buffer: unknown pass (A to D expected): {}", line));
             return;
         }
         PassSpec& pass = layout.buffers[static_cast<size_t>(index)];
@@ -231,14 +231,14 @@ ShaderLayout ParseShaderLayout(const std::string& source, std::vector<std::strin
             } else if (float scale = 1.0f; ParseFloat(tokens[1].text, scale) && scale > 0.0f) {
                 pass.scale = std::clamp(scale, 0.0625f, 1.0f);
             } else {
-                warnings.push_back(std::format("@buffer : taille inconnue \"{}\" (half, quarter ou 0,1 a 1)", tokens[1].text));
+                warnings.push_back(std::format("@buffer: unknown size \"{}\" (half, quarter or 0.1 to 1)", tokens[1].text));
             }
         }
     });
     ForEachAnnotation(source, "@channel", [&](std::string_view line, const std::vector<Token>& tokens) {
-        const auto fail = [&](const char* why) { warnings.push_back(std::format("@channel : {} : {}", why, line)); };
+        const auto fail = [&](const char* why) { warnings.push_back(std::format("@channel: {}: {}", why, line)); };
         if (tokens.size() < 3) {
-            return fail("syntaxe <passe> <0-3> <source>");
+            return fail("syntax <pass> <0-3> <source>");
         }
         const int pass = PassIndex(tokens[0].text);
         int slot = -1;
@@ -246,13 +246,13 @@ ShaderLayout ParseShaderLayout(const std::string& source, std::vector<std::strin
             slot = tokens[1].text[0] - '0';
         }
         if (pass < 0 || slot < 0) {
-            return fail("passe (A-D, image) ou numero de canal (0-3) invalide");
+            return fail("invalid pass (A-D, image) or channel number (0-3)");
         }
         ChannelSpec channel;
         std::string kind = tokens[2].text;
         size_t next = 3;
         if (PassIndex(kind) >= 0 && PassIndex(kind) < static_cast<int>(kShaderBufferCount)) {
-            channel.kind = ChannelKind::Buffer;  // forme courte : "@channel image 0 A"
+            channel.kind = ChannelKind::Buffer;  // short form: "@channel image 0 A"
             channel.buffer = static_cast<uint32_t>(PassIndex(kind));
             channel.repeat = false;
         } else if (kind == "buffer" && tokens.size() >= 4 && PassIndex(tokens[3].text) >= 0 &&
@@ -272,7 +272,7 @@ ShaderLayout ParseShaderLayout(const std::string& source, std::vector<std::strin
             channel.kind = ChannelKind::Keyboard;
             channel.repeat = false;
         } else {
-            return fail("source inconnue (A-D, buffer X, image <fichier>, audio, keyboard)");
+            return fail("unknown source (A-D, buffer X, image <file>, audio, keyboard)");
         }
         for (size_t i = next; i < tokens.size(); ++i) {
             if (tokens[i].text == "repeat") {
@@ -284,11 +284,11 @@ ShaderLayout ParseShaderLayout(const std::string& source, std::vector<std::strin
         PassSpec& target = pass == static_cast<int>(kShaderBufferCount) ? layout.image : layout.buffers[static_cast<size_t>(pass)];
         target.channels[static_cast<size_t>(slot)] = channel;
     });
-    // Un buffer lu mais jamais declare : signale (il resterait noir).
+    // A buffer read but never declared: reported (it would stay black).
     const auto check = [&](const PassSpec& pass, const char* name) {
         for (const auto& channel : pass.channels) {
             if (channel.kind == ChannelKind::Buffer && !layout.buffers[channel.buffer].enabled) {
-                warnings.push_back(std::format("@channel ({}) : le buffer {} n'est pas declare par @buffer", name,
+                warnings.push_back(std::format("@channel ({}): buffer {} is not declared with @buffer", name,
                                                static_cast<char>('A' + channel.buffer)));
             }
         }
@@ -328,7 +328,7 @@ std::vector<CompileMessage> ParseCompileMessages(std::string_view diagnostics, s
         }
         CompileMessage message;
         message.text = std::string(line);
-        // Repere "(ligne,colonne...):"
+        // Finds "(line,column...):"
         const size_t open = line.find('(');
         const size_t close = open == std::string_view::npos ? std::string_view::npos : line.find(')', open);
         if (open != std::string_view::npos && close != std::string_view::npos && close + 1 < line.size() &&
@@ -370,32 +370,32 @@ std::vector<CompileMessage> ParseCompileMessages(std::string_view diagnostics, s
 
 std::string NewShaderTemplate(std::string_view title) {
     return std::format(R"(// @title {}
-// @description Mon fond d'ecran anime (modifiez-moi : chaque sauvegarde recharge le fond).
-// @author Moi
+// @description My animated wallpaper (edit me: every save reloads the wallpaper).
+// @author Me
 //
-// Uniformes : iResolution, iTime, iTimeDelta, iFrame, iDate, iMouse (pixels, origine en bas a gauche),
-// iParallax (souris lissee, -1..1), audio : iBass, iMid, iTreble, iBeat (1 au beat), iBpm, AudioBand(0..63).
-// Chaque ligne de reglage ci-dessous devient un curseur dans l'interface et une constante du code.
+// Uniforms: iResolution, iTime, iTimeDelta, iFrame, iDate, iMouse (pixels, bottom-left origin),
+// iParallax (smoothed mouse, -1..1), audio: iBass, iMid, iTreble, iBeat (1 on the beat), iBpm, AudioBand(0..63).
+// Each setting line below becomes a slider in the UI and a constant in the code.
 //
-// @param color couleurA 0.10 0.30 0.90 "Couleur 1"
-// @param color couleurB 0.95 0.35 0.60 "Couleur 2"
-// @param float vitesse  1.0  0.0  3.0  "Vitesse des vagues"
-// @param float pulsation 0.5 0.0  1.5  "Pulsation au beat"
+// @param color colorA    0.10 0.30 0.90 "Color 1"
+// @param color colorB    0.95 0.35 0.60 "Color 2"
+// @param float waveSpeed 1.0  0.0  3.0  "Wave speed"
+// @param float beatPulse 0.5  0.0  1.5  "Beat pulse"
 //
-// Multi-passes (facultatif) : buffers A a D avec feedback et entrees iChannel0 a 3 (voir le README,
-// section "Ecrire un shader", et les exemples reaction_diffusion.hlsl et encre.hlsl).
+// Multipass (optional): buffers A to D with feedback and iChannel0 to 3 inputs (see the README,
+// "Writing a shader" section, and the reaction_diffusion.hlsl and ink.hlsl examples).
 
 void mainImage(out float4 fragColor, in float2 fragCoord)
 {{
     float2 uv = fragCoord / iResolution.xy;
     float2 p = (fragCoord - 0.5 * iResolution.xy) / iResolution.y + iParallax * 0.03;
 
-    float t = iTime * vitesse;
+    float t = iTime * waveSpeed;
     float wave = sin(p.x * 6.0 + t) * 0.5 + sin(p.y * 4.0 - t * 1.3) * 0.5;
-    float3 color = lerp(couleurA.rgb, couleurB.rgb, saturate(uv.y + wave * 0.25));
+    float3 color = lerp(colorA.rgb, colorB.rgb, saturate(uv.y + wave * 0.25));
 
-    // Halo central qui respire avec les graves et pulse a chaque beat.
-    float glow = exp(-length(p) * (3.0 - 1.5 * iBass)) * (0.3 + pulsation * iBeat);
+    // Central glow breathing with the bass and pulsing on every beat.
+    float glow = exp(-length(p) * (3.0 - 1.5 * iBass)) * (0.3 + beatPulse * iBeat);
     color += glow;
 
     fragColor = float4(color, 1.0);

@@ -49,11 +49,11 @@ bool Register() {
     const std::wstring exe = ExecutablePath();
     const bool ok = SetString(kExtensionKey, nullptr, kProgId) &&
                     SetString(kExtensionKey, L"Content Type", L"application/x-wallenginepaper") &&
-                    SetString(kProgIdKey, nullptr, L"Fond WallEnginePaper") &&
+                    SetString(kProgIdKey, nullptr, L"WallEnginePaper wallpaper") &&
                     SetString((std::wstring(kProgIdKey) + L"\\DefaultIcon").c_str(), nullptr, L"\"" + exe + L"\",0") &&
                     SetString((std::wstring(kProgIdKey) + L"\\shell\\open\\command").c_str(), nullptr, OpenCommand());
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
-    log::Info(L"Association .wep : {}", ok ? L"enregistree" : L"echec");
+    log::Info(L".wep association: {}", ok ? L"enregistree" : L"echec");
     return ok;
 }
 
@@ -63,7 +63,7 @@ void Unregister() {
     }
     RegDeleteTreeW(HKEY_CURRENT_USER, kProgIdKey);
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
-    log::Info(L"Association .wep : supprimee");
+    log::Info(L".wep association: removed");
 }
 
 }  // namespace lwe::fileassociation

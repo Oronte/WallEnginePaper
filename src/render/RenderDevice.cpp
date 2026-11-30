@@ -15,7 +15,7 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-// Triangle couvrant tout l'ecran genere a partir de SV_VertexID : ni vertex buffer ni input layout.
+// Fullscreen triangle generated from SV_VertexID: neither vertex buffer nor input layout.
 constexpr char kFullscreenVertexShader[] = R"hlsl(
 float4 main(uint id : SV_VertexID) : SV_Position
 {
@@ -24,7 +24,7 @@ float4 main(uint id : SV_VertexID) : SV_Position
 }
 )hlsl";
 
-// Priorite GPU legerement abaissee : un jeu au premier plan passe toujours avant le fond d'ecran.
+// Slightly lowered GPU priority: a foreground game always comes before the wallpaper.
 constexpr INT kGpuThreadPriority = -4;
 
 const wchar_t* FeatureLevelName(D3D_FEATURE_LEVEL level) noexcept {
@@ -44,11 +44,11 @@ bool RenderDevice::Create(std::wstring& error) {
 
     static constexpr D3D_FEATURE_LEVEL kLevels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0,
                                                     D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0};
-    // PREVENT_INTERNAL_THREADING_OPTIMIZATIONS : charge GPU tres legere, donc pas de thread de travail
-    // dans le pilote. Mesure sur RTX 3080 / 2 ecrans a 60 FPS : -35 % de CPU (le thread appelant
-    // ne fait plus d'attente active sur le thread du pilote a chaque Present).
+    // PREVENT_INTERNAL_THREADING_OPTIMIZATIONS: very light GPU load, so no worker thread
+    // in the driver. Measured on an RTX 3080 / 2 screens at 60 FPS: -35% CPU (the calling thread
+    // no longer busy-waits on the driver thread on every Present).
     const UINT baseFlags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_PREVENT_INTERNAL_THREADING_OPTIMIZATIONS;
-    // Le support video peut etre refuse par certains pilotes/WARP : on retente sans.
+    // Video support may be refused by some drivers/WARP: retry without.
     const UINT attempts[] = {baseFlags | D3D11_CREATE_DEVICE_VIDEO_SUPPORT, baseFlags};
 
     HRESULT hr = E_FAIL;
@@ -69,21 +69,21 @@ bool RenderDevice::Create(std::wstring& error) {
         }
     }
     if (FAILED(hr)) {
-        error = L"D3D11CreateDevice : " + HResultToString(hr);
+        error = L"D3D11CreateDevice: " + HResultToString(hr);
         return false;
     }
 
     ComPtr<IDXGIDevice1> dxgiDevice;
     hr = device_.As(&dxgiDevice);
     if (FAILED(hr)) {
-        error = L"IDXGIDevice1 : " + HResultToString(hr);
+        error = L"IDXGIDevice1: " + HResultToString(hr);
         Release();
         return false;
     }
-    // Une seule image en file d'attente : latence et memoire minimales.
+    // A single queued frame: minimal latency and memory.
     dxgiDevice->SetMaximumFrameLatency(1);
     if (FAILED(dxgiDevice->SetGPUThreadPriority(kGpuThreadPriority))) {
-        log::Debug(L"SetGPUThreadPriority refuse (sans effet sur le rendu)");
+        log::Debug(L"SetGPUThreadPriority refused (no effect on rendering)");
     }
 
     ComPtr<IDXGIAdapter> adapter;
@@ -92,7 +92,7 @@ bool RenderDevice::Create(std::wstring& error) {
         hr = adapter->GetParent(IID_PPV_ARGS(&factory_));
     }
     if (FAILED(hr)) {
-        error = L"IDXGIFactory2 : " + HResultToString(hr);
+        error = L"IDXGIFactory2: " + HResultToString(hr);
         Release();
         return false;
     }
@@ -101,7 +101,7 @@ bool RenderDevice::Create(std::wstring& error) {
         adapterName_ = adapterDesc.Description;
     }
 
-    // Media Foundation (etape 3) accede au peripherique depuis ses propres threads.
+    // Media Foundation accesses the device from its own threads.
     ComPtr<ID3D11Multithread> multithread;
     if (SUCCEEDED(context_.As(&multithread))) {
         multithread->SetMultithreadProtected(TRUE);
@@ -111,18 +111,18 @@ bool RenderDevice::Create(std::wstring& error) {
     ComPtr<ID3DBlob> vsCode =
         CompileShader(kFullscreenVertexShader, "lwe_fullscreen_vs", "main", "vs_5_0", diagnostics);
     if (!vsCode) {
-        error = L"Compilation du vertex shader plein ecran impossible";
+        error = L"Cannot compile the fullscreen vertex shader";
         Release();
         return false;
     }
     hr = device_->CreateVertexShader(vsCode->GetBufferPointer(), vsCode->GetBufferSize(), nullptr, &fullscreenVs_);
     if (FAILED(hr)) {
-        error = L"CreateVertexShader : " + HResultToString(hr);
+        error = L"CreateVertexShader: " + HResultToString(hr);
         Release();
         return false;
     }
 
-    log::Info(L"GPU : {} (Direct3D {}, VRAM dediee {} Mo)", adapterName_, FeatureLevelName(featureLevel_),
+    log::Info(L"GPU: {} (Direct3D {}, dedicated VRAM {} MB)", adapterName_, FeatureLevelName(featureLevel_),
               adapterDesc.DedicatedVideoMemory / (1024 * 1024));
     return true;
 }

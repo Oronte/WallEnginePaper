@@ -30,7 +30,7 @@ constexpr uint32_t kPreviewHeight = 360;
 constexpr double kCompileDelay = 0.35;
 constexpr int kTabSpaces = 4;
 
-// Couleurs de la coloration syntaxique.
+// Syntax highlighting colors.
 constexpr ImU32 kColText = IM_COL32(222, 222, 232, 255);
 constexpr ImU32 kColComment = IM_COL32(110, 160, 110, 255);
 constexpr ImU32 kColAnnotation = IM_COL32(150, 210, 150, 255);
@@ -69,7 +69,7 @@ bool Contains(const std::string_view (&list)[N], std::string_view word) {
 bool IsIdentStart(char c) { return std::isalpha(static_cast<unsigned char>(c)) || c == '_'; }
 bool IsIdentChar(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }
 
-// Nombre de caracteres affiches (points de code UTF-8) : la police est a chasse fixe.
+// Number of displayed characters (UTF-8 code points): the font is monospaced.
 int Columns(std::string_view text) {
     int count = 0;
     for (const char c : text) {
@@ -88,7 +88,7 @@ ImU32 ColorOf(std::string_view word) {
     return kColText;
 }
 
-// Dessine une ligne coloree a partir de `origin` (police courante, chasse fixe `advance`).
+// Draws a colored line from `origin` (current font, fixed `advance`).
 void DrawColoredLine(ImDrawList* list, ImVec2 origin, float advance, std::string_view line) {
     int column = 0;
     const auto emit = [&](std::string_view token, ImU32 color) {
@@ -105,7 +105,7 @@ void DrawColoredLine(ImDrawList* list, ImVec2 origin, float advance, std::string
     while (i < line.size()) {
         const char c = line[i];
         if (c == '/' && i + 1 < line.size() && line[i + 1] == '/') {
-            // Commentaire ; les annotations (@param, @buffer...) ressortent.
+            // Comment; annotations (@param, @buffer...) stand out.
             const std::string_view comment = line.substr(i);
             const size_t at = comment.find('@');
             if (at != std::string_view::npos) {
@@ -155,7 +155,7 @@ int TextCallback(ImGuiInputTextCallbackData* data) {
         return 0;
     }
     if (data->EventFlag == ImGuiInputTextFlags_CallbackAlways) {
-        // Tabulations remplacees par des espaces (la coloration suppose une chasse fixe).
+        // Tabs replaced by spaces (highlighting assumes a fixed width).
         for (int i = data->BufTextLen - 1; i >= 0; --i) {
             if (data->Buf[i] == '\t') {
                 data->DeleteChars(i, 1);
@@ -178,7 +178,7 @@ std::string ReadFileText(const std::filesystem::path& file, bool& ok) {
     if (text.size() >= 3 && text.compare(0, 3, Tr("\xEF\xBB\xBF")) == 0) {
         text.erase(0, 3);
     }
-    // Fins de ligne normalisees en \n (reecrites telles quelles a l'enregistrement) ; tabulations en espaces.
+    // Line endings normalized to \n (written back as is on save); tabs to spaces.
     std::string clean;
     clean.reserve(text.size());
     for (const char c : text) {
@@ -206,7 +206,7 @@ std::string ShaderEditor::TakeNotice() {
 
 void ShaderEditor::NewShader() {
     path_.clear();
-    title_ = Tr("Nouveau shader");
+    title_ = Tr("New shader");
     text_ = NewShaderTemplate(title_);
     dirty_ = true;
     needsCompile_ = true;
@@ -221,7 +221,7 @@ bool ShaderEditor::Open(const std::filesystem::path& file) {
     bool ok = false;
     std::string text = ReadFileText(file, ok);
     if (!ok) {
-        notice_ = Tr("Lecture impossible : ") + WideToUtf8(file.wstring());
+        notice_ = Tr("Cannot read: ") + WideToUtf8(file.wstring());
         return false;
     }
     text_ = std::move(text);
@@ -232,15 +232,15 @@ bool ShaderEditor::Open(const std::filesystem::path& file) {
     sinceEdit_ = kCompileDelay;
     changedOnDisk_ = false;
     previewTime_ = 0.0;
-    backend_.reset();  // nouveau fichier : reglages et buffers repartent de zero
+    backend_.reset();  // new file: settings and buffers start from scratch
     if (!watcher_.Watch(file.parent_path())) {
-        log::Warn(L"Editeur : surveillance de {} impossible", file.parent_path().wstring());
+        log::Warn(L"Editor: cannot watch {}", file.parent_path().wstring());
     }
     return true;
 }
 
 std::filesystem::path ShaderEditor::VirtualPath() const {
-    return path_.empty() ? UserLibraryDir() / L"nouveau_shader.hlsl" : path_;
+    return path_.empty() ? UserLibraryDir() / L"new_shader.hlsl" : path_;
 }
 
 void ShaderEditor::CompileNow() {
@@ -251,7 +251,7 @@ void ShaderEditor::CompileNow() {
     }
     if (!backend_) {
         auto backend = std::make_unique<ShaderBackend>();
-        WallpaperDesc desc;  // shader de secours : la vraie source arrive par CompileText
+        WallpaperDesc desc;  // fallback shader: the real source arrives through CompileText
         const BackendInitContext init{device, owner_, kPreviewWidth, kPreviewHeight, desc};
         std::wstring error;
         if (!backend->Initialize(init, error)) {
@@ -262,7 +262,7 @@ void ShaderEditor::CompileNow() {
     messages_.clear();
     compiled_ = backend_->CompileText(text_, VirtualPath(), messages_);
     if (compiled_ && path_.empty() == false) {
-        // Reglages enregistres du fond (memes valeurs que sur le bureau).
+        // Saved settings of the wallpaper (same values as on the desktop).
         const WallpaperDesc desc = services_.Config().Resolve(WallpaperRef{WallpaperType::Shader, path_});
         for (const auto& [name, value] : desc.params) {
             backend_->SetParameter(name, value);
@@ -272,11 +272,11 @@ void ShaderEditor::CompileNow() {
 
 bool ShaderEditor::Save() {
     if (path_.empty()) {
-        // Nouveau shader : nom libre dans la bibliotheque de l'utilisateur.
+        // New shader: free name in the user library.
         std::error_code ec;
         std::filesystem::create_directories(UserLibraryDir(), ec);
         for (int n = 1;; ++n) {
-            const std::filesystem::path candidate = UserLibraryDir() / std::format(L"Mon shader {}.hlsl", n);
+            const std::filesystem::path candidate = UserLibraryDir() / std::format(L"My shader {}.hlsl", n);
             if (!std::filesystem::exists(candidate, ec)) {
                 path_ = candidate;
                 break;
@@ -288,14 +288,14 @@ bool ShaderEditor::Save() {
     std::ofstream stream(path_, std::ios::binary | std::ios::trunc);
     stream.write(text_.data(), static_cast<std::streamsize>(text_.size()));
     if (!stream) {
-        notice_ = Tr("Enregistrement impossible");
+        notice_ = Tr("Save failed");
         return false;
     }
     stream.close();
     dirty_ = false;
     changedOnDisk_ = false;
     services_.RescanLibrary();
-    notice_ = Tr("Enregistré : ") + title_;
+    notice_ = Tr("Saved: ") + title_;
     return true;
 }
 
@@ -307,16 +307,16 @@ void ShaderEditor::ApplyAsWallpaper() {
     if (!item) {
         std::wstring error;
         if (!services_.ImportIntoLibrary(path_, error)) {
-            notice_ = Tr("Import impossible : ") + WideToUtf8(error);
+            notice_ = Tr("Import failed: ") + WideToUtf8(error);
             return;
         }
         item = services_.GetLibrary().FindBySource(UserLibraryDir() / path_.filename());
-        notice_ = Tr("Fichier hors bibliothèque : une copie a été importée");
+        notice_ = Tr("File outside the library: a copy was imported");
     }
     if (item) {
         services_.ApplyWallpaper(*item, "");
         if (notice_.empty()) {
-            notice_ = "« " + title_ + Tr(" » appliqué sur tous les écrans");
+            notice_ = TrFormat("\"{}\" applied to all screens", title_);
         }
     }
 }
@@ -336,7 +336,7 @@ void ShaderEditor::CheckExternalChanges() {
     bool ok = false;
     std::string onDisk = ReadFileText(path_, ok);
     if (!ok || onDisk == text_) {
-        return;  // notre propre enregistrement, ou fichier en cours d'ecriture
+        return;  // our own save, or a file being written
     }
     if (dirty_) {
         changedOnDisk_ = true;
@@ -345,7 +345,7 @@ void ShaderEditor::CheckExternalChanges() {
     text_ = std::move(onDisk);
     needsCompile_ = true;
     sinceEdit_ = kCompileDelay;
-    notice_ = Tr("Rechargé : modifié dans un autre éditeur");
+    notice_ = Tr("Reloaded: modified in another editor");
 }
 
 void ShaderEditor::JumpToLine(int line) {
@@ -360,57 +360,57 @@ void ShaderEditor::JumpToLine(int line) {
 }
 
 void ShaderEditor::DrawToolbar(float s) {
-    if (ui::juice::Button(Tr("Nouveau"))) {
+    if (ui::juice::Button(Tr("New"))) {
         NewShader();
     }
     ImGui::SameLine();
-    if (ui::juice::Button(Tr("Ouvrir…"))) {
+    if (ui::juice::Button(Tr("Open…"))) {
         if (const auto file = PickWallpaperFile(owner_)) {
             if (ToLower(file->extension().wstring()) == L".hlsl" || ToLower(file->extension().wstring()) == L".fx") {
                 Open(*file);
             } else {
-                notice_ = Tr("Choisissez un fichier .hlsl");
+                notice_ = Tr("Choose a .hlsl file");
             }
         }
     }
     ImGui::SameLine();
-    if (ui::juice::Button(dirty_ ? Tr("Enregistrer*") : Tr("Enregistrer")) || (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))) {
+    if (ui::juice::Button(dirty_ ? Tr("Save*") : Tr("Save")) || (ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_S))) {
         Save();
     }
     ImGui::SameLine();
-    if (ui::juice::Button(Tr("Appliquer comme fond"))) {
+    if (ui::juice::Button(Tr("Apply as wallpaper"))) {
         ApplyAsWallpaper();
     }
     ImGui::SameLine(0, 18 * s);
     ImGui::AlignTextToFramePadding();
-    // Emplacement court (relatif a l'application ou a la bibliotheque) ; le chemin complet en info-bulle.
-    std::string location = std::string(Tr("non enregistré (bibliothèque à l'enregistrement)"));
+    // Short location (relative to the application or the library); the full path in the tooltip.
+    std::string location = std::string(Tr("not saved (library on save)"));
     if (!path_.empty()) {
         const std::filesystem::path portable = MakePortablePath(path_);
         const std::filesystem::path inLibrary = path_.lexically_normal().lexically_relative(UserLibraryDir());
         if (!portable.is_absolute()) {
             location = WideToUtf8(portable.wstring());
         } else if (!inLibrary.empty() && !inLibrary.native().starts_with(L"..")) {
-            location = std::string(Tr("Bibliothèque")) + " › " + WideToUtf8(inLibrary.wstring());
+            location = std::string(Tr("Library")) + " › " + WideToUtf8(inLibrary.wstring());
         } else {
             location = "…\\" + WideToUtf8((path_.parent_path().filename() / path_.filename()).wstring());
         }
     }
-    ImGui::TextDisabled("%s%s  ·  %s", title_.c_str(), dirty_ ? Tr(" (modifié)") : "", location.c_str());
+    ImGui::TextDisabled("%s%s  ·  %s", title_.c_str(), dirty_ ? Tr(" (modified)") : "", location.c_str());
     if (!path_.empty()) {
         ImGui::SetItemTooltip("%s", WideToUtf8(path_.wstring()).c_str());
     }
     if (changedOnDisk_) {
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(kColWarning));
-        ImGui::TextUnformatted(Tr("Ce fichier a été modifié dans un autre éditeur."));
+        ImGui::TextUnformatted(Tr("This file was modified in another editor."));
         ImGui::PopStyleColor();
         ImGui::SameLine();
-        if (ImGui::SmallButton(Tr("Recharger"))) {
+        if (ImGui::SmallButton(Tr("Reload"))) {
             dirty_ = false;
             Open(path_);
         }
         ImGui::SameLine();
-        if (ImGui::SmallButton(Tr("Garder ma version"))) {
+        if (ImGui::SmallButton(Tr("Keep my version"))) {
             changedOnDisk_ = false;
         }
     }
@@ -419,11 +419,11 @@ void ShaderEditor::DrawToolbar(float s) {
 void ShaderEditor::DrawCode(const ui::Fonts& fonts, float s, ImVec2 size) {
     ImGui::PushFont(fonts.mono ? fonts.mono : fonts.body);
     const float lineHeight = ImGui::GetTextLineHeight();
-    // Chasse exacte (CalcTextSize arrondit au pixel superieur : l'ecart s'accumulerait sur la ligne).
+    // Exact advance (CalcTextSize rounds up to the next pixel: the error would add up along the line).
     const float advance = ImGui::CalcTextSize(std::string(100, 'M').c_str()).x / 100.0f;
     const ImVec2 padding = ImGui::GetStyle().FramePadding;
 
-    // Lignes et colonne la plus large (pour dimensionner la zone : pas de defilement interne).
+    // Lines and widest column (to size the area: no inner scrolling).
     std::vector<std::string_view> lines;
     size_t start = 0;
     int widest = 0;
@@ -446,7 +446,7 @@ void ShaderEditor::DrawCode(const ui::Fonts& fonts, float s, ImVec2 size) {
                                       static_cast<float>(lines.size() + 2) * lineHeight + padding.y * 2.0f);
     const ImVec2 textOrigin(origin.x + gutter + padding.x, origin.y + padding.y);
 
-    // Lignes en erreur / avertissement : fond colore et message en fin de ligne.
+    // Lines with an error / warning: colored background and message at the end of the line.
     const ImVec2 clipMin = ImGui::GetWindowPos();
     const ImVec2 clipMax(clipMin.x + ImGui::GetWindowWidth(), clipMin.y + ImGui::GetWindowHeight());
     for (const auto& message : messages_) {
@@ -459,7 +459,7 @@ void ShaderEditor::DrawCode(const ui::Fonts& fonts, float s, ImVec2 size) {
         const float x = textOrigin.x + static_cast<float>(Columns(lines[static_cast<size_t>(message.line - 1)]) + 3) * advance;
         list->AddText(ImVec2(x, y), (color & 0x00FFFFFF) | 0xB0000000, message.text.c_str());
     }
-    // Numeros de ligne et texte colore (seulement les lignes visibles).
+    // Line numbers and colored text (visible lines only).
     const int first = std::max(0, static_cast<int>((clipMin.y - textOrigin.y) / lineHeight) - 1);
     const int last = std::min(static_cast<int>(lines.size()), static_cast<int>((clipMax.y - textOrigin.y) / lineHeight) + 2);
     for (int i = first; i < last; ++i) {
@@ -474,7 +474,7 @@ void ShaderEditor::DrawCode(const ui::Fonts& fonts, float s, ImVec2 size) {
         DrawColoredLine(list, ImVec2(textOrigin.x, y), advance, lines[static_cast<size_t>(i)]);
     }
 
-    // Zone de saisie native d'ImGui, texte transparent (le texte colore est dessine dessous).
+    // Native ImGui input area, transparent text (the colored text is drawn below it).
     ImGui::SetCursorScreenPos(ImVec2(origin.x + gutter, origin.y));
     ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(0, 0, 0, 0));
     ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(0, 0, 0, 0));
@@ -497,7 +497,7 @@ void ShaderEditor::DrawCode(const ui::Fonts& fonts, float s, ImVec2 size) {
         sinceEdit_ = 0.0;
     }
 
-    // Curseur (le texte natif etant transparent, son curseur l'est aussi) et suivi du defilement.
+    // Cursor (the native text being transparent, so is its cursor) and scroll tracking.
     if (active_) {
         const std::string_view before(text_.data(), std::min<size_t>(static_cast<size_t>(cursor_), text_.size()));
         const size_t lineStart = before.rfind('\n');
@@ -572,18 +572,18 @@ void ShaderEditor::DrawPreview(float deltaSeconds, float s, float width) {
 void ShaderEditor::DrawMessages(float s) {
     const int errors = static_cast<int>(std::count_if(messages_.begin(), messages_.end(), [](const auto& m) { return m.error; }));
     if (needsCompile_) {
-        ImGui::TextDisabled(Tr("Compilation…"));
+        ImGui::TextDisabled(Tr("Compiling…"));
     } else if (errors > 0) {
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kColError), "%d erreur(s) : l'aperçu garde la dernière version valide",
-                           errors);
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kColError), "%s",
+                           TrFormat("{} error(s): the preview keeps the last valid version", errors).c_str());
     } else {
-        ImGui::TextColored(ImVec4(0.29f, 0.85f, 0.58f, 1.0f), Tr("Compilé"));
+        ImGui::TextColored(ImVec4(0.29f, 0.85f, 0.58f, 1.0f), Tr("Compiled"));
     }
     ImGui::BeginChild("##messages", ImVec2(0, 0), ImGuiChildFlags_Borders);
     for (size_t i = 0; i < messages_.size(); ++i) {
         const CompileMessage& message = messages_[i];
         ImGui::PushID(static_cast<int>(i));
-        const std::string label = message.line > 0 ? TrFormat("Ligne {} : {}", message.line, message.text) : message.text;
+        const std::string label = message.line > 0 ? TrFormat("Line {}: {}", message.line, message.text) : message.text;
         ImGui::PushStyleColor(ImGuiCol_Text, ImGui::ColorConvertU32ToFloat4(message.error ? kColError : kColWarning));
         if (ImGui::Selectable(label.c_str(), false) && message.line > 0) {
             JumpToLine(message.line);
@@ -592,7 +592,7 @@ void ShaderEditor::DrawMessages(float s) {
         ImGui::PopID();
     }
     if (messages_.empty()) {
-        ImGui::TextDisabled(Tr("Aucun message. Sauvegarder applique le shader à chaud sur le bureau s'il y est affiché."));
+        ImGui::TextDisabled(Tr("No messages. Saving hot-reloads the shader on the desktop if it is displayed."));
     }
     ImGui::EndChild();
     (void)s;

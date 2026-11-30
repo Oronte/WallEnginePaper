@@ -16,9 +16,9 @@ VS_VERSION_INFO VERSIONINFO
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
-        BLOCK "040C04B0"
+        BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "WallEnginePaper - fonds d'ecran animes locaux"
+            VALUE "FileDescription", "WallEnginePaper - local animated wallpapers"
             VALUE "FileVersion", LWE_VERSION_STRING
             VALUE "InternalName", "WallEnginePaper"
             VALUE "OriginalFilename", "WallEnginePaper.exe"
@@ -28,6 +28,6 @@ BEGIN
     END
     BLOCK "VarFileInfo"
     BEGIN
-        VALUE "Translation", 0x040C, 1200
+        VALUE "Translation", 0x0409, 1200
     END
 END

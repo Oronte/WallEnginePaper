@@ -4,7 +4,7 @@
 
 namespace lwe::ui {
 
-// Palette tiree du logo : fond nuit, violet et bleu lumineux.
+// Palette taken from the logo: night background, violet and bright blue.
 namespace color {
 inline constexpr ImVec4 kBackground{0.055f, 0.055f, 0.082f, 1.0f};
 inline constexpr ImVec4 kPanel{0.086f, 0.086f, 0.125f, 1.0f};
@@ -22,7 +22,7 @@ inline constexpr ImVec4 kSuccess{0.290f, 0.851f, 0.580f, 1.0f};
 inline constexpr ImVec4 kWarning{1.0f, 0.733f, 0.302f, 1.0f};
 }  // namespace color
 
-// Glyphes "Segoe MDL2 Assets" (presents sur Windows 10 et 11), fusionnes dans les polices de texte.
+// "Segoe MDL2 Assets" glyphs (present on Windows 10 and 11), merged into the text fonts.
 namespace icon {
 inline constexpr const char* kPlay = "";
 inline constexpr const char* kPause = "";
@@ -71,12 +71,12 @@ struct Fonts {
     ImFont* heading = nullptr;
     ImFont* display = nullptr;
     ImFont* glyphs = nullptr;  // icones seules, grande taille (vignettes vides)
-    ImFont* mono = nullptr;    // chasse fixe (editeur de shader) : Consolas, sinon la police d'ImGui
+    ImFont* mono = nullptr;    // monospaced (shader editor): Consolas, otherwise the ImGui font
 };
 
-// (Re)construit les polices pour l'echelle DPI donnee (Segoe UI + Segoe MDL2 Assets).
+// (Re)builds the fonts for the given DPI scale (Segoe UI + Segoe MDL2 Assets).
 Fonts BuildFonts(float scale);
-// Applique le theme sombre WallEnginePaper a l'echelle donnee.
+// Applies the dark WallEnginePaper theme at the given scale.
 void ApplyTheme(float scale);
 
 ImU32 ToU32(const ImVec4& color, float alphaMultiplier = 1.0f);

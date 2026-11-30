@@ -1,13 +1,13 @@
-# Gestion des dependances tierces via FetchContent (aucun gestionnaire de paquets requis).
+# Third-party dependencies through FetchContent (no package manager required).
 #
-# Les archives sont telechargees une seule fois dans build/_deps puis reutilisees.
-# Aucune n'est ajoutee via add_subdirectory : on declare nos propres cibles minimales
-# (SOURCE_SUBDIR pointe vers un dossier inexistant pour que FetchContent se contente d'extraire).
+# Archives are downloaded once into build/_deps, then reused.
+# None is added through add_subdirectory: we declare our own minimal targets
+# (SOURCE_SUBDIR points to a missing folder so that FetchContent only extracts).
 
 include(FetchContent)
 set(FETCHCONTENT_UPDATES_DISCONNECTED ON)
 
-# --- nlohmann/json (header-only) : persistance de config.json -------------------------------
+# --- nlohmann/json (header-only): config.json persistence ---------------------------------
 FetchContent_Declare(lwe_json_src
     URL      https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
     URL_HASH SHA256=d6c65aca6b1ed68e7a182f4757257b107ae403032760ed6ef121c9d55e81757d
@@ -20,7 +20,7 @@ target_include_directories(lwe_json SYSTEM INTERFACE "${lwe_json_src_SOURCE_DIR}
 target_compile_definitions(lwe_json INTERFACE JSON_USE_IMPLICIT_CONVERSIONS=0)
 add_library(lwe::json ALIAS lwe_json)
 
-# --- Dear ImGui : fenetre de configuration -------------------------------------------------
+# --- Dear ImGui: configuration window ---------------------------------------------------
 block()
     FetchContent_Declare(lwe_imgui_src
         URL      https://github.com/ocornut/imgui/archive/refs/tags/v1.91.9b.tar.gz
@@ -46,8 +46,8 @@ block()
 endblock()
 
 # --- Microsoft WebView2 SDK : backend Web (etape 3) -----------------------------------------
-# Le paquet NuGet est une simple archive zip : on en extrait les en-tetes et le loader statique
-# (WebView2LoaderStatic.lib) pour ne livrer aucune DLL supplementaire.
+# The NuGet package is a plain zip archive: we extract its headers and the static loader
+# (WebView2LoaderStatic.lib) so that no extra DLL ships.
 if(LWE_ENABLE_WEBVIEW2)
     FetchContent_Declare(lwe_webview2_src
         URL      https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2903.40
@@ -75,7 +75,7 @@ if(LWE_ENABLE_WEBVIEW2)
 endif()
 
 # --- miniz : archives .wep (zip) ------------------------------------------------------------
-# Un seul fichier C (miniz.c + miniz.h, licence MIT) : lecture / ecriture des paquets de fonds.
+# A single C file (miniz.c + miniz.h, MIT license): reads and writes wallpaper packages.
 block()
     FetchContent_Declare(lwe_miniz_src
         URL      https://github.com/richgel999/miniz/releases/download/3.0.2/miniz-3.0.2.zip
@@ -86,7 +86,7 @@ block()
 
     add_library(lwe_miniz STATIC "${lwe_miniz_src_SOURCE_DIR}/miniz.c")
     target_include_directories(lwe_miniz SYSTEM PUBLIC "${lwe_miniz_src_SOURCE_DIR}")
-    # Pas de fonctions de fichiers stdio non sures (les chemins sont geres en wchar_t par l'application).
+    # No unsafe stdio file functions (the application handles paths as wchar_t).
     target_compile_definitions(lwe_miniz PUBLIC MINIZ_NO_STDIO MINIZ_NO_TIME _CRT_SECURE_NO_WARNINGS)
     target_compile_options(lwe_miniz PRIVATE /W0)
     add_library(lwe::miniz ALIAS lwe_miniz)

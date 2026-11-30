@@ -20,13 +20,13 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-constexpr REFERENCE_TIME kBufferDuration = 2'000'000;  // 200 ms de tampon partage
+constexpr REFERENCE_TIME kBufferDuration = 2'000'000;  // 200 ms shared buffer
 constexpr DWORD kPollIntervalMs = 10;
 constexpr DWORD kRetryDelayMs = 2000;
 constexpr ULONGLONG kDeviceCheckIntervalMs = 2000;
-constexpr float kSilenceDecay = 0.88f;  // par tour de boucle sans donnees (10 ms)
+constexpr float kSilenceDecay = 0.88f;  // per loop iteration without data (10 ms)
 
-// PKEY_Device_FriendlyName (functiondiscoverykeys_devpkey.h), redefini pour eviter initguid.h.
+// PKEY_Device_FriendlyName (functiondiscoverykeys_devpkey.h), redefined to avoid initguid.h.
 constexpr PROPERTYKEY kDeviceFriendlyName = {{0xa45c254e, 0xdf1c, 0x4efd, {0x80, 0x20, 0x67, 0xd1, 0x46, 0xa8, 0x50, 0xe0}}, 14};
 
 enum class SampleKind { Float32, Int16, Int32, Unsupported };
@@ -76,7 +76,7 @@ std::wstring FriendlyName(IMMDevice* device) {
     return name;
 }
 
-// Session de capture ouverte sur un peripherique.
+// Capture session opened on a device.
 struct CaptureSession {
     ComPtr<IMMDevice> device;
     ComPtr<IAudioClient> client;
@@ -98,7 +98,7 @@ std::unique_ptr<CaptureSession> OpenDefaultOutput(IMMDeviceEnumerator* enumerato
     auto session = std::make_unique<CaptureSession>();
     HRESULT hr = enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &session->device);
     if (FAILED(hr)) {
-        error = L"aucune sortie audio";
+        error = L"no audio output";
         return nullptr;
     }
     hr = session->device->Activate(__uuidof(IAudioClient), CLSCTX_ALL, nullptr,
@@ -108,7 +108,7 @@ std::unique_ptr<CaptureSession> OpenDefaultOutput(IMMDeviceEnumerator* enumerato
         hr = session->client->GetMixFormat(&format);
     }
     if (FAILED(hr) || !format) {
-        error = L"format de mixage indisponible : " + HResultToString(hr);
+        error = L"mix format unavailable: " + HResultToString(hr);
         return nullptr;
     }
     session->kind = DetectKind(format);
@@ -120,7 +120,7 @@ std::unique_ptr<CaptureSession> OpenDefaultOutput(IMMDeviceEnumerator* enumerato
     }
     CoTaskMemFree(format);
     if (session->kind == SampleKind::Unsupported) {
-        error = L"format audio non pris en charge";
+        error = L"unsupported audio format";
         return nullptr;
     }
     if (SUCCEEDED(hr)) {
@@ -130,13 +130,13 @@ std::unique_ptr<CaptureSession> OpenDefaultOutput(IMMDeviceEnumerator* enumerato
         hr = session->client->Start();
     }
     if (FAILED(hr)) {
-        error = L"capture loopback : " + HResultToString(hr);
+        error = L"loopback capture: " + HResultToString(hr);
         return nullptr;
     }
     session->deviceId = DeviceId(session->device.Get());
     session->deviceName = FriendlyName(session->device.Get());
     session->analyzer = std::make_unique<SpectrumAnalyzer>(sampleRate);
-    log::Info(L"Audio : capture de « {} » ({} Hz, {} canaux)", session->deviceName, sampleRate,
+    log::Info(L"Audio: capturing \"{}\" ({} Hz, {} channels)", session->deviceName, sampleRate,
               session->channels);
     return session;
 }
@@ -180,7 +180,7 @@ void AudioCapture::ThreadMain() {
     ComPtr<IMMDeviceEnumerator> enumerator;
     if (FAILED(com.Result()) ||
         FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&enumerator)))) {
-        log::Error(L"Audio : MMDeviceEnumerator indisponible");
+        log::Error(L"Audio: MMDeviceEnumerator unavailable");
         return;
     }
 
@@ -197,7 +197,7 @@ void AudioCapture::ThreadMain() {
         spectrum_ = spectrum;
     };
 
-    // Statistiques de diagnostic (--audio-debug), remises a zero chaque seconde.
+    // Diagnostic statistics (--audio-debug), reset every second.
     struct DebugStats {
         ULONGLONG start = 0;
         uint64_t frames = 0;
@@ -233,8 +233,8 @@ void AudioCapture::ThreadMain() {
         }
         const ULONGLONG now = GetTickCount64();
         if (now - stats.start >= 1000) {
-            log::Info(L"Audio debug : {} ech., crete {:.3f}, niveau moy {:.2f} max {:.2f}, graves {:.2f}, medium {:.2f}, "
-                      L"aigus {:.2f}, bande max {} ({:.2f}), gain auto {:+.1f} dB, {} beat(s), tempo {:.1f} BPM",
+            log::Info(L"Audio debug: {} samples, peak {:.3f}, level avg {:.2f} max {:.2f}, bass {:.2f}, mid {:.2f}, "
+                      L"treble {:.2f}, max band {} ({:.2f}), auto gain {:+.1f} dB, {} beat(s), tempo {:.1f} BPM",
                       stats.frames, stats.peakSample, stats.publishes ? stats.sumLevel / stats.publishes : 0.0,
                       stats.maxLevel, stats.maxBass, stats.maxMid, stats.maxTreble, stats.peakBand,
                       stats.peakBandValue, gainDb, s.beatCount - stats.beatCountStart, s.bpm);
@@ -258,7 +258,7 @@ void AudioCapture::ThreadMain() {
             }
             if (!session) {
                 if (error != lastError) {
-                    log::Warn(L"Audio : {} (nouvel essai toutes les {} s)", error, kRetryDelayMs / 1000);
+                    log::Warn(L"Audio: {} (retrying every {} s)", error, kRetryDelayMs / 1000);
                     lastError = error;
                 }
                 if (WaitForSingleObject(stopEvent_.get(), kRetryDelayMs) == WAIT_OBJECT_0) {
@@ -286,11 +286,11 @@ void AudioCapture::ThreadMain() {
         bool failed = false;
         UINT32 packet = 0;
         while (true) {
-            // Echec (AUDCLNT_E_DEVICE_INVALIDATED : peripherique desactive, format de mixage change...) :
-            // la session est rouverte, meme si la sortie par defaut reste la meme.
+            // Failure (AUDCLNT_E_DEVICE_INVALIDATED: device disabled, mix format changed...):
+            // the session is reopened, even when the default output stays the same.
             const HRESULT next = session->capture->GetNextPacketSize(&packet);
             if (FAILED(next)) {
-                log::Warn(L"Audio : capture interrompue ({}), reouverture", HResultToString(next));
+                log::Warn(L"Audio: capture interrupted ({}), reopening", HResultToString(next));
                 failed = true;
                 break;
             }
@@ -301,11 +301,11 @@ void AudioCapture::ThreadMain() {
             UINT32 frames = 0;
             DWORD flags = 0;
             if (const HRESULT hr = session->capture->GetBuffer(&data, &frames, &flags, nullptr, nullptr); FAILED(hr)) {
-                log::Warn(L"Audio : lecture du tampon impossible ({}), reouverture", HResultToString(hr));
+                log::Warn(L"Audio: cannot read the buffer ({}), reopening", HResultToString(hr));
                 failed = true;
                 break;
             }
-            // Conversion en mono flottant (moyenne des canaux).
+            // Conversion to mono float (average of the channels).
             mono.resize(frames);
             const UINT32 channels = session->channels;
             const bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0 || !data;
@@ -332,10 +332,10 @@ void AudioCapture::ThreadMain() {
             }
         }
         if (failed) {
-            session.reset();  // peripherique invalide (debranche, change...) : on rouvre
+            session.reset();  // invalid device (unplugged, changed...): reopen
             continue;
         }
-        // Rien ne joue : en loopback, Windows n'envoie alors aucun paquet.
+        // Nothing is playing: in loopback, Windows then sends no packet at all.
         if (!received) {
             session->analyzer->Decay(kSilenceDecay, elapsed);
         }
@@ -344,14 +344,14 @@ void AudioCapture::ThreadMain() {
             accumulate(session->analyzer->Spectrum(), session->analyzer->GainDb());
         }
 
-        // Sortie par defaut changee (casque, autre carte son) : on suit.
+        // Default output changed (headset, another sound card): follow it.
         const ULONGLONG now = GetTickCount64();
         if (now - lastDeviceCheck >= kDeviceCheckIntervalMs) {
             lastDeviceCheck = now;
             ComPtr<IMMDevice> current;
             if (SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &current)) &&
                 DeviceId(current.Get()) != session->deviceId) {
-                log::Info(L"Audio : la sortie par defaut a change");
+                log::Info(L"Audio: the default output changed");
                 session.reset();
             }
         }

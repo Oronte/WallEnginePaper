@@ -16,7 +16,7 @@
 
 namespace lwe {
 
-// Fond d'ecran HLSL temps reel, compatible avec la convention Shadertoy :
+// Real-time HLSL wallpaper, compatible with the Shadertoy convention:
 //
 //   void mainImage(out float4 fragColor, in float2 fragCoord) { ... }
 //
@@ -25,16 +25,16 @@ namespace lwe {
 // iBass, iMid, iTreble, iBeat, iBpm, iBeatTime, iBeatCount, iMouseNorm, iParallax, iMouseInside,
 // iChannel0..3 + iChannelResolution[4] (voir ShaderSource.h : @buffer, @channel).
 //
-// Parametres exposes a l'interface, declares dans un commentaire du shader :
+// Parameters exposed to the UI, declared in a comment of the shader:
 //   // @param float intensity 1.0 0.0 2.0 "Intensite"
-//   // @param color baseColor 0.2 0.5 1.0 "Couleur"
-//   // @param bool  showBars  true "Afficher le spectre"
-// Chaque parametre devient une macro utilisable directement dans le code (intensity, baseColor...).
+//   // @param color baseColor 0.2 0.5 1.0 "Color"
+//   // @param bool  showBars  true "Show spectrum"
+// Each parameter becomes a macro usable directly in the code (intensity, baseColor...).
 //
-// Multi-passes : buffers A a D (float 16 bits, feedback ping-pong), rendus dans l'ordre avant l'image.
+// Multipass: buffers A to D (16-bit float, ping-pong feedback), rendered in order before the image.
 //
-// Le dossier du shader est surveille (ReadDirectoryChangesW) : toute sauvegarde, y compris depuis un autre
-// editeur, recompile le shader a chaud ; en cas d'erreur, la version precedente reste affichee.
+// The shader folder is watched (ReadDirectoryChangesW): every save, including from another
+// editor, hot-recompiles the shader; on error, the previous version stays on screen.
 class ShaderBackend final : public IWallpaperBackend {
 public:
     WallpaperType Type() const noexcept override { return WallpaperType::Shader; }
@@ -49,9 +49,9 @@ public:
 
     void MaintenanceTick() override;
 
-    // Editeur integre : compile un texte en memoire comme s'il etait le fichier `virtualPath` (dossier de
-    // reference pour #include et images). Desactive la surveillance du disque. Garde la version precedente
-    // en cas d'erreur ; `messages` recoit erreurs et avertissements (lignes du texte).
+    // Built-in editor: compiles an in-memory text as if it were the file `virtualPath` (reference folder
+    // for #include and images). Turns disk watching off. Keeps the previous version
+    // on error; `messages` receives errors and warnings (lines of the text).
     bool CompileText(const std::string& text, const std::filesystem::path& virtualPath,
                      std::vector<CompileMessage>& messages);
 
@@ -62,7 +62,7 @@ private:
         Microsoft::WRL::ComPtr<ID3D11PixelShader> shader;
         PassSpec spec;
         std::array<RenderTexture, 2> targets;  // buffers : ping-pong
-        uint32_t latest = 0;                   // texture contenant la derniere image calculee
+        uint32_t latest = 0;                   // texture holding the last computed frame
         uint32_t width = 0;
         uint32_t height = 0;
     };
@@ -86,13 +86,13 @@ private:
     uint32_t height_ = 1;
 
     std::filesystem::path sourcePath_;
-    std::filesystem::path baseFolder_;  // #include et images des canaux
+    std::filesystem::path baseFolder_;  // #include and channel images
     FileWatcher watcher_;
     bool editorMode_ = false;
     std::vector<ShaderParamSpec> params_;
     ParamMap overrides_;
 
-    // Passes : buffers A-D (index 0-3) puis l'image (index 4).
+    // Passes: buffers A-D (index 0-3), then the image (index 4).
     std::array<Pass, kShaderBufferCount + 1> passes_;
     ShaderLayout layout_;
     std::vector<std::pair<std::filesystem::path, LoadedTexture>> images_;
@@ -103,7 +103,7 @@ private:
     std::array<uint8_t, 256> keyDown_{};
     std::array<uint8_t, 256> keyToggle_{};
 
-    // Reglages communs a tous les shaders (appliques par le moteur).
+    // Settings shared by every shader (applied by the engine).
     float speed_ = 1.0f;
     float hueShift_ = 0.0f;
     Color tint_{1.0f, 1.0f, 1.0f, 1.0f};
@@ -113,7 +113,7 @@ private:
 
     double shaderTime_ = 0.0;
     uint64_t localFrame_ = 0;
-    uint32_t beatCountBase_ = UINT32_MAX;  // compteur de beats au lancement du fond
+    uint32_t beatCountBase_ = UINT32_MAX;  // beat counter when the wallpaper started
 };
 
 }  // namespace lwe

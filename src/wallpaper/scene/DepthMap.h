@@ -6,29 +6,29 @@
 
 namespace lwe {
 
-// Parallaxe 2.5D d'une image a partir d'une carte de profondeur fournie a cote d'elle (logique pure, testee).
-//   photo.jpg  +  photo_depth.png  (ou photo.depth.png) : clair = proche, sombre = loin (convention MiDaS /
-//   Depth Anything) ; « Inverser la profondeur » pour une carte de distances (clair = loin).
+// 2.5D parallax of an image from a depth map provided next to it (pure logic, tested).
+//   photo.jpg  +  photo_depth.png  (or photo.depth.png): bright = near, dark = far (MiDaS /
+//   Depth Anything convention); "Invert depth" for a distance map (bright = far).
 
-// Carte de profondeur associee a une image, ou chemin vide.
+// Depth map matching an image, or an empty path.
 std::filesystem::path FindDepthMap(const std::filesystem::path& image);
 
-// Vrai si `file` est la carte de profondeur d'une autre image du meme dossier (a ne pas lister comme fond).
+// True when `file` is the depth map of another image in the same folder (not to be listed as a wallpaper).
 bool IsDepthMapFile(const std::filesystem::path& file);
 
-// Prepare une carte (valeurs quelconques, w x h) pour le rendu :
-//  - etirement des valeurs entre les centiles 1 % et 99 % vers [0, 1], inversion eventuelle ;
-//  - dilatation des zones proches (`dilateRadius` pixels) : le premier plan deborde legerement sur le fond,
-//    si bien que l'etirement inevitable aux bords d'un objet tombe dans le fond flou et non sur l'objet ;
-//  - flou (deux passes de boite separables, `blurRadius` pixels) : pas de marches entre deux profondeurs.
+// Prepares a map (any values, w x h) for rendering:
+//  - values stretched between the 1st and 99th percentiles to [0, 1], optional inversion;
+//  - dilation of the near areas (`dilateRadius` pixels): the foreground slightly overflows onto the background,
+//    so that the unavoidable stretching at the edges of an object falls into the blurred background, not on it;
+//  - blur (two separable box passes, `blurRadius` pixels): no steps between two depths.
 void PrepareDepth(std::vector<float>& depth, uint32_t width, uint32_t height, bool invert, int dilateRadius,
                   int blurRadius);
 
-// Zoom qui garantit qu'aucun bord n'apparait quand un point se deplace d'au plus `shift` (fraction de l'image)
-// fois l'ecart a la profondeur de mise au point `focus`.
+// Zoom guaranteeing that no edge shows when a point moves by at most `shift` (fraction of the image)
+// times its distance to the focus depth `focus`.
 float DepthCoverZoom(float shift, float focus);
 
-// Nombre de pas de la recherche de relief pour un deplacement maximal de `maxShiftPixels` pixels.
+// Number of relief search steps for a maximal displacement of `maxShiftPixels` pixels.
 int DepthSearchSteps(float maxShiftPixels);
 
 }  // namespace lwe

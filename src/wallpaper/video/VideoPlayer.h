@@ -16,10 +16,10 @@ namespace lwe {
 
 class RenderDevice;
 
-// Lecteur video partage : IMFMediaEngine en mode "frame server", decodage materiel (D3D11VA via le
-// gestionnaire DXGI), trames copiees par le GPU dans une texture D3D11 (TransferVideoFrame).
-// Un meme fichier affiche sur plusieurs ecrans (ou dans l'apercu) n'est decode qu'une fois et son
-// audio n'est joue qu'une fois. La lecture tourne tant qu'au moins un utilisateur est actif.
+// Shared video player: IMFMediaEngine in "frame server" mode, hardware decoding (D3D11VA through the
+// DXGI manager), frames copied by the GPU into a D3D11 texture (TransferVideoFrame).
+// The same file shown on several screens (or in the preview) is decoded only once and its
+// audio played only once. Playback runs as long as at least one user is active.
 class VideoPlayer {
 public:
     static std::shared_ptr<VideoPlayer> Acquire(RenderDevice& device, const std::filesystem::path& file,
@@ -28,7 +28,7 @@ public:
     VideoPlayer(const VideoPlayer&) = delete;
     VideoPlayer& operator=(const VideoPlayer&) = delete;
 
-    // Recupere la trame la plus recente si elle est nouvelle (a appeler a chaque image).
+    // Fetches the most recent frame when it is new (call on every frame).
     void Update();
     uint64_t FrameSerial() const noexcept { return serial_; }
     ID3D11ShaderResourceView* Texture() const noexcept { return frameView_.Get(); }
@@ -38,7 +38,7 @@ public:
     void SetActive(const void* user, bool active);
     void SetAudio(float volume, bool muted);
     void SetPlaybackRate(double rate);
-    // Plus aucun utilisateur actif : libere le decodeur (la derniere trame reste affichee).
+    // No active user left: releases the decoder (the last frame stays on screen).
     void Suspend();
     bool Failed(std::wstring& error) const;
 

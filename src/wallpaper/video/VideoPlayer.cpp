@@ -16,7 +16,7 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
-// Notifications du moteur : appelees sur ses propres threads, on se contente de positionner des atomiques.
+// Engine notifications: called on its own threads, they only set atomics.
 class EngineNotify final
     : public Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>,
                                           IMFMediaEngineNotify> {
@@ -58,7 +58,7 @@ std::shared_ptr<VideoPlayer> VideoPlayer::Acquire(RenderDevice& device, const st
     }
     std::error_code ec;
     if (!std::filesystem::exists(file, ec)) {
-        error = L"fichier video introuvable : " + file.wstring();
+        error = L"video file not found: " + file.wstring();
         return nullptr;
     }
     std::shared_ptr<VideoPlayer> player(new VideoPlayer(device, file));
@@ -101,7 +101,7 @@ bool VideoPlayer::CreateEngine(std::wstring& error) {
         hr = factory->CreateInstance(0, attributes.Get(), &engine_);
     }
     if (FAILED(hr)) {
-        error = L"Media Foundation : " + HResultToString(hr);
+        error = L"Media Foundation: " + HResultToString(hr);
         DestroyEngine();
         return false;
     }
@@ -116,13 +116,13 @@ bool VideoPlayer::CreateEngine(std::wstring& error) {
     hr = engine_->SetSource(url);
     SysFreeString(url);
     if (FAILED(hr)) {
-        error = L"ouverture de la video : " + HResultToString(hr);
+        error = L"opening the video: " + HResultToString(hr);
         DestroyEngine();
         return false;
     }
     playing_ = false;
     ApplyPlayState();
-    log::Info(L"Video ouverte (decodage materiel) : {}", file_.wstring());
+    log::Info(L"Video opened (hardware decoding): {}", file_.wstring());
     return true;
 }
 
@@ -155,10 +155,10 @@ void VideoPlayer::SetActive(const void* user, bool active) {
         activeUsers_.erase(user);
     }
     if (active && !engine_ && !state_->failed) {
-        // Reprise apres Suspend() : nouveau moteur, retour a la position memorisee.
+        // Resuming after Suspend(): new engine, back to the remembered position.
         std::wstring error;
         if (!CreateEngine(error)) {
-            log::Error(L"Reprise video : {}", error);
+            log::Error(L"Video resumed: {}", error);
             return;
         }
     }
@@ -171,7 +171,7 @@ void VideoPlayer::Suspend() {
     }
     resumeTime_ = engine_->GetCurrentTime();
     DestroyEngine();
-    log::Info(L"Video suspendue (decodeur libere) : {}", file_.filename().wstring());
+    log::Info(L"Video suspended (decoder released): {}", file_.filename().wstring());
 }
 
 void VideoPlayer::SetAudio(float volume, bool muted) {
@@ -197,13 +197,13 @@ bool VideoPlayer::Failed(std::wstring& error) const {
     }
     switch (state_->errorCode.load()) {
     case MF_MEDIA_ENGINE_ERR_SRC_NOT_SUPPORTED:
-        error = L"format video non pris en charge (codec manquant ?)";
+        error = L"unsupported video format (missing codec?)";
         break;
     case MF_MEDIA_ENGINE_ERR_DECODE:
-        error = L"erreur de decodage video";
+        error = L"video decoding error";
         break;
     default:
-        error = L"lecture video impossible : " + HResultToString(state_->errorResult.load());
+        error = L"cannot play the video: " + HResultToString(state_->errorResult.load());
         break;
     }
     return true;
@@ -219,7 +219,7 @@ void VideoPlayer::Update() {
     }
     LONGLONG presentationTime = 0;
     if (engine_->OnVideoStreamTick(&presentationTime) != S_OK) {
-        return;  // pas de nouvelle trame
+        return;  // no new frame
     }
     DWORD width = 0;
     DWORD height = 0;
@@ -246,7 +246,7 @@ void VideoPlayer::Update() {
         }
         width_ = width;
         height_ = height;
-        log::Info(L"Video {} : {}x{}", file_.filename().wstring(), width_, height_);
+        log::Info(L"Video {}: {}x{}", file_.filename().wstring(), width_, height_);
     }
     const MFVideoNormalizedRect source{0.0f, 0.0f, 1.0f, 1.0f};
     const RECT destination{0, 0, static_cast<LONG>(width_), static_cast<LONG>(height_)};

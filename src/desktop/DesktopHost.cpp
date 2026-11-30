@@ -15,7 +15,7 @@
 namespace lwe {
 namespace {
 
-// Message non documente de Progman : cree la couche WorkerW utilisee pour les transitions de papier peint.
+// Undocumented Progman message: creates the WorkerW layer used for wallpaper transitions.
 constexpr UINT kSpawnWorkerMessage = 0x052C;
 constexpr int kLocateAttempts = 20;
 constexpr DWORD kLocateRetryDelayMs = 50;
@@ -40,14 +40,14 @@ BOOL CALLBACK FindLegacyWorker(HWND top, LPARAM param) {
     auto* search = reinterpret_cast<LegacySearch*>(param);
     if (FindWindowExW(top, nullptr, L"SHELLDLL_DefView", nullptr)) {
         search->iconHost = top;
-        // Le WorkerW du papier peint est le frere situe juste apres la fenetre qui porte les icones.
+        // The wallpaper WorkerW is the sibling right after the window that holds the icons.
         search->wallpaperWorker = FindWindowExW(nullptr, top, L"WorkerW", nullptr);
         return FALSE;
     }
     return TRUE;
 }
 
-// Diaporama ou Windows a la une : reappliquer l'image courante casserait ces modes.
+// Slideshow or Windows Spotlight: reapplying the current image would break those modes.
 bool WallpaperIsManagedByWindows(const std::wstring& currentPath) {
     const std::wstring lower = ToLower(currentPath);
     if (lower.find(L"irisservice") != std::wstring::npos || lower.find(L"spotlight") != std::wstring::npos) {
@@ -61,8 +61,8 @@ bool WallpaperIsManagedByWindows(const std::wstring& currentPath) {
     return SUCCEEDED(wallpaper->GetStatus(&state)) && (state & DSS_SLIDESHOW) != 0;
 }
 
-// En mode Legacy, le WorkerW conserve la derniere image dessinee par nos surfaces : on demande a
-// l'Explorateur de redessiner le papier peint en reappliquant celui qui est deja configure.
+// In Legacy mode, the WorkerW keeps the last image drawn by our surfaces: ask
+// Explorer to repaint the wallpaper by reapplying the one already configured.
 void ReapplySystemWallpaper() {
     wchar_t current[MAX_PATH * 2] = {};
     if (!SystemParametersInfoW(SPI_GETDESKWALLPAPER, static_cast<UINT>(std::size(current)), current, 0)) {
@@ -82,13 +82,13 @@ bool DesktopHost::Attach() {
 
     progman_ = FindWindowW(L"Progman", nullptr);
     if (!progman_) {
-        log::Error(L"Progman introuvable : l'Explorateur Windows est-il demarre ?");
+        log::Error(L"Progman not found: is Windows Explorer running?");
         return false;
     }
 
     for (int attempt = 0; attempt < kLocateAttempts; ++attempt) {
         DWORD_PTR result = 0;
-        // Variante 24H2 (0xD, 1) puis variante historique (0, 0) : les deux sont idempotentes.
+        // 24H2 variant (0xD, 1) then the historical variant (0, 0): both are idempotent.
         SendMessageTimeoutW(progman_, kSpawnWorkerMessage, 0xD, 0x1, SMTO_NORMAL, 1000, &result);
         SendMessageTimeoutW(progman_, kSpawnWorkerMessage, 0, 0, SMTO_NORMAL, 1000, &result);
         if (Locate(false)) {
@@ -97,15 +97,15 @@ bool DesktopHost::Attach() {
         Sleep(kLocateRetryDelayMs);
     }
     if (!parent_ && !Locate(true)) {
-        log::Error(L"Couche WorkerW du bureau introuvable");
+        log::Error(L"Desktop WorkerW layer not found");
         return false;
     }
 
     g_legacyLayout = layout_ == DesktopLayout::Legacy;
     g_legacyWorker = layout_ == DesktopLayout::Legacy ? workerw_ : nullptr;
 
-    log::Info(L"Bureau accroche : mode {} (Progman={:#x}, DefView={:#x}, WorkerW={:#x})",
-              layout_ == DesktopLayout::Raised ? L"24H2+ (WorkerW enfant de Progman)" : L"classique (WorkerW separe)",
+    log::Info(L"Desktop attached: {} mode (Progman={:#x}, DefView={:#x}, WorkerW={:#x})",
+              layout_ == DesktopLayout::Raised ? L"24H2+ (WorkerW child of Progman)" : L"classic (separate WorkerW)",
               HwndValue(progman_), HwndValue(defView_), HwndValue(workerw_));
     return true;
 }
@@ -113,8 +113,8 @@ bool DesktopHost::Attach() {
 bool DesktopHost::Locate(bool allowProgmanFallback) {
     defView_ = FindWindowExW(progman_, nullptr, L"SHELLDLL_DefView", nullptr);
     if (defView_) {
-        // Icones toujours dans Progman : soit disposition 24H2 (WorkerW enfant de Progman), soit
-        // ancienne disposition dont le WorkerW n'est pas encore cree (on reessaie).
+        // Icons still in Progman: either the 24H2 layout (WorkerW child of Progman), or
+        // the old layout whose WorkerW is not created yet (retry).
         HWND worker = FindWindowExW(progman_, nullptr, L"WorkerW", nullptr);
         if (worker || allowProgmanFallback) {
             layout_ = DesktopLayout::Raised;
@@ -154,8 +154,8 @@ HWND DesktopHost::CreateSurfaceWindow(const RECT& screenRect, const wchar_t* cla
     const RECT rect = ToParentCoordinates(screenRect);
     const bool raised = layout_ == DesktopLayout::Raised;
 
-    // 24H2 : Progman est compose par DirectComposition ; ses enfants doivent etre "layered"
-    // (opacite 255) pour etre pris en compte par le compositeur.
+    // 24H2: Progman is composed through DirectComposition; its children must be "layered"
+    // (opacity 255) to be taken into account by the compositor.
     DWORD exStyle = WS_EX_NOACTIVATE;
     if (raised) {
         exStyle |= WS_EX_LAYERED;
@@ -165,14 +165,14 @@ HWND DesktopHost::CreateSurfaceWindow(const RECT& screenRect, const wchar_t* cla
                                   WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, rect.left, rect.top,
                                   rect.right - rect.left, rect.bottom - rect.top, parent_, nullptr, instance, nullptr);
     if (!window) {
-        log::Error(L"CreateWindowEx (surface) a echoue : erreur {}", GetLastError());
+        log::Error(L"CreateWindowEx (surface) failed: error {}", GetLastError());
         return nullptr;
     }
     if (raised) {
         SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
-        // Juste sous les icones...
+        // Right below the icons...
         SetWindowPos(window, defView_, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        // ...et au-dessus du WorkerW qui peint le papier peint statique.
+        // ...and above the WorkerW that paints the static wallpaper.
         if (workerw_) {
             SetWindowPos(workerw_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
@@ -189,12 +189,12 @@ void DesktopHost::RestoreDesktop() const {
     } else if (progman_ && IsWindow(progman_)) {
         RedrawWindow(progman_, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
     }
-    log::Info(L"Bureau Windows restaure");
+    log::Info(L"Windows desktop restored");
 }
 
 void DesktopHost::EmergencyRestore() noexcept {
     if (!g_legacyLayout) {
-        // 24H2+ : nos fenetres meurent avec le processus et Progman se recompose seul.
+        // 24H2+: our windows die with the process and Progman recomposes by itself.
         return;
     }
     if (HWND worker = g_legacyWorker; worker && IsWindow(worker)) {

@@ -10,26 +10,26 @@
 namespace lwe {
 
 struct LibraryItem {
-    std::string id;  // == WallpaperSettingsKey(Ref().source) : cle des reglages dans config.json
+    std::string id; // == WallpaperSettingsKey(Ref().source): key of the settings in config.json
     std::wstring title;
     std::wstring description;
     std::wstring author;
     WallpaperType type = WallpaperType::Shader;
-    std::filesystem::path source;        // chemin absolu du fichier a afficher
-    std::filesystem::path previewImage;  // image d'apercu optionnelle (project.json "preview")
-    bool supported = false;              // backend disponible dans cette build
-    bool userImported = false;           // situe dans %APPDATA%\WallEnginePaper\library
+    std::filesystem::path source; // absolute path of the file to display
+    std::filesystem::path previewImage; // optional preview image (project.json "preview")
+    bool supported = false; // backend available in this build
+    bool userImported = false; // located in %APPDATA%\WallEnginePaper\library
 
     WallpaperRef Ref() const;
 };
 
-// Catalogue local des fonds d'ecran. Sources analysees :
-//   - <exe>\assets\<famille>          (fonds livres avec l'application : shaders, web...)
-//   - %APPDATA%\WallEnginePaper\library (fonds importes)
-//   - les dossiers ajoutes par l'utilisateur (config.libraryFolders)
-// Dans chaque dossier : les fichiers reconnus (.hlsl, .mp4/.webm/.mkv..., .html, images) et les
-// sous-dossiers contenant un project.json { "title", "type", "file", "preview", "description", "author" }
-// ou un index.html.
+// Local wallpaper catalog. Scanned sources:
+//   - <exe>\assets\<family>          (wallpapers shipped with the application: shaders, web...)
+//   - %APPDATA%\WallEnginePaper\library (imported wallpapers)
+//   - the folders added by the user (config.libraryFolders)
+// In each folder: the recognized files (.hlsl, .mp4/.webm/.mkv..., .html, images) and the
+// subfolders containing a project.json { "title", "type", "file", "preview", "description", "author" }
+// or an index.html.
 class Library {
 public:
     void Scan(const std::vector<std::filesystem::path>& extraFolders);
@@ -38,7 +38,7 @@ public:
     const LibraryItem* FindBySource(const std::filesystem::path& source) const;
     const LibraryItem* FindById(std::string_view id) const;
 
-    // Copie un fichier (ou le dossier d'un project.json) dans la bibliotheque utilisateur.
+    // Copies a file (or the folder of a project.json) into the user library.
     static bool Import(const std::filesystem::path& file, std::filesystem::path& importedSource, std::wstring& error);
 
 private:

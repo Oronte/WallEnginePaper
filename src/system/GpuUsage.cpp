@@ -39,7 +39,7 @@ bool GpuUsage::Start() {
         query_ = nullptr;
         return false;
     }
-    // Instances "pid_<pid>_luid_..._engtype_3D" : uniquement les moteurs utilises par ce processus.
+    // "pid_<pid>_luid_..._engtype_3D" instances: only the engines used by this process.
     const DWORD pid = GetCurrentProcessId();
     const std::wstring render = std::format(L"\\GPU Engine(pid_{}_*engtype_3D)\\Utilization Percentage", pid);
     const std::wstring decode = std::format(L"\\GPU Engine(pid_{}_*engtype_VideoDecode)\\Utilization Percentage", pid);

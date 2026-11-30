@@ -17,9 +17,9 @@ namespace lwe {
 class IAppServices;
 class ControlPanelViews;
 
-// Fenetre de configuration WallEnginePaper : fenetre Win32 classique (barre de titre sombre), swap chain
-// flip dediee sur le device partage, et Dear ImGui pour le contenu.
-// Creee a l'ouverture et detruite a la fermeture : aucune memoire ni GPU consommes tant qu'elle est fermee.
+// WallEnginePaper configuration window: a classic Win32 window (dark title bar), a dedicated flip
+// swap chain on the shared device, and Dear ImGui for the content.
+// Created when opened and destroyed when closed: no memory or GPU used while it is closed.
 class ControlPanel {
 public:
     ControlPanel(HINSTANCE instance, IAppServices& services);
@@ -33,11 +33,11 @@ public:
     bool CloseRequested() const noexcept { return closeRequested_; }
     HWND Window() const noexcept { return window_; }
 
-    // Construit et presente une image de l'interface. Retourne false si le GPU a ete perdu.
+    // Builds and presents one UI frame. Returns false when the GPU was lost.
     bool RenderFrame(float deltaSeconds);
 
-    // Outils (captures du README, tests) : onglet a afficher, shader a ouvrir dans l'editeur, capture PNG
-    // de la prochaine image de la fenetre.
+    // Tools (README captures, tests): tab to show, shader to open in the editor, PNG capture
+    // of the next frame of the window.
     void SelectTab(std::wstring_view tab);
     void EditShader(const std::filesystem::path& file);
     void RequestCapture(std::filesystem::path file) { capturePath_ = std::move(file); }

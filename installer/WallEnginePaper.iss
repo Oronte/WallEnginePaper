@@ -1,5 +1,5 @@
-; Installateur WallEnginePaper (Inno Setup 6) : installation par utilisateur, sans droits administrateur.
-; Compile par tools/package.ps1 -Installer :  ISCC /DAppVersion=x.y.z /DSourceDir=<dossier portable> WallEnginePaper.iss
+; WallEnginePaper installer (Inno Setup 6): per-user install, no administrator rights.
+; Built by tools/package.ps1 -Installer:  ISCC /DAppVersion=x.y.z /DSourceDir=<portable folder> WallEnginePaper.iss
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -51,7 +51,7 @@ Name: "{autoprograms}\WallEnginePaper"; Filename: "{app}\WallEnginePaper.exe"
 Name: "{autodesktop}\WallEnginePaper"; Filename: "{app}\WallEnginePaper.exe"; Tasks: desktopicon
 
 [Registry]
-; Meme valeur que celle ecrite par l'application (Parametres > Demarrage) : supprimee a la desinstallation.
+; Same value as the one written by the application (Settings > Startup): removed on uninstall.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "WallEnginePaper"; \
   ValueData: """{app}\WallEnginePaper.exe"" --minimized"; Tasks: autostart; Flags: uninsdeletevalue
 
@@ -59,15 +59,15 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 Filename: "{app}\WallEnginePaper.exe"; Description: "{cm:LaunchNow}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-; Ferme l'instance en cours (le bureau retrouve son fond d'origine) avant de supprimer les fichiers.
+; Closes the running instance (the desktop gets its original wallpaper back) before deleting the files.
 Filename: "{app}\WallEnginePaper.exe"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitWallEnginePaper"
 
 [Code]
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
 
-// Lancement au demarrage decoche : l'application l'active par defaut a son premier lancement, sauf si
-// une configuration dit le contraire. On en ecrit une minimale (seulement si aucune n'existe encore).
+// "Start with Windows" unchecked: the application enables it by default on first launch, unless a
+// configuration says otherwise. A minimal one is written (only if none exists yet).
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ConfigDir: String;
@@ -84,7 +84,7 @@ begin
   end;
 end;
 
-// Desinstallation propre : cle Run (meme ecrite par l'application) et association des paquets .wep.
+// Clean uninstall: Run key (even when written by the application) and .wep package association.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   ProgId: String;

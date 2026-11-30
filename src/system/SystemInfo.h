@@ -7,19 +7,19 @@
 
 namespace lwe::systeminfo {
 
-// Theme des applications Windows (Parametres > Personnalisation > Couleurs) : true = clair.
+// Windows apps theme (Settings > Personalization > Colors): true = light.
 bool AppsUseLightTheme();
 
-// "Afficher les animations dans Windows" (Accessibilite > Effets visuels) : false = animations coupees.
+// "Show animations in Windows" (Accessibility > Visual effects): false = animations off.
 bool ClientAreaAnimationsEnabled();
 
-// Couleur d'accentuation Windows (RGBA dans [0, 1]).
+// Windows accent color (RGBA in [0, 1]).
 std::array<float, 4> AccentColor();
 
-// Chemin complet de l'executable de la fenetre au premier plan ("" si inconnu ou inaccessible).
+// Full path of the executable of the foreground window ("" when unknown or inaccessible).
 std::wstring ForegroundExecutable();
 
-// Message WM_SETTINGCHANGE signalant un changement de theme clair/sombre ou de couleur d'accentuation.
+// WM_SETTINGCHANGE message reporting a light/dark theme or accent color change.
 bool IsThemeChangeMessage(LPARAM lParam);
 
 }  // namespace lwe::systeminfo

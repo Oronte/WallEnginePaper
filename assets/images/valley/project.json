@@ -1,0 +1,7 @@
+{
+  "title": "Valley in relief",
+  "type": "image",
+  "file": "valley.png",
+  "description": "Landscape in successive planes with its depth map (valley_depth.png): 2.5D parallax, each plane follows the mouse according to its distance.",
+  "author": "WallEnginePaper"
+}

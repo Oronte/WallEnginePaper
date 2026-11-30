@@ -1,4 +1,4 @@
-// Tests de la detection de beat et du tempo sur des signaux synthetiques (clics, kicks, bruit, silence).
+// Beat and tempo detection tests on synthetic signals (clicks, kicks, noise, silence).
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -18,7 +18,7 @@ using lwe::test::Check;
 constexpr uint32_t kRate = 48000;
 constexpr float kTwoPi = 2.0f * std::numbers::pi_v<float>;
 
-// Clic court (bruit decroissant de ~5 ms) a chaque temps.
+// Short click (~5 ms decaying noise) on every beat.
 std::vector<float> ClickTrack(float bpm, float seconds) {
     std::vector<float> out(static_cast<size_t>(seconds * kRate), 0.0f);
     std::mt19937 rng(7);
@@ -33,8 +33,8 @@ std::vector<float> ClickTrack(float bpm, float seconds) {
     return out;
 }
 
-// Kick (sinus glissant 150 -> 50 Hz) a chaque temps + charleston (bruit passe-haut) sur les contretemps
-// + nappe continue.
+// Kick (sine sweeping 150 -> 50 Hz) on every beat + hi-hat (high-passed noise) on the off-beats
+// + a sustained pad.
 std::vector<float> DrumLoop(float bpm, float seconds) {
     std::vector<float> out(static_cast<size_t>(seconds * kRate), 0.0f);
     std::mt19937 rng(11);
@@ -48,7 +48,7 @@ std::vector<float> DrumLoop(float bpm, float seconds) {
             phase += kTwoPi * (50.0f + 100.0f * std::exp(-t * 30.0f)) / kRate;
             out[start + k] += 0.6f * std::sin(phase) * std::exp(-t * 12.0f);
         }
-        // Charleston : bruit blanc derive trois fois (passe-haut ~18 dB/octave), energie surtout au-dessus de 5 kHz.
+        // Hi-hat: white noise differentiated three times (~18 dB/octave high-pass), energy mostly above 5 kHz.
         const size_t hat = static_cast<size_t>((t0 + period / 2) * kRate);
         float d1 = 0.0f, d2 = 0.0f, d3 = 0.0f;
         for (size_t k = 0; k < kRate / 25 && hat + k < out.size(); ++k) {
@@ -63,12 +63,12 @@ std::vector<float> DrumLoop(float bpm, float seconds) {
         }
     }
     for (size_t i = 0; i < out.size(); ++i) {
-        out[i] += 0.05f * std::sin(kTwoPi * 440.0f * static_cast<float>(i) / kRate);  // nappe tenue
+        out[i] += 0.05f * std::sin(kTwoPi * 440.0f * static_cast<float>(i) / kRate);  // sustained pad
     }
     return out;
 }
 
-// Bruit rose (filtre de Paul Kellet), ~-20 dBFS RMS.
+// Pink noise (Paul Kellet filter), ~-20 dBFS RMS.
 std::vector<float> PinkNoise(float seconds) {
     std::vector<float> out(static_cast<size_t>(seconds * kRate));
     std::mt19937 rng(3);
@@ -94,7 +94,7 @@ struct Result {
     float maxBeat = 0.0f;
 };
 
-// Envoie le signal par paquets de 10 ms (comme la capture WASAPI) et renvoie l'etat final.
+// Feeds the signal in 10 ms packets (like WASAPI capture) and returns the final state.
 Result Run(lwe::SpectrumAnalyzer& analyzer, const std::vector<float>& signal) {
     Result result;
     const uint32_t before = analyzer.Spectrum().beatCount;
@@ -116,7 +116,7 @@ void RunBeatDetectorTests() {
     char* trace = nullptr;
     size_t traceLength = 0;
     if (_dupenv_s(&trace, &traceLength, "LWE_BEAT_TRACE") == 0 && trace) {
-        // Diagnostic : LWE_BEAT_TRACE=1 affiche la nouveaute, le seuil et les beats d'une boucle de batterie.
+        // Diagnostics: LWE_BEAT_TRACE=1 prints the novelty, threshold and beats of a drum loop.
         lwe::SpectrumAnalyzer analyzer(kRate);
         const auto signal = std::string(trace) == "pink" ? PinkNoise(4.0f) : DrumLoop(120.0f, 4.0f);
         for (size_t i = 0; i < signal.size(); i += lwe::SpectrumAnalyzer::kHop) {
@@ -133,7 +133,7 @@ void RunBeatDetectorTests() {
         const float seconds = 12.0f;
         const Result r = Run(analyzer, ClickTrack(bpm, seconds));
         const float expectedBeats = (seconds - 0.25f) * bpm / 60.0f;
-        std::snprintf(label, sizeof(label), "clics a %.0f BPM : tempo %.1f, %u beats (attendu ~%.0f)", bpm, r.bpm,
+        std::snprintf(label, sizeof(label), "clicks at %.0f BPM: tempo %.1f, %u beats (expected ~%.0f)", bpm, r.bpm,
                       r.beats, expectedBeats);
         Check(std::fabs(r.bpm - bpm) <= 2.0f && std::fabs(static_cast<float>(r.beats) - expectedBeats) <= 2.0f, label);
     }
@@ -143,19 +143,19 @@ void RunBeatDetectorTests() {
         const float seconds = 12.0f;
         const Result r = Run(analyzer, DrumLoop(bpm, seconds));
         const float expectedBeats = (seconds - 0.1f) * bpm / 60.0f;
-        std::snprintf(label, sizeof(label), "kick + charleston a %.0f BPM : tempo %.1f, %u beats (attendu ~%.0f)", bpm,
+        std::snprintf(label, sizeof(label), "kick + hi-hat at %.0f BPM: tempo %.1f, %u beats (expected ~%.0f)", bpm,
                       r.bpm, r.beats, expectedBeats);
-        // Le charleston (contretemps) ne doit pas etre compte comme un beat.
+        // The hi-hat (off-beats) must not be counted as a beat.
         Check(std::fabs(r.bpm - bpm) <= 2.0f && std::fabs(static_cast<float>(r.beats) - expectedBeats) <= 3.0f, label);
     }
 
     {
-        // L'intensite vaut ~1 au beat et retombe avant le suivant.
+        // Intensity is ~1 on the beat and falls before the next one.
         lwe::SpectrumAnalyzer analyzer(kRate);
         const auto signal = ClickTrack(120.0f, 8.0f);
         Run(analyzer, signal);
-        // Avance jusqu'a juste apres un beat, puis a mi-chemin du suivant.
-        const auto more = ClickTrack(120.0f, 0.3f);  // un clic a 0,25 s
+        // Moves just past a beat, then halfway to the next one.
+        const auto more = ClickTrack(120.0f, 0.3f);  // one click at 0.25 s
         float atBeat = 0.0f;
         float later = 1.0f;
         constexpr size_t kChunk = kRate / 100;
@@ -165,25 +165,25 @@ void RunBeatDetectorTests() {
                 atBeat = std::max(atBeat, analyzer.Spectrum().beat);
             }
         }
-        const auto gap = std::vector<float>(kRate / 4, 0.0f);  // 250 ms de silence (mi-periode)
+        const auto gap = std::vector<float>(kRate / 4, 0.0f);  // 250 ms of silence (half a period)
         analyzer.Push(gap.data(), gap.size());
         later = analyzer.Spectrum().beat;
-        std::snprintf(label, sizeof(label), "intensite : %.2f au beat, %.2f une demi-periode plus tard", atBeat, later);
+        std::snprintf(label, sizeof(label), "intensity: %.2f on the beat, %.2f half a period later", atBeat, later);
         Check(atBeat > 0.8f && later < 0.25f, label);
     }
 
     {
         lwe::SpectrumAnalyzer analyzer(kRate);
         const Result r = Run(analyzer, std::vector<float>(kRate * 6, 0.0f));
-        Check(r.beats == 0 && r.bpm == 0.0f && r.maxBeat == 0.0f, "silence : aucun beat, tempo inconnu");
+        Check(r.beats == 0 && r.bpm == 0.0f && r.maxBeat == 0.0f, "silence: no beat, unknown tempo");
     }
 
     {
-        // Bruit rose stationnaire et son tenu : quasiment aucun beat.
+        // Steady pink noise and a sustained tone: almost no beat.
         const std::vector<float> pink = PinkNoise(10.0f);
         lwe::SpectrumAnalyzer noise(kRate);
         const Result r = Run(noise, pink);
-        std::snprintf(label, sizeof(label), "bruit rose stationnaire : %u beats en 10 s", r.beats);
+        std::snprintf(label, sizeof(label), "steady pink noise: %u beats in 10 s", r.beats);
         Check(r.beats <= 4, label);
 
         std::vector<float> tone(kRate * 6);
@@ -192,25 +192,25 @@ void RunBeatDetectorTests() {
         }
         lwe::SpectrumAnalyzer steady(kRate);
         const Result t = Run(steady, tone);
-        std::snprintf(label, sizeof(label), "son tenu : %u beat(s) (attaque initiale au plus)", t.beats);
+        std::snprintf(label, sizeof(label), "sustained tone: %u beat(s) (initial attack at most)", t.beats);
         Check(t.beats <= 1, label);
     }
 
     {
-        // Apres l'arret de la musique, le tempo est oublie et l'intensite retombe.
+        // Once the music stops, the tempo is forgotten and the intensity falls.
         lwe::SpectrumAnalyzer analyzer(kRate);
         Run(analyzer, ClickTrack(120.0f, 8.0f));
         const float bpmBefore = analyzer.Spectrum().bpm;
         for (int i = 0; i < 700; ++i) {
-            analyzer.Decay(0.88f, 0.01f);  // 7 s sans aucun paquet
+            analyzer.Decay(0.88f, 0.01f);  // 7 s without any packet
         }
-        std::snprintf(label, sizeof(label), "arret : tempo %.1f -> %.1f, intensite %.2f", bpmBefore,
+        std::snprintf(label, sizeof(label), "stop: tempo %.1f -> %.1f, intensity %.2f", bpmBefore,
                       analyzer.Spectrum().bpm, analyzer.Spectrum().beat);
         Check(bpmBefore > 0.0f && analyzer.Spectrum().bpm == 0.0f && analyzer.Spectrum().beat < 0.01f, label);
     }
 
     {
-        // Sensibilite : plus basse = pas plus de beats ; un kick tres faible n'est vu qu'en haute sensibilite.
+        // Sensitivity: lower = no more beats; a very quiet kick is only seen at high sensitivity.
         auto quiet = DrumLoop(120.0f, 10.0f);
         for (auto& s : quiet) {
             s *= 0.02f;
@@ -223,7 +223,7 @@ void RunBeatDetectorTests() {
         high.SetBeatSensitivity(2.0f);
         const Result l = Run(low, quiet);
         const Result h = Run(high, quiet);
-        std::snprintf(label, sizeof(label), "sensibilite : %u beats a 0,25 <= %u beats a 2", l.beats, h.beats);
+        std::snprintf(label, sizeof(label), "sensitivity: %u beats at 0.25 <= %u beats at 2", l.beats, h.beats);
         Check(l.beats <= h.beats && h.beats >= 15, label);
     }
 }

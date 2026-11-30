@@ -11,8 +11,8 @@
 
 namespace lwe {
 
-// Peripherique D3D11 unique, partage par toutes les surfaces et tous les backends.
-// Cree avec le support video (D3D11VA) pour que Media Foundation decode directement en VRAM.
+// Single D3D11 device, shared by every surface and every backend.
+// Created with video support (D3D11VA) so that Media Foundation decodes straight into VRAM.
 class RenderDevice {
 public:
     bool Create(std::wstring& error);
@@ -25,11 +25,11 @@ public:
     ID3D11VertexShader* FullscreenVertexShader() const noexcept { return fullscreenVs_.Get(); }
     const std::wstring& AdapterName() const noexcept { return adapterName_; }
 
-    // Rend au pilote la memoire temporaire (a appeler quand tout est en pause).
+    // Gives the driver its temporary memory back (call when everything is paused).
     void Trim() noexcept;
 
-    // Compile du HLSL a l'execution (d3dcompiler_47.dll, fourni avec Windows).
-    // `sourceName` sert aux messages d'erreur et a la resolution des #include relatifs.
+    // Compiles HLSL at run time (d3dcompiler_47.dll, shipped with Windows).
+    // `sourceName` is used for error messages and to resolve relative #includes.
     static Microsoft::WRL::ComPtr<ID3DBlob> CompileShader(std::string_view source, const std::string& sourceName,
                                                           const char* entryPoint, const char* target,
                                                           std::string& diagnostics);

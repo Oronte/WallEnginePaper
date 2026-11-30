@@ -14,7 +14,7 @@ void InputForwarder::Update() {
     const int primaryButton = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
     state_.primaryDown = (GetAsyncKeyState(primaryButton) & 0x8000) != 0;
 
-    // WindowFromPoint n'est interroge que pendant un clic : aucun cout quand la souris est relachee.
+    // WindowFromPoint is only queried during a click: no cost while the mouse button is up.
     state_.overDesktop = false;
     if (state_.primaryDown && state_.valid) {
         if (HWND hit = WindowFromPoint(cursor)) {

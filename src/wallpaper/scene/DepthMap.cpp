@@ -22,7 +22,7 @@ bool IsImageExtension(const std::filesystem::path& file) {
     return std::any_of(std::begin(kImageExtensions), std::end(kImageExtensions), [&](const wchar_t* e) { return ext == e; });
 }
 
-// Moyenne glissante (fenetre 2r+1, bords repetes) sur une ligne ou une colonne de `count` valeurs espacees de `step`.
+// Moving average (2r+1 window, repeated edges) over a row or column of `count` values spaced by `step`.
 void BoxPass(std::vector<float>& data, size_t start, size_t step, size_t count, int radius, std::vector<float>& line) {
     line.resize(count);
     for (size_t i = 0; i < count; ++i) {
@@ -41,7 +41,7 @@ void BoxPass(std::vector<float>& data, size_t start, size_t step, size_t count, 
     }
 }
 
-// Maximum glissant (fenetre 2r+1), meme parcours que BoxPass.
+// Moving maximum (2r+1 window), same walk as BoxPass.
 void MaxPass(std::vector<float>& data, size_t start, size_t step, size_t count, int radius, std::vector<float>& line) {
     line.resize(count);
     for (size_t i = 0; i < count; ++i) {
@@ -117,7 +117,7 @@ void PrepareDepth(std::vector<float>& depth, uint32_t width, uint32_t height, bo
     if (count == 0 || depth.size() != count) {
         return;
     }
-    // Centiles 1 % et 99 % : quelques pixels aberrants n'ecrasent pas toute la plage.
+    // 1st and 99th percentiles: a few outlier pixels do not crush the whole range.
     std::vector<float> sorted(depth);
     const size_t lowIndex = (count - 1) / 100;
     const size_t highIndex = (count - 1) - (count - 1) / 100;
@@ -141,7 +141,7 @@ void PrepareDepth(std::vector<float>& depth, uint32_t width, uint32_t height, bo
 
 float DepthCoverZoom(float shift, float focus) {
     const float reach = std::fabs(shift) * std::max(std::clamp(focus, 0.0f, 1.0f), 1.0f - std::clamp(focus, 0.0f, 1.0f));
-    // Une fois zoome, la marge visible de chaque cote vaut (1 - 1/zoom) / 2 de l'image : elle doit couvrir `reach`.
+    // Once zoomed, the visible margin on each side is (1 - 1/zoom) / 2 of the image: it must cover `reach`.
     return 1.0f / (1.0f - 2.0f * std::min(reach, 0.4f));
 }
 

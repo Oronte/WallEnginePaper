@@ -33,30 +33,30 @@
 namespace lwe {
 
 struct CommandLineOptions {
-    bool quit = false;                        // --quit : ferme l'instance en cours
-    bool minimized = false;                   // --minimized : demarre sans ouvrir l'interface (demarrage Windows)
+    bool quit = false;                        // --quit: closes the running instance
+    bool minimized = false;                   // --minimized: starts without opening the UI (Windows startup)
     double exitAfterSeconds = 0.0;            // --exit-after <s> : arret automatique (tests)
-    std::filesystem::path wallpaperOverride;  // --wallpaper <fichier> : force un fond (non sauvegarde)
-    bool audioDebug = false;                  // --audio-debug : statistiques audio chaque seconde dans le journal
-    bool noAutoPause = false;                 // --no-autopause : ignore plein ecran / batterie (mesures)
-    double nextEverySeconds = 0.0;            // --next-every <s> : fond suivant periodique (tests des transitions)
-    std::filesystem::path capturePath;        // --capture <png> : image du premier ecran apres --capture-delay s
+    std::filesystem::path wallpaperOverride;  // --wallpaper <file>: forces a wallpaper (not saved)
+    bool audioDebug = false;                  // --audio-debug: audio statistics in the log every second
+    bool noAutoPause = false;                 // --no-autopause: ignores fullscreen / battery (measurements)
+    double nextEverySeconds = 0.0;            // --next-every <s>: periodic next wallpaper (transition tests)
+    std::filesystem::path capturePath;        // --capture <png>: image of the first screen after --capture-delay s
     double captureDelaySeconds = 4.0;
-    uint32_t captureWidth = 960;              // --capture-width <px> (0 = taille de l'ecran)
+    uint32_t captureWidth = 960;              // --capture-width <px> (0 = screen size)
     bool captureDone = false;
-    bool gpuTiming = false;
-    bool forceHdr = false;                    // --force-hdr : sortie scRGB meme sur un ecran SDR (tests)
+    bool gpuTiming = false;                   // --gpu-timing: GPU usage of the process in the log (measurements)
+    bool forceHdr = false;                    // --force-hdr: scRGB output even on an SDR screen (tests)
     std::wstring uiTab;                       // --ui-tab <onglet> : onglet affiche a l'ouverture
-    std::filesystem::path editPath;           // --edit <fichier.hlsl> : ouvre l'editeur sur ce shader
-    std::filesystem::path captureUiPath;      // --capture-ui <png> : capture de la fenetre apres --capture-delay
+    std::filesystem::path editPath;           // --edit <file.hlsl>: opens the editor on this shader
+    std::filesystem::path captureUiPath;      // --capture-ui <png>: capture of the window after --capture-delay
     bool captureUiDone = false;
-    std::filesystem::path importPath;         // --import <fichier> : importe (double-clic sur un .wep)                   // --gpu-timing : temps GPU par image dans le journal (mesures)
+    std::filesystem::path importPath;         // --import <file>: imports (double-click on a .wep)
 };
 
 CommandLineOptions ParseCommandLine();
 
-// Orchestrateur : fenetre de controle cachee (messages systeme, tray), boucle de rendu cadencee,
-// cycle de vie des surfaces par ecran, regles de pause, playlist et interface de configuration.
+// Orchestrator: hidden control window (system messages, tray), paced render loop,
+// per-screen surface lifetime, pause rules, playlist and configuration UI.
 class Application final : public IAppServices {
 public:
     Application(HINSTANCE instance, CommandLineOptions options);
@@ -141,7 +141,7 @@ private:
     void ScheduleRebuild();
     void DestroySurfaces();
     void InstallWallpaper(MonitorContext& surface, const WallpaperDesc& desc, const TransitionRequest& transition = {});
-    // Reglage -> transition concrete (type aleatoire resolu, graine tiree) ; coupe nette si desactivee.
+    // Setting -> concrete transition (random type resolved, seed drawn); hard cut when disabled.
     TransitionRequest MakeTransition(const TransitionSettings& settings);
     const TransitionSettings& PlaylistTransition() const;
     WallpaperRef AssignedWallpaper(const MonitorInfo& monitor) const;
@@ -170,7 +170,7 @@ private:
     void RememberCurrent(const MonitorContext& surface);
     EffectSettings EffectsFor(const std::filesystem::path& source) const;
 
-    // Profils et accessibilite : reglages effectifs recalcules, seules les differences sont appliquees.
+    // Profiles and accessibility: effective settings recomputed, only the differences are applied.
     void RefreshEffectiveSettings(const std::string& profile);
     std::string DesiredProfile() const;
     void ProfileTick();
@@ -179,7 +179,7 @@ private:
     void OnHotkey(HotkeyAction action);
     void ToggleControlPanel();
     void ImportFromCommandLine();
-    // Donnees systeme des fonds web : collectees seulement si une page visible s'y abonne.
+    // System data for web wallpapers: collected only when a visible page subscribes to it.
     void SystemFeedsTick();
     void LockScreenTick();
     void StartLockScreenJob(const std::filesystem::path& image);
@@ -214,8 +214,8 @@ private:
     FrameLimiter uiLimiter_;
     TrayIcon tray_;
     AudioCapture audioCapture_;
-    AudioSpectrum audio_;  // spectre de l'image en cours (sensibilite globale appliquee)
-    // Declares apres device_/desktop_ : detruits avant eux.
+    AudioSpectrum audio_;  // spectrum of the current frame (global sensitivity applied)
+    // Declared after device_/desktop_: destroyed before them.
     std::vector<MonitorInfo> monitors_;
     std::vector<std::unique_ptr<MonitorContext>> surfaces_;
     std::unique_ptr<ControlPanel> panel_;
@@ -245,20 +245,20 @@ private:
     uint64_t fpsWindowFrames_ = 0;
     float measuredFps_ = 0.0f;
 
-    std::map<std::string, int> failureRetries_;  // par ecran : nouvel essai avant le shader de secours
+    std::map<std::string, int> failureRetries_;  // per screen: one retry before the fallback shader
     uint64_t playlistAnchorMs_ = 0;
     uint64_t lastForcedNextMs_ = 0;
-    // Repos : aucune surface n'a rien presente depuis un moment et la souris ne bouge pas (image fixe,
-    // video entre deux trames lentes...) -> la boucle ne se reveille plus que ~10 fois par seconde.
+    // Idle: no surface has presented anything for a while and the mouse is still (still image,
+    // video between two slow frames...) -> the loop only wakes up ~10 times per second.
     uint32_t idleFrames_ = 0;
     int64_t idleUntilQpc_ = 0;
     POINT lastCursor_{};
     bool lastPrimaryDown_ = false;
-    // Mesure en regime etabli : temps CPU et images au bout de 5 s (chargement exclu).
+    // Steady-state measurement: CPU time and frames after 5 s (loading excluded).
     double warmCpuMs_ = -1.0;
     uint64_t warmTickMs_ = 0;
     uint64_t warmFrames_ = 0;
-    // --gpu-timing : utilisation GPU de ce processus, moyennee sur le regime etabli.
+    // --gpu-timing: GPU usage of this process, averaged over the steady state.
     GpuUsage gpuUsage_;
     double gpuRenderSum_ = 0.0;
     double gpuDecodeSum_ = 0.0;
@@ -271,23 +271,23 @@ private:
     int pendingProfileTicks_ = 0;
     bool systemAnimations_ = true;
     bool lightTheme_ = true;
-    WallpaperRef scheduleTarget_;  // dernier fond impose par la planification
+    WallpaperRef scheduleTarget_;  // last wallpaper imposed by the schedule
     std::wstring scheduleStatus_;
     std::map<std::string, std::vector<WallpaperRef>> history_;
 
     MediaSession media_;
 
-    // Ecran de verrouillage : un envoi a Windows a la fois (thread MTA), le suivant attend.
+    // Lock screen: one send to Windows at a time (MTA thread), the next one waits.
     std::future<LockScreenResult> lockJob_;
     std::filesystem::path lockJobImage_;
     std::filesystem::path lockQueued_;
     LockScreenStatus lockStatus_;
-    std::filesystem::path lockFollowed_;  // mode Follow : fond deja envoye
-    uint64_t lockDueMs_ = 0;              // mode Follow : changement de fond vu, envoi a cette heure
-    std::filesystem::path lockCapture_;   // capture attendue (ecrite par le rendu)
+    std::filesystem::path lockFollowed_;  // Follow mode: wallpaper already sent
+    uint64_t lockDueMs_ = 0;              // Follow mode: wallpaper change seen, send at this time
+    std::filesystem::path lockCapture_;   // expected capture (written by the renderer)
     uintmax_t lockCaptureSize_ = 0;
     uint64_t lockCaptureDeadlineMs_ = 0;
-    bool lockCaptureFixed_ = false;       // capture pour le mode Image (devient l'image choisie)
+    bool lockCaptureFixed_ = false;       // capture for Image mode (becomes the chosen image)
     uint32_t lockCaptureCounter_ = 0;
     SystemStats stats_;
     MediaInfo mediaInfo_;
@@ -295,7 +295,7 @@ private:
     SystemStatsInfo statsInfo_;
     uint64_t statsSerial_ = 0;
     ThemeInfo theme_;
-    uint64_t themeSerial_ = 0;  // par ecran : fonds precedents (Fond precedent)
+    uint64_t themeSerial_ = 0;  // per screen: previous wallpapers (Previous wallpaper)
 };
 
 }  // namespace lwe

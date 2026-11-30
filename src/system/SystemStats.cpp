@@ -15,7 +15,7 @@ uint64_t ToUInt(const FILETIME& ft) {
     return (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
 }
 
-// Somme des instances d'un compteur generique (ex. tous les moteurs 3D de toutes les applications).
+// Sum of the instances of a generic counter (e.g. all 3D engines of all applications).
 bool SumCounter(PDH_HCOUNTER counter, double& sum) {
     DWORD bufferSize = 0;
     DWORD count = 0;
@@ -57,7 +57,7 @@ void SystemStats::Start(IDXGIAdapter* adapter) {
         }
     }
     if (PdhOpenQueryW(nullptr, 0, &query_) == ERROR_SUCCESS) {
-        // Compteurs en anglais : independants de la langue de Windows.
+        // English counter names: independent of the Windows language.
         if (PdhAddEnglishCounterW(query_, L"\\GPU Engine(*engtype_3D)\\Utilization Percentage", 0, &gpuCounter_) !=
             ERROR_SUCCESS) {
             gpuCounter_ = nullptr;
@@ -66,11 +66,11 @@ void SystemStats::Start(IDXGIAdapter* adapter) {
             ERROR_SUCCESS) {
             vramCounter_ = nullptr;
         }
-        PdhCollectQueryData(query_);  // premier echantillon (les taux ont besoin de deux mesures)
+        PdhCollectQueryData(query_); // first sample (rates need two measurements)
     } else {
         query_ = nullptr;
     }
-    log::Info(L"Statistiques systeme : demarrees (GPU {})", gpuCounter_ ? L"disponible" : L"indisponible");
+    log::Info(L"System statistics: started (GPU {})", gpuCounter_ ? L"disponible" : L"indisponible");
 }
 
 void SystemStats::Stop() {
@@ -79,11 +79,11 @@ void SystemStats::Stop() {
     }
     running_ = false;
     if (query_) {
-        PdhCloseQuery(query_);  // libere aussi les compteurs
+        PdhCloseQuery(query_); // also releases the counters
     }
     query_ = nullptr;
     gpuCounter_ = vramCounter_ = nullptr;
-    log::Info(L"Statistiques systeme : arretees");
+    log::Info(L"System statistics: stopped");
 }
 
 void SystemStats::Sample(SystemStatsInfo& out) {
@@ -91,7 +91,7 @@ void SystemStats::Sample(SystemStatsInfo& out) {
     FILETIME idle{}, kernel{}, user{};
     if (GetSystemTimes(&idle, &kernel, &user)) {
         const uint64_t idleNow = ToUInt(idle);
-        const uint64_t totalNow = ToUInt(kernel) + ToUInt(user);  // le temps noyau inclut le temps d'inactivite
+        const uint64_t totalNow = ToUInt(kernel) + ToUInt(user); // kernel time includes idle time
         const uint64_t total = totalNow - lastTotal_;
         const uint64_t idleDelta = idleNow - lastIdle_;
         if (total > 0) {

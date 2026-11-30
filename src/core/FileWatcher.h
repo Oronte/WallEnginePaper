@@ -11,9 +11,9 @@
 
 namespace lwe {
 
-// Surveillance d'un dossier (non recursive) par ReadDirectoryChangesW en E/S asynchrone : Poll() ne bloque
-// jamais et renvoie les fichiers ecrits, crees ou renommes depuis l'appel precedent. Sert au rechargement a
-// chaud des shaders, y compris quand ils sont modifies dans un autre editeur (sauvegarde par renommage comprise).
+// Watches a folder (not recursive) with ReadDirectoryChangesW in asynchronous I/O: Poll() never blocks and
+// returns the files written, created or renamed since the previous call. Used for hot reloading shaders,
+// including when they are edited in another editor (save-by-rename included).
 class FileWatcher {
 public:
     FileWatcher() = default;
@@ -26,7 +26,7 @@ public:
     bool IsWatching() const noexcept { return directory_ != nullptr; }
     const std::filesystem::path& Directory() const noexcept { return path_; }
 
-    // Noms (relatifs au dossier) des fichiers modifies ; vide si rien de neuf.
+    // Names (relative to the folder) of the changed files; empty when nothing is new.
     std::vector<std::filesystem::path> Poll();
 
 private:
@@ -36,7 +36,7 @@ private:
     UniqueHandle directory_;
     UniqueHandle event_;
     OVERLAPPED overlapped_{};
-    std::unique_ptr<DWORD[]> buffer_;  // aligne sur DWORD (FILE_NOTIFY_INFORMATION)
+    std::unique_ptr<DWORD[]> buffer_;  // DWORD-aligned (FILE_NOTIFY_INFORMATION)
     bool pending_ = false;
 };
 

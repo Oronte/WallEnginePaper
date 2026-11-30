@@ -1,7 +1,7 @@
-# Phase 5 - regime etabli (2 ecrans, 60 FPS, 7 s apres 5 s de chauffe, --gpu-timing : compteurs GPU Engine du processus)
-aurora.hlsl | 58.6 FPS, CPU 5.10 % d'un coeur, GPU 3D 4.23 %
-logo.png (souris en mouvement) | 58.7 FPS, CPU 4.67 %, GPU 3D 2.33 %
-Cars.mp4 (2560x1080) | 58.4 FPS, CPU 9.80 %, GPU 3D 5.68 %, decodage video 26.86 %
-# avec effets
-aurora.hlsl + aberration 30 %, bloom 50 %, vignettage 50 %, grain 25 %, pluie 90 % | 58.7 FPS, CPU 5.13 %, GPU 3D 7.47 %
-logo.png + vignettage 60 % (statique : boucle au repos) | 9.7 FPS, CPU 3.78 %, GPU 3D 0.00 %
+# Phase 5 - steady state (2 screens, 60 FPS, 7 s after a 5 s warm-up, --gpu-timing: GPU Engine counters of the process)
+aurora.hlsl | 58.6 FPS, CPU 5.10 % of a core, GPU 3D 4.23 %
+logo.png (mouse moving) | 58.7 FPS, CPU 4.67 %, GPU 3D 2.33 %
+Cars.mp4 (2560x1080) | 58.4 FPS, CPU 9.80 %, GPU 3D 5.68 %, video decode 26.86 %
+# with effects
+aurora.hlsl + aberration 30 %, bloom 50 %, vignette 50 %, grain 25 %, rain 90 % | 58.7 FPS, CPU 5.13 %, GPU 3D 7.47 %
+logo.png + vignette 60 % (static: idle loop) | 9.7 FPS, CPU 3.78 %, GPU 3D 0.00 %

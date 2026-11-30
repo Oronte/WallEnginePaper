@@ -27,31 +27,31 @@ std::optional<std::filesystem::path> RunOpenDialog(HWND owner, DialogKind kind) 
     options |= FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST;
     if (pickFolder) {
         options |= FOS_PICKFOLDERS;
-        dialog->SetTitle(TrW(L"Ajouter un dossier de fonds d'écran").c_str());
+        dialog->SetTitle(TrW(L"Add a wallpaper folder").c_str());
     } else if (kind == DialogKind::Image) {
         options |= FOS_FILEMUSTEXIST;
-        dialog->SetTitle(TrW(L"Choisir une image pour l'écran de verrouillage").c_str());
+        dialog->SetTitle(TrW(L"Choose an image for the lock screen").c_str());
         const std::wstring name = TrW(L"Images");
         const COMDLG_FILTERSPEC images[] = {{name.c_str(), L"*.png;*.jpg;*.jpeg;*.bmp"}};
         dialog->SetFileTypes(1, images);
     } else if (kind == DialogKind::Executable) {
         options |= FOS_FILEMUSTEXIST;
-        dialog->SetTitle(TrW(L"Choisir une application").c_str());
+        dialog->SetTitle(TrW(L"Choose an application").c_str());
         const std::wstring name = TrW(L"Applications");
         const COMDLG_FILTERSPEC executables[] = {{name.c_str(), L"*.exe"}};
         dialog->SetFileTypes(1, executables);
     } else {
         options |= FOS_FILEMUSTEXIST;
-        dialog->SetTitle(TrW(L"Importer un fond d'écran").c_str());
-        // Libelles traduits (memoire valable pendant l'appel ; les motifs ne se traduisent pas).
+        dialog->SetTitle(TrW(L"Import a wallpaper").c_str());
+        // Translated labels (memory valid during the call; the patterns are not translated).
         static constexpr std::pair<const wchar_t*, const wchar_t*> kFilters[] = {
-            {L"Fonds d'écran", L"*.wep;*.hlsl;*.fx;*.mp4;*.webm;*.mkv;*.mov;*.html;*.htm;*.png;*.jpg;*.jpeg;*.gif;*.webp;project.json"},
-            {L"Paquets WallEnginePaper", L"*.wep"},
-            {L"Shaders HLSL", L"*.hlsl;*.fx"},
-            {L"Vidéos", L"*.mp4;*.webm;*.mkv;*.mov;*.avi;*.wmv"},
-            {L"Pages web", L"*.html;*.htm"},
+            {L"Wallpapers", L"*.wep;*.hlsl;*.fx;*.mp4;*.webm;*.mkv;*.mov;*.html;*.htm;*.png;*.jpg;*.jpeg;*.gif;*.webp;project.json"},
+            {L"WallEnginePaper packages", L"*.wep"},
+            {L"HLSL shaders", L"*.hlsl;*.fx"},
+            {L"Videos", L"*.mp4;*.webm;*.mkv;*.mov;*.avi;*.wmv"},
+            {L"Web pages", L"*.html;*.htm"},
             {L"Images", L"*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp"},
-            {L"Projet (project.json)", L"project.json"},
+            {L"Project (project.json)", L"project.json"},
         };
         std::vector<std::wstring> names;
         std::vector<COMDLG_FILTERSPEC> specs;
@@ -65,7 +65,7 @@ std::optional<std::filesystem::path> RunOpenDialog(HWND owner, DialogKind kind) 
     }
     dialog->SetOptions(options);
     if (FAILED(dialog->Show(owner))) {
-        return std::nullopt;  // annule par l'utilisateur
+        return std::nullopt;  // cancelled by the user
     }
     ComPtr<IShellItem> item;
     PWSTR path = nullptr;
@@ -100,12 +100,12 @@ std::optional<std::filesystem::path> PickPackageDestination(HWND owner, const st
     if (FAILED(CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
         return std::nullopt;
     }
-    const std::wstring name = TrW(L"Paquet WallEnginePaper");
+    const std::wstring name = TrW(L"WallEnginePaper package");
     const COMDLG_FILTERSPEC filters[] = {{name.c_str(), L"*.wep"}};
     dialog->SetFileTypes(1, filters);
     dialog->SetDefaultExtension(L"wep");
     dialog->SetFileName(defaultName.c_str());
-    dialog->SetTitle(TrW(L"Exporter le fond").c_str());
+    dialog->SetTitle(TrW(L"Export wallpaper").c_str());
     FILEOPENDIALOGOPTIONS options = 0;
     dialog->GetOptions(&options);
     dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT);

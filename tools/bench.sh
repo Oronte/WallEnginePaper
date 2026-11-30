@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Mesure du cout CPU de WallEnginePaper sur quelques fonds types (ligne "Session :" du journal).
-# Usage : tools/bench.sh [secondes] [fond...]   (depuis la racine du depot, instance quittee avant)
+# Measures the CPU cost of WallEnginePaper on a few typical wallpapers ("Steady state" line of the log).
+# Usage: tools/bench.sh [seconds] [wallpaper...]   (from the repository root, running instance closed first)
 set -u
 EXE="build/vs2026/Release/WallEnginePaper.exe"
 LOG="$APPDATA/WallEnginePaper/log.txt"
@@ -12,6 +12,6 @@ fi
 "$EXE" --quit >/dev/null 2>&1; sleep 2
 for t in "${TARGETS[@]}"; do
   "$EXE" --minimized --no-autopause --gpu-timing --exit-after "$SECS" --wallpaper "$t"
-  line=$(grep "Regime etabli" "$LOG" | tail -1 | sed "s/.*Regime etabli : //")
+  line=$(grep "Steady state" "$LOG" | tail -1 | sed "s/.*Steady state: //")
   echo "$(basename "$t") | $line"
 done

@@ -67,7 +67,7 @@ bool VideoBackend::Render(ID3D11RenderTargetView* target, const FrameContext& fr
 
 std::vector<ParamDescriptor> VideoBackend::Parameters() const {
     std::vector<ParamDescriptor> params = MediaAppearance::Descriptors(kDefaultParallax);
-    params.insert(params.begin(), ParamDescriptor{"speed", "Vitesse de lecture", ParamKind::Float, 1.0f, 0.25f, 2.0f});
+    params.insert(params.begin(), ParamDescriptor{"speed", "Playback speed", ParamKind::Float, 1.0f, 0.25f, 2.0f});
     return params;
 }
 

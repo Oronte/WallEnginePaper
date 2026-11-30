@@ -11,36 +11,36 @@
 
 namespace lwe {
 
-// Paquets de fonds ".wep" : une archive zip contenant les fichiers du fond, un project.json (titre, type,
-// fichier principal, apercu) et les reglages / effets du moment ("settings", "effects").
+// ".wep" wallpaper packages: a zip archive holding the wallpaper files, a project.json (title, type,
+// main file, preview) and the current settings / effects ("settings", "effects").
 //
-// Import defensif : chemins absolus, lecteurs, flux alternatifs (":"), ".." et noms de peripheriques refuses,
-// taille et nombre de fichiers limites, ratio de compression surveille (bombe zip), project.json valide, et
-// extraction d'abord dans un dossier temporaire de la bibliotheque, renomme seulement si tout a reussi.
+// Defensive import: absolute paths, drives, alternate streams (":"), ".." and device names rejected,
+// size and file count limited, compression ratio watched (zip bomb), project.json validated, and
+// extraction first into a temporary folder of the library, renamed only once everything succeeded.
 
 struct PackageLimits {
-    uint64_t maxTotalBytes = 2ull * 1024 * 1024 * 1024;  // 2 Gio decompresses au total
+    uint64_t maxTotalBytes = 2ull * 1024 * 1024 * 1024; // 2 GiB decompressed in total
     uint64_t maxFileBytes = 2ull * 1024 * 1024 * 1024;
     uint32_t maxFiles = 5000;
-    uint32_t maxRatio = 200;  // decompresse / compresse, au-dela de 10 Mio
+    uint32_t maxRatio = 200; // decompressed / compressed, beyond 10 MiB
 };
 
 struct ExportRequest {
-    std::filesystem::path entry;  // fichier principal du fond (shader, video, image, index.html)
+    std::filesystem::path entry; // main file of the wallpaper (shader, video, image, index.html)
     WallpaperType type = WallpaperType::Shader;
     std::wstring title;
     std::wstring description;
     std::wstring author;
-    std::string settingsJson;      // reglages actuels (SerializeParams), vide si aucun
-    std::string effectsJson;       // effets actuels (SerializeEffects), vide si aucun
-    std::filesystem::path previewPng;  // apercu genere (facultatif)
+    std::string settingsJson; // current settings (SerializeParams), empty if none
+    std::string effectsJson; // current effects (SerializeEffects), empty if none
+    std::filesystem::path previewPng;  // generated preview (optional)
 };
 
 bool ExportPackage(const ExportRequest& request, const std::filesystem::path& output, std::wstring& error);
 
 struct ImportedPackage {
-    std::filesystem::path folder;  // dossier installe dans la bibliotheque
-    std::filesystem::path entry;   // fichier principal
+    std::filesystem::path folder; // folder installed in the library
+    std::filesystem::path entry;   // main file
     WallpaperType type = WallpaperType::Shader;
     std::wstring title;
     std::string settingsJson;
@@ -52,7 +52,7 @@ bool ImportPackage(const std::filesystem::path& package, const std::filesystem::
 
 // --- Logique pure (testee) -----------------------------------------------------------------------
 
-// Nom d'entree d'archive sur (relatif, sans "..", sans ":", sans nom de peripherique...).
+// Safe archive entry name (relative, no "..", no ":", no device name...).
 bool IsSafeArchivePath(std::string_view name);
 
 struct PackageManifest {
@@ -64,11 +64,11 @@ struct PackageManifest {
     std::string effectsJson;
 };
 
-// project.json valide : objet, titre (<= 200 car.), type connu, "file" sur et present dans `entries`.
+// Valid project.json: object, title (<= 200 chars), known type, "file" safe and present in `entries`.
 std::optional<PackageManifest> ValidateManifest(std::string_view json, const std::vector<std::string>& entries,
                                                 std::string& error);
 
-// Nom de dossier sur pour Windows a partir d'un titre ("Mon fond : v2" -> "Mon fond - v2").
+// Safe Windows folder name from a title ("My wallpaper: v2" -> "My wallpaper - v2").
 std::wstring SafeFolderName(std::wstring_view title);
 
 }  // namespace lwe

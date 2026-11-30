@@ -5,15 +5,15 @@
 namespace lwe {
 
 struct GlobalPointerState {
-    POINT cursor{};            // pixels physiques, coordonnees de l'ecran virtuel
-    bool valid = false;        // faux sur le bureau securise (UAC, Ctrl+Alt+Suppr)
-    bool primaryDown = false;  // bouton principal (tient compte de l'inversion gauche/droite)
-    bool overDesktop = false;  // le clic vise le bureau, pas une autre application
+    POINT cursor{}; // physical pixels, virtual screen coordinates
+    bool valid = false; // false on the secure desktop (UAC, Ctrl+Alt+Del)
+    bool primaryDown = false; // primary button (takes swapped buttons into account)
+    bool overDesktop = false; // the click targets the desktop, not another application
 };
 
-// Les icones du bureau (SHELLDLL_DefView) recoivent tous les evenements souris : nos surfaces n'en
-// voient aucun. On echantillonne donc l'etat global du pointeur une fois par image, sans hook
-// ni capture, ce qui fonctionne meme quand le bureau n'a pas le focus.
+// The desktop icons (SHELLDLL_DefView) receive every mouse event: our surfaces see
+// none. So the global pointer state is sampled once per frame, without a hook
+// or capture, which works even when the desktop does not have the focus.
 class InputForwarder {
 public:
     void Update();

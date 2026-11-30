@@ -15,7 +15,7 @@ namespace lwe {
 
 class RenderDevice;
 
-// Etat d'une image pour les effets (temps, son, souris en pixels avec origine en haut a gauche).
+// Frame state for the effects (time, sound, mouse in pixels with a top-left origin).
 struct EffectFrame {
     float time = 0.0f;
     float bass = 0.0f;
@@ -27,17 +27,17 @@ struct EffectFrame {
     const CursorTrail* trail = nullptr;
 };
 
-// Chaine de post-effets d'une surface : le fond dessine dans une texture "scene", puis chaque effet actif est
-// applique dans l'ordre choisi (textures ping-pong ; flou et bloom en deux passes separables, bloom a
-// mi-resolution), et une passe finale ajoute ondulations, particules et trainee avant d'ecrire dans la swap
-// chain. Un effet a 0 ne coute aucune passe ; sans aucun effet, la surface n'utilise pas ce chemin du tout.
+// Post-effect chain of a surface: the wallpaper draws into a "scene" texture, then each active effect is
+// applied in the chosen order (ping-pong textures; blur and bloom in two separable passes, bloom at
+// half resolution), and a final pass adds ripples, particles and trail before writing into the swap
+// chain. An effect at 0 costs no pass; with no effect at all, the surface does not use this path.
 class EffectsRenderer {
 public:
     bool Prepare(RenderDevice& device, uint32_t width, uint32_t height, std::wstring& error);
-    void Release() noexcept;  // textures rendues (les shaders restent)
+    void Release() noexcept; // rendered textures (the shaders stay)
     bool IsPrepared() const noexcept { return scene_[0].rtv != nullptr; }
 
-    // Cible ou le fond (ou la transition) dessine l'image de base.
+    // Target where the wallpaper (or the transition) draws the base image.
     ID3D11RenderTargetView* SceneTarget() const noexcept { return scene_[0].rtv.Get(); }
 
     void Apply(ID3D11RenderTargetView* output, const EffectSettings& settings, const EffectFrame& frame);
@@ -52,8 +52,8 @@ private:
     RenderDevice* device_ = nullptr;
     uint32_t width_ = 0;
     uint32_t height_ = 0;
-    // scene_[0] : image de base (jamais ecrasee : le fond ne la redessine pas forcement a chaque image) ;
-    // scene_[1] et scene_[2] : ping-pong des passes, pleine resolution.
+    // scene_[0]: base image (never overwritten: the wallpaper does not necessarily redraw it every frame);
+    // scene_[1] and scene_[2]: ping-pong of the passes, full resolution.
     std::array<RenderTexture, 3> scene_;
     std::array<RenderTexture, 2> half_;   // bloom a mi-resolution
     std::array<Microsoft::WRL::ComPtr<ID3D11PixelShader>, kPassCount> shaders_;

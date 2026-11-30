@@ -1,10 +1,10 @@
-Phase 8 (i18n, HDR optionnel, CI/release) - RTX 3080, 2 ecrans 1080p SDR, 60 FPS, tools/bench.sh 15 (regime etabli apres 5 s)
-aurora.hlsl | 10.1 s, 59.1 FPS, CPU processus 66.7 ms/s (6.67 % d'un coeur), GPU 3D 8.91 %, decodage video 0.00 %
-synthwave.hlsl | 10.0 s, 59.2 FPS, CPU processus 35.8 ms/s (3.58 % d'un coeur), GPU 3D 2.49 %, decodage video 0.00 %
-Cars.mp4 (video 1080p) | 10.0 s, 59.0 FPS, CPU processus 110.8 ms/s (11.08 % d'un coeur), GPU 3D 1.98 %, decodage video 23.32 %
-widgets (web) | 10.1 s, 60.0 FPS, CPU processus 10.9 ms/s (1.09 % d'un coeur), GPU 3D 0.00 %, decodage video 0.00 %
-logo.png sans --gpu-timing, souris immobile | 7.0 s, 10.0 FPS, CPU processus 4.4 ms/s (0.44 % d'un coeur)
-logo.png avec --gpu-timing, souris immobile | 7.0 s, 9.8 FPS, CPU processus 42.2 ms/s (4.22 % d'un coeur), GPU 3D 0.00 %
-Notes : --gpu-timing (requetes PDH) ajoute ~3-4 % d'un coeur a toutes les lignes qui l'utilisent ; une souris en
-mouvement pendant la mesure reveille la boucle (parallaxe) : logo.png 27-59 FPS selon les essais.
-Sortie HDR desactivee (defaut) : chemin de rendu identique a la phase 7 (aucune texture ni passe en plus).
+Phase 8 (i18n, optional HDR, CI/release) - RTX 3080, 2 screens 1080p SDR, 60 FPS, tools/bench.sh 15 (steady state after 5 s)
+aurora.hlsl | 10.1 s, 59.1 FPS, process CPU 66.7 ms/s (6.67 % of a core), GPU 3D 8.91 %, video decode 0.00 %
+synthwave.hlsl | 10.0 s, 59.2 FPS, process CPU 35.8 ms/s (3.58 % of a core), GPU 3D 2.49 %, video decode 0.00 %
+Cars.mp4 (video 1080p) | 10.0 s, 59.0 FPS, process CPU 110.8 ms/s (11.08 % of a core), GPU 3D 1.98 %, video decode 23.32 %
+widgets (web) | 10.1 s, 60.0 FPS, process CPU 10.9 ms/s (1.09 % of a core), GPU 3D 0.00 %, video decode 0.00 %
+logo.png without --gpu-timing, mouse still | 7.0 s, 10.0 FPS, process CPU 4.4 ms/s (0.44 % of a core)
+logo.png with --gpu-timing, mouse still | 7.0 s, 9.8 FPS, process CPU 42.2 ms/s (4.22 % of a core), GPU 3D 0.00 %
+Notes: --gpu-timing (PDH queries) adds ~3-4 % of a core to every line using it; a mouse moving during the
+measurement wakes the loop up (parallax): logo.png 27-59 FPS depending on the run.
+HDR output off (default): same render path as phase 7 (no extra texture nor pass).

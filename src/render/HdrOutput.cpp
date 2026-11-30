@@ -44,7 +44,7 @@ struct HdrConstants {
     float padding[3];
 };
 
-// Niveau de blanc SDR (QueryDisplayConfig + DISPLAYCONFIG_SDR_WHITE_LEVEL), en nits ; 80 si inconnu.
+// SDR white level (QueryDisplayConfig + DISPLAYCONFIG_SDR_WHITE_LEVEL), in nits; 80 when unknown.
 float SdrWhiteNits(const std::wstring& gdiName) {
     UINT32 pathCount = 0;
     UINT32 modeCount = 0;
@@ -91,7 +91,7 @@ ComPtr<ID3DBlob> ConversionBytecode(std::string& diagnostics) {
 DisplayColorInfo QueryDisplayColor(IDXGIFactory2* factory, const MonitorInfo& monitor) {
     DisplayColorInfo info;
     if (!factory || !monitor.handle) {
-        return info;  // ecran virtuel du mode etendu : traite en SDR
+        return info; // virtual screen of span mode: treated as SDR
     }
     ComPtr<IDXGIFactory1> factory1;
     if (FAILED(factory->QueryInterface(IID_PPV_ARGS(&factory1)))) {
@@ -124,7 +124,7 @@ bool HdrConverter::Initialize(RenderDevice& device, std::wstring& error) {
     std::string diagnostics;
     const ComPtr<ID3DBlob> code = ConversionBytecode(diagnostics);
     if (!code) {
-        error = L"shader de conversion HDR : " + Utf8ToWide(diagnostics);
+        error = L"HDR conversion shader: " + Utf8ToWide(diagnostics);
         return false;
     }
     HRESULT hr = device.Device()->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr, &shader_);
@@ -137,7 +137,7 @@ bool HdrConverter::Initialize(RenderDevice& device, std::wstring& error) {
         hr = device.Device()->CreateBuffer(&desc, nullptr, &constants_);
     }
     if (FAILED(hr)) {
-        error = L"ressources HDR : " + HResultToString(hr);
+        error = L"HDR resources: " + HResultToString(hr);
         return false;
     }
     return true;

@@ -1,12 +1,12 @@
-// @title Voyage stellaire
-// @description Champ d'étoiles en profondeur sur une nébuleuse, chaque couche avec sa propre parallaxe.
+// @title Star voyage
+// @description Deep star field over a nebula, each layer with its own parallax.
 // @author WallEnginePaper
-// Champ d'etoiles en profondeur : quatre couches qui defilent vers l'observateur, chacune avec
-// une parallaxe proportionnelle a sa proximite, sur une nebuleuse lente.
+// Deep star field: four layers scrolling toward the viewer, each with a parallax
+// proportional to its closeness, over a slow nebula.
 //
-// @param float density 1.0  0.3 2.0        "Densité"
-// @param float warp    0.12 0.0 1.0        "Vitesse"
-// @param color nebula  0.35 0.15 0.60      "Couleur de la nébuleuse"
+// @param float density 1.0  0.3 2.0        "Density"
+// @param float warp    0.12 0.0 1.0        "Speed"
+// @param color nebula  0.35 0.15 0.60      "Nebula color"
 
 float hash21(float2 p)
 {

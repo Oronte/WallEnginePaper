@@ -8,29 +8,29 @@
 
 namespace lwe {
 
-// Reglages reellement appliques : reglages de base, ecrases par le profil actif, puis par le mode
-// d'animations reduites (accessibilite). Logique pure, testee.
+// Settings actually applied: base settings, overridden by the active profile, then by the
+// reduced motion mode (accessibility). Pure logic, tested.
 struct EffectiveSettings {
     uint32_t fpsLimit = 60;
     float renderScale = 1.0f;
     PauseRules pause;
     float volume = 0.5f;
     bool muted = false;
-    bool reducedMotion = false;  // pas de parallaxe ni de transition, cadence plafonnee
-    std::string profile;         // nom du profil applique ("" = aucun)
+    bool reducedMotion = false;  // no parallax nor transition, capped frame rate
+    std::string profile;         // name of the applied profile ("" = none)
 };
 
 inline constexpr uint32_t kReducedMotionFps = 15;
 
-// Profil a appliquer : regle de l'executable au premier plan (si la bascule automatique est active), sinon
-// profil "batterie" quand le PC est sur batterie, sinon le profil choisi a la main. "" = aucun profil.
+// Profile to apply: the rule of the foreground executable (when automatic switching is on), otherwise
+// the "battery" profile when the PC runs on battery, otherwise the profile picked by hand. "" = no profile.
 std::string ResolveProfileName(const ProfileSettings& settings, std::wstring_view foregroundExecutable, bool onBattery);
 
 const Profile* FindProfile(const ProfileSettings& settings, std::string_view name) noexcept;
 
 EffectiveSettings ComputeEffectiveSettings(const AppConfig& config, const Profile* profile, bool reducedMotion);
 
-// "C:\\Jeux\\Game.EXE" -> "game.exe" ; une regle "game" (sans extension) correspond aussi.
+// "C:\\Games\\Game.EXE" -> "game.exe"; a "game" rule (without extension) matches too.
 bool ExecutableMatches(std::string_view rule, std::wstring_view executablePath);
 
 }  // namespace lwe

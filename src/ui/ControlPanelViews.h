@@ -20,8 +20,8 @@ namespace lwe {
 
 struct LibraryItem;
 
-// Contenu de la fenetre de configuration (mode immediat Dear ImGui) : en-tete, Bibliotheque, Ecrans,
-// Playlist, Parametres. Possede les miniatures et l'apercu en direct (rendus hors ecran sur le device partage).
+// Content of the configuration window (Dear ImGui immediate mode): sidebar, Library, Screens, Lock screen,
+// Playlist, Automation, Editor, Settings. Owns the thumbnails and the live preview (rendered offscreen on the shared device).
 class ControlPanelViews {
 public:
     ControlPanelViews(IAppServices& services, HWND owner);
@@ -31,12 +31,12 @@ public:
 
     void SetStyle(const ui::Fonts& fonts, float scale);
     void Draw(float deltaSeconds);
-    // Touche enfoncee dans la fenetre : true si elle a ete consommee par la saisie d'un raccourci.
+    // Key pressed in the window: true when it was consumed by hotkey capture.
     bool OnKeyDown(unsigned int virtualKey);
-    // Ligne de commande (--ui-tab, --edit).
+    // Command line (--ui-tab, --edit).
     void SelectTab(std::wstring_view tab);
     void EditShader(const std::filesystem::path& file);
-    // Fichiers deposes sur la fenetre (fonds, dossiers, paquets .wep).
+    // Files dropped on the window (wallpapers, folders, .wep packages).
     void ImportFiles(const std::vector<std::filesystem::path>& files);
 
 private:
@@ -45,8 +45,8 @@ private:
     enum class Filter { All, Shader, Video, Web, Scene };
 
     struct Thumbnail {
-        RenderTexture rendered;  // shaders : une image rendue a t = 4 s
-        LoadedTexture image;     // images et apercus de project.json
+        RenderTexture rendered;  // shaders: one image rendered at t = 4 s
+        LoadedTexture image;     // images and project.json previews
         bool attempted = false;
     };
 
@@ -54,7 +54,7 @@ private:
     void DrawTopBar();
     void DrawDonateButton(const ImVec2& size);
     void DrawLockScreen();
-    void Celebrate(ImVec2 at);  // confettis + son (fond applique)
+    void Celebrate(ImVec2 at);  // confetti + sound (wallpaper applied)
     const LoadedTexture& CachedImage(const std::filesystem::path& file, uint32_t maxDimension);
     void DrawLibrary(float deltaSeconds);
     void DrawLibraryToolbar();
@@ -105,21 +105,21 @@ private:
 
     Tab tab_ = Tab::Library;
     Tab shownTab_ = Tab::Library;
-    double tabChangedAt_ = -10.0;   // horloge de l'interface au dernier changement d'onglet (transition)
+    double tabChangedAt_ = -10.0;   // UI clock at the last tab change (transition)
     int settingsPage_ = 0;
-    std::string lastAppliedId_;     // carte qui vient d'etre appliquee (flash)
+    std::string lastAppliedId_;     // card that was just applied (flash)
     Filter filter_ = Filter::All;
     char search_[128] = {};
     std::string selectedId_;
-    std::string targetMonitor_;    // "" = tous les ecrans
-    std::string selectedMonitor_;  // onglet Ecrans
+    std::string targetMonitor_;    // "" = all screens
+    std::string selectedMonitor_;  // Screens tab
     float renderScaleEdit_ = -1.0f;
 
     LoadedTexture logo_;
     std::map<std::string, Thumbnail> thumbnails_;
     std::vector<std::string> pendingThumbnails_;
-    // Miniatures remplacees pendant l'image en cours : liberees au debut de l'image suivante, une fois
-    // que les listes de dessin ImGui qui pouvaient les referencer ont ete soumises.
+    // Thumbnails replaced during the current frame: released at the start of the next one, once
+    // the ImGui draw lists that could reference them were submitted.
     std::vector<Thumbnail> retiredThumbnails_;
 
     std::string previewId_;
@@ -129,27 +129,27 @@ private:
     double previewTime_ = 0.0;
     uint64_t previewFrame_ = 0;
     MouseState previewMouse_;
-    // Effets dans l'apercu (memes reglages que le fond, cliquer dans l'apercu declenche les ondulations).
+    // Effects in the preview (same settings as the wallpaper, clicking the preview triggers the ripples).
     EffectsRenderer previewEffects_;
     RippleSet previewRipples_;
     CursorTrail previewTrail_;
     float previewEffectsTime_ = 0.0f;
-    AudioSpectrum silence_;       // miniatures : instantane sans son
-    AudioSpectrum previewAudio_;  // apercu en direct : spectre courant
+    AudioSpectrum silence_;       // thumbnails: snapshot without sound
+    AudioSpectrum previewAudio_;  // live preview: current spectrum
 
-    std::unique_ptr<ShaderEditor> editor_;  // cree a la premiere ouverture de l'onglet
-    int capturingHotkey_ = -1;  // action en cours de saisie (-1 : aucune)
+    std::unique_ptr<ShaderEditor> editor_;  // created when the tab is first opened
+    int capturingHotkey_ = -1;  // action being captured (-1: none)
     char ruleExecutable_[260] = {};
 
     std::string toast_;
     float toastTime_ = 0.0f;
     ToastKind toastKind_ = ToastKind::Info;
 
-    // Images affichees par l'interface (ecran de verrouillage) : remplacees sans liberer en cours d'image.
+    // Images displayed by the UI (lock screen): replaced without being released mid-frame.
     std::map<std::wstring, LoadedTexture> imageCache_;
     std::vector<LoadedTexture> retiredImages_;
 
-    // Instantane par image (evite de reinterroger l'application pour chaque carte).
+    // Snapshot per frame (avoids querying the application again for every card).
     std::vector<SurfaceStatusInfo> surfaces_;
     std::vector<MonitorEntry> monitors_;
 };
