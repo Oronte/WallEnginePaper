@@ -7,6 +7,7 @@
 #include <cwchar>
 #include <iterator>
 
+#include "core/Win32Util.h"
 #include "desktop/DesktopHost.h"
 
 namespace lwe {
@@ -26,25 +27,6 @@ bool Contains(const RECT& outer, const RECT& inner) noexcept {
 bool Intersects(const RECT& a, const RECT& b) noexcept {
     RECT out{};
     return IntersectRect(&out, &a, &b) != FALSE;
-}
-
-// Shell elements that sometimes cover the whole screen without being applications.
-bool IsShellChrome(HWND window) {
-    wchar_t name[64] = {};
-    GetClassNameW(window, name, static_cast<int>(std::size(name)));
-    static constexpr const wchar_t* kIgnored[] = {
-        L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"Progman", L"WorkerW",
-        L"XamlExplorerHostIslandWindow",  // Alt+Tab / task view (Windows 11)
-        L"Windows.UI.Core.CoreWindow",    // Start menu, search, notification center
-        L"ForegroundStaging", L"MultitaskingViewFrame",
-    };
-    return std::any_of(std::begin(kIgnored), std::end(kIgnored),
-                       [&](const wchar_t* ignored) { return std::wcscmp(name, ignored) == 0; });
-}
-
-bool IsCloaked(HWND window) {
-    DWORD cloaked = 0;
-    return SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0;
 }
 
 RECT VisibleBounds(HWND window) {

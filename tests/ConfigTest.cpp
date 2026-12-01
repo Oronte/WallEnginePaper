@@ -56,6 +56,23 @@ void RunConfigTests() {
     }
 
     {
+        lwe::AppConfig config;
+        config.taskbar.enabled = true;
+        config.taskbar.states[2] = {true, lwe::TaskbarAccent::Blur, {0.5f, 0.25f, 1.0f, 0.75f}};
+        config.taskbar.states[3] = {true, lwe::TaskbarAccent::Opaque, {1.0f, 0.0f, 0.0f, 1.0f}};
+        lwe::AppConfig loaded;
+        std::string error;
+        const bool ok = lwe::DeserializeConfig(lwe::SerializeConfig(config), loaded, error);
+        Check(ok && loaded.taskbar == config.taskbar, "JSON round trip: taskbar appearances");
+        lwe::AppConfig odd;
+        lwe::DeserializeConfig(
+            R"({"taskbar": {"desktop": {"enabled": false, "accent": "???", "color": [2, -1, 0.5, 9]}}})", odd, error);
+        Check(!odd.taskbar.enabled && odd.taskbar.states[0].enabled && odd.taskbar.states[0].accent == lwe::TaskbarAccent::Clear &&
+                  odd.taskbar.states[0].color == lwe::Color{1.0f, 0.0f, 0.5f, 1.0f},
+              "taskbar: off by default, desktop always on, unknown accent ignored, color clamped");
+    }
+
+    {
         // 2.1: bundled wallpapers renamed in English; references and per-wallpaper keys follow.
         const char* old = R"({"version": 2, "defaultWallpaper": {"type": "shader", "source": "assets/shaders/ondes_de_choc.hlsl"},
                               "wallpaperSettings": {"assets/shaders/encre.hlsl": {"flow": 2.0}},

@@ -241,6 +241,7 @@ void ControlPanelViews::Draw(float deltaSeconds) {
     case Tab::Library: DrawLibrary(deltaSeconds); break;
     case Tab::Screens: DrawScreens(); break;
     case Tab::LockScreen: DrawLockScreen(); break;
+    case Tab::Taskbar: DrawTaskbar(); break;
     case Tab::Playlist: DrawPlaylist(); break;
     case Tab::Automation: DrawAutomation(); break;
     case Tab::Editor: DrawEditor(deltaSeconds); break;
@@ -309,6 +310,7 @@ void ControlPanelViews::DrawSidebar(float width) {
         {static_cast<int>(Tab::Editor), icon::kCode, "Editor", nullptr},
         {static_cast<int>(Tab::Screens), icon::kMonitor, "Screens", "Display"},
         {static_cast<int>(Tab::LockScreen), icon::kLock, "Lock screen", nullptr},
+        {static_cast<int>(Tab::Taskbar), icon::kSpan, "Taskbar", nullptr},
         {static_cast<int>(Tab::Automation), icon::kTimer, "Automation", "Options"},
         {static_cast<int>(Tab::Settings), icon::kSettings, "Settings", nullptr},
     };
@@ -450,6 +452,7 @@ void ControlPanelViews::DrawTopBar() {
         {Tab::Library, "Library", "Hover a wallpaper and click play to apply it; a single click selects it for tweaking."},
         {Tab::Screens, "Screens", "One wallpaper per screen, or a single one spanning all of them."},
         {Tab::LockScreen, "Lock screen", "The image Windows shows while the session is locked."},
+        {Tab::Taskbar, "Taskbar", "Transparent, blurred or colored taskbar, depending on what is on screen."},
         {Tab::Playlist, "Playlist", "Change wallpaper automatically, at regular intervals."},
         {Tab::Automation, "Automation", "Change wallpaper by time, sun or theme; performance profiles."},
         {Tab::Editor, "Shader editor", "Write a wallpaper in HLSL; the preview updates as you type."},
@@ -1077,7 +1080,7 @@ void ControlPanelViews::DrawEditor(float deltaSeconds) {
 void ControlPanelViews::SelectTab(std::wstring_view tab) {
     // English names, plus the French ones accepted by version 2.0.
     static constexpr std::pair<std::wstring_view, Tab> kNames[] = {
-        {L"library", Tab::Library},           {L"screens", Tab::Screens},       {L"lockscreen", Tab::LockScreen},
+        {L"library", Tab::Library},           {L"screens", Tab::Screens},       {L"lockscreen", Tab::LockScreen}, {L"taskbar", Tab::Taskbar},
         {L"playlist", Tab::Playlist},         {L"automation", Tab::Automation}, {L"editor", Tab::Editor},
         {L"settings", Tab::Settings},         {L"bibliotheque", Tab::Library},  {L"ecrans", Tab::Screens},
         {L"verrouillage", Tab::LockScreen},   {L"automatisation", Tab::Automation}, {L"editeur", Tab::Editor},
@@ -2514,6 +2517,100 @@ void ControlPanelViews::DrawLockScreen() {
     DimText(Tr("Choosing an image replaces Windows Spotlight and the slideshow. The first time, the Windows "
         "image is copied so it can be restored. No administrator rights are needed."));
     ImGui::EndChild();
+}
+
+// --------------------------------------------------------------------------------------------- //
+//  Taskbar
+// --------------------------------------------------------------------------------------------- //
+
+void ControlPanelViews::DrawTaskbar() {
+    const float s = scale_;
+    TaskbarSettings& taskbar = services_.Config().Data().taskbar;
+    const TaskbarSettings before = taskbar;
+    const float contentWidth = std::min(900.0f * s, ImGui::GetContentRegionAvail().x);
+
+    ImGui::BeginChild("##taskbar_page", ImVec2(contentWidth, 0));
+    DimText(Tr("Like TranslucentTB: the Windows taskbar becomes transparent, blurred, acrylic or colored, with a "
+        "different look depending on what is on screen. On Windows 11, a small WallEnginePaper module is loaded "
+        "into Explorer to hide the Windows background, as TranslucentTB does. No administrator rights are needed; "
+        "turned off, the Windows look comes back."));
+    ImGui::Dummy(ImVec2(0, 6 * s));
+    if (juice::Switch(Tr("Customize the taskbar"), &taskbar.enabled)) {
+        juice::Play(juice::Sound::Toggle);
+    }
+    ImGui::Dummy(ImVec2(0, 8 * s));
+
+    struct StateText {
+        const char* title;
+        const char* hint;
+    };
+    static constexpr StateText kStates[kTaskbarStateCount] = {
+        {"Desktop", "Look by default, when nothing below applies."},
+        {"Visible window", "An application window is open on that screen."},
+        {"Maximized window", "A maximized window fills that screen."},
+        {"Start menu open", "While Start is open (on every screen)."},
+    };
+    static constexpr const char* kAccents[kTaskbarAccentCount] = {"Normal (Windows)", "Opaque", "Transparent", "Blur", "Acrylic"};
+    const char* accentItems[kTaskbarAccentCount];
+    for (size_t i = 0; i < kTaskbarAccentCount; ++i) {
+        accentItems[i] = Tr(kAccents[i]);
+    }
+
+    ImGui::BeginDisabled(!taskbar.enabled);
+    for (size_t i = 0; i < kTaskbarStateCount; ++i) {
+        TaskbarAppearance& look = taskbar.states[i];
+        ImGui::PushID(static_cast<int>(i));
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, color::kPanel);
+        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 14 * s);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(20 * s, 14 * s));
+        ImGui::BeginChild("##state", ImVec2(contentWidth - 16 * s, 0),
+                          ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar);
+        ImGui::PushFont(fonts_.heading);
+        ImGui::TextUnformatted(Tr(kStates[i].title));
+        ImGui::PopFont();
+        DimText(Tr(kStates[i].hint));
+        ImGui::Spacing();
+        if (i > 0) {
+            juice::Switch(Tr("Own look in this situation"), &look.enabled);
+        }
+        ImGui::BeginDisabled(!look.enabled);
+        int accent = static_cast<int>(look.accent);
+        ImGui::SetNextItemWidth(220 * s);
+        if (ImGui::Combo(Tr("Effect"), &accent, accentItems, static_cast<int>(kTaskbarAccentCount))) {
+            look.accent = static_cast<TaskbarAccent>(accent);
+        }
+        if (look.accent != TaskbarAccent::Normal) {
+            ImGui::SameLine(0, 24 * s);
+            // Alpha has its own slider below (clearer than the picker's alpha bar).
+            ImGui::SetNextItemWidth(220 * s);
+            ImGui::ColorEdit4(Tr("Tint"), look.color.data(),
+                              ImGuiColorEditFlags_NoAlpha | ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_PickerHueWheel);
+            if (look.accent != TaskbarAccent::Opaque) {
+                float opacity = look.color[3] * 100.0f;
+                ImGui::SetNextItemWidth(340 * s);
+                if (juice::SliderFloat(Tr("Tint opacity"), &opacity, 0.0f, 100.0f, "%.0f %%")) {
+                    look.color[3] = std::clamp(opacity / 100.0f, 0.0f, 1.0f);
+                }
+            }
+        }
+        ImGui::EndDisabled();
+        ImGui::EndChild();
+        ImGui::PopStyleVar(2);
+        ImGui::PopStyleColor();
+        ImGui::PopID();
+        ImGui::Dummy(ImVec2(0, 6 * s));
+    }
+    if (juice::Button(WithIcon(icon::kReset, Tr("Reset the taskbar looks")).c_str())) {
+        taskbar.states = TaskbarSettings{}.states;
+        Toast(Tr("Taskbar looks reset"), ToastKind::Success);
+    }
+    ImGui::EndDisabled();
+    ImGui::Dummy(ImVec2(0, 10 * s));
+    DimText(Tr("Transparent and Blur use the tint's opacity; Acrylic adds the Windows frosted-glass texture."));
+    ImGui::EndChild();
+    if (!(taskbar == before)) {
+        services_.Config().MarkDirty();  // applied by the application within 150 ms
+    }
 }
 
 void ControlPanelViews::DrawSettings() {

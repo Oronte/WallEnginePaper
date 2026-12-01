@@ -38,6 +38,7 @@ Screenshots taken by the application itself (`--capture`, `--capture-ui`).
 | Creation | built-in shader editor (highlighting, errors on the line, live preview), hot reload, commented template |
 | Sharing | `.wep` packages: export, safe import, drag and drop, double-click |
 | Lock screen | a chosen image, or a capture of the desktop wallpaper on every change; original image can be restored |
+| Taskbar | TranslucentTB-style look: opaque, transparent, blur or acrylic with a tint, per situation (desktop, visible or maximized window, Start open) and per screen |
 | Interface | sidebar, live preview, one-click apply, precise sliders (numeric field + arrow keys), animations, confetti and small sounds (can be turned off) |
 | Comfort | English / French, HDR (16-bit scRGB, optional), reduced motion, notification area |
 | Frugality | pause in fullscreen / maximized / on battery / locked session, idle loop for still wallpapers, 0% CPU while paused |
@@ -91,7 +92,7 @@ The built executable: `build\vs2026\Release\WallEnginePaper.exe` (keep the `asse
 
 ## Interface
 
-A sidebar on the left (Library, Playlist, Editor · Screens, Lock screen · Automation, Settings), the page title with
+A sidebar on the left (Library, Playlist, Editor · Screens, Lock screen, Taskbar · Automation, Settings), the page title with
 a help sentence and the quick controls (mute, next wallpaper, pause) at the top, the **Donate** button and the
 render state at the bottom of the sidebar.
 
@@ -336,7 +337,7 @@ to a GitHub Release (notes: `docs/release-notes.md`). Run by hand (*Run workflow
 publishing (artifacts only). Locally, without the installer:
 
 ```powershell
-powershell -File tools/package.ps1 -BuildDir build/vs2026/Release -Version 2.1.0   # dist/
+powershell -File tools/package.ps1 -BuildDir build/vs2026/Release -Version 2.2.0   # dist/
 ```
 
 The CI is the only place where the network is used besides downloading the dependencies; the application never

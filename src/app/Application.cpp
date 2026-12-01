@@ -40,6 +40,9 @@ constexpr UINT kMsgImport = WM_APP + 3;
 constexpr UINT_PTR kTimerMaintenance = 1;
 constexpr UINT_PTR kTimerRebuild = 2;
 constexpr UINT_PTR kTimerWatchdog = 3;
+constexpr UINT_PTR kTimerTaskbar = 4;
+// Explorer resets the taskbar look on many events: re-applied often (an EnumWindows pass, ~0.1 ms).
+constexpr UINT kTaskbarIntervalMs = 150;
 constexpr UINT kMaintenanceIntervalMs = 1000;
 constexpr UINT kWatchdogIntervalMs = 500;
 constexpr UINT kRebuildDebounceMs = 600;
@@ -261,6 +264,7 @@ bool Application::Initialize() {
     sessionNotificationsRegistered_ = WTSRegisterSessionNotification(controlWindow_, NOTIFY_FOR_THIS_SESSION) != FALSE;
     SetTimer(controlWindow_, kTimerMaintenance, kMaintenanceIntervalMs, nullptr);
     SetTimer(controlWindow_, kTimerWatchdog, kWatchdogIntervalMs, nullptr);
+    SetTimer(controlWindow_, kTimerTaskbar, kTaskbarIntervalMs, nullptr);
     hotkeys_.Apply(controlWindow_, config_.Data().hotkeys);
 
     std::wstring error;
@@ -381,6 +385,7 @@ void Application::Shutdown() {
         KillTimer(controlWindow_, kTimerMaintenance);
         KillTimer(controlWindow_, kTimerRebuild);
         KillTimer(controlWindow_, kTimerWatchdog);
+        KillTimer(controlWindow_, kTimerTaskbar);
         hotkeys_.UnregisterAll();
         if (sessionNotificationsRegistered_) {
             WTSUnRegisterSessionNotification(controlWindow_);
@@ -399,6 +404,7 @@ void Application::Shutdown() {
         desktop_.RestoreDesktop();
     }
     tray_.Remove();
+    taskbar_.Restore();
     config_.FlushIfDirty(true);
     device_.Release();
     if (mediaFoundationStarted_) {
@@ -1974,6 +1980,8 @@ LRESULT Application::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM
             MaintenanceTick();
         } else if (wParam == kTimerWatchdog) {
             WatchdogTick();
+        } else if (wParam == kTimerTaskbar) {
+            taskbar_.Update(config_.Data().taskbar);
         } else if (wParam == kTimerRebuild) {
             RebuildSurfaces();
         }

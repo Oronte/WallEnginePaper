@@ -1,6 +1,11 @@
 #include "core/Win32Util.h"
 
+#include <dwmapi.h>
+
+#include <algorithm>
+#include <cwchar>
 #include <format>
+#include <iterator>
 
 namespace lwe {
 
@@ -27,6 +32,25 @@ std::wstring HResultToString(HRESULT hr) {
         return std::format(L"0x{:08X}", static_cast<unsigned>(hr));
     }
     return std::format(L"0x{:08X}: {}", static_cast<unsigned>(hr), text);
+}
+
+// Shell elements that sometimes cover the whole screen without being applications.
+bool IsShellChrome(HWND window) {
+    wchar_t name[64] = {};
+    GetClassNameW(window, name, static_cast<int>(std::size(name)));
+    static constexpr const wchar_t* kIgnored[] = {
+        L"Shell_TrayWnd", L"Shell_SecondaryTrayWnd", L"Progman", L"WorkerW",
+        L"XamlExplorerHostIslandWindow",  // Alt+Tab / task view (Windows 11)
+        L"Windows.UI.Core.CoreWindow",    // Start menu, search, notification center
+        L"ForegroundStaging", L"MultitaskingViewFrame",
+    };
+    return std::any_of(std::begin(kIgnored), std::end(kIgnored),
+                       [&](const wchar_t* ignored) { return std::wcscmp(name, ignored) == 0; });
+}
+
+bool IsCloaked(HWND window) {
+    DWORD cloaked = 0;
+    return SUCCEEDED(DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked != 0;
 }
 
 }  // namespace lwe

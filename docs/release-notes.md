@@ -1,14 +1,10 @@
-## WallEnginePaper 2.1
+## WallEnginePaper 2.2
 
 Animated wallpaper engine for Windows 10/11, 100% local: no network request, no account, no telemetry.
 
 ### What's new
-- **Lock screen**: an image of your choice, or a capture of the desktop wallpaper refreshed on every change; the original Windows image can be restored.
-- **New interface**: sidebar, title and help sentence on every page, one-click apply (play button on hover), settings sorted by category.
-- **Precise sliders**: a numeric field next to every slider, arrow keys once a slider has the focus (Shift: fine step, Ctrl: large step).
-- **Feel**: spring animations, cards lifting on hover, confetti when applying, animated switches and notifications, small synthesized sounds. Animations, particles and sounds can each be turned off, and stop in reduced motion mode.
-- **Donate** button in the sidebar and in *About* (opens PayPal in the browser, only on click).
-- **English first**: the repository, source code and documentation are now in English; the interface stays available in English and French (Windows display language by default). Bundled wallpapers got English file names; existing settings are migrated automatically.
+- **Taskbar** page, TranslucentTB style: the Windows taskbar becomes opaque, transparent, blurred or acrylic, with a tint and its opacity. One look per situation (desktop, visible window, maximized window, Start menu open), chosen for each screen. Turned off or when the application closes, the Windows look comes back.
+- On Windows 11, the taskbar draws its background in XAML: a small module (`WallEnginePaperTaskbar.dll`) is loaded into Explorer to draw the chosen look there, the same technique as TranslucentTB. No administrator rights; some antivirus software may flag this kind of loading. On Windows 10, the classic composition effect is used.
 
 ### Files
 - `WallEnginePaper-x.y.z-setup.exe`: per-user installer (no administrator rights), optional start with Windows, clean uninstall.

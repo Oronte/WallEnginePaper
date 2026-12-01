@@ -494,6 +494,19 @@ const char* ToString(OverlayType overlay) noexcept {
     return index < kOverlayCount ? kOverlayNames[index] : "none";
 }
 
+constexpr const char* kTaskbarAccentNames[kTaskbarAccentCount] = {"normal", "opaque", "clear", "blur", "acrylic"};
+constexpr const char* kTaskbarStateNames[kTaskbarStateCount] = {"desktop", "visibleWindow", "maximizedWindow", "startOpen"};
+
+const char* ToString(TaskbarAccent accent) noexcept {
+    const auto index = static_cast<size_t>(accent);
+    return index < kTaskbarAccentCount ? kTaskbarAccentNames[index] : "normal";
+}
+
+const char* ToString(TaskbarState state) noexcept {
+    const auto index = static_cast<size_t>(state);
+    return index < kTaskbarStateCount ? kTaskbarStateNames[index] : "desktop";
+}
+
 bool EffectSettings::Active() const noexcept {
     return std::any_of(strength.begin(), strength.end(), [](float s) { return s > 0.0f; }) ||
            overlay != OverlayType::None || ripples || trail;
@@ -704,6 +717,15 @@ void AppConfig::Sanitize() {
     if (!std::isfinite(schedule.longitude)) {
         schedule.longitude = 0.0;
     }
+    for (auto& state : taskbar.states) {
+        for (float& channel : state.color) {
+            channel = std::clamp(finiteOr(channel, 0.0f), 0.0f, 1.0f);
+        }
+        if (static_cast<size_t>(state.accent) >= kTaskbarAccentCount) {
+            state.accent = TaskbarAccent::Normal;
+        }
+    }
+    taskbar.states[0].enabled = true;  // the desktop look is the fallback
     schedule.latitude = std::clamp(schedule.latitude, -90.0, 90.0);
     schedule.longitude = std::clamp(schedule.longitude, -180.0, 180.0);
     schedule.sunriseOffsetMinutes = std::clamp(schedule.sunriseOffsetMinutes, -240, 240);
@@ -833,6 +855,14 @@ std::string SerializeConfig(const AppConfig& config) {
         root["lockScreen"] = json{{"mode", kModes[static_cast<int>(config.lockScreen.mode)]},
                                   {"image", PathToJson(config.lockScreen.image)},
                                   {"originalBackup", PathToJson(config.lockScreen.originalBackup)}};
+        json taskbar{{"enabled", config.taskbar.enabled}};
+        for (size_t i = 0; i < kTaskbarStateCount; ++i) {
+            const TaskbarAppearance& state = config.taskbar.states[i];
+            taskbar[kTaskbarStateNames[i]] = json{{"enabled", state.enabled},
+                                                  {"accent", ToString(state.accent)},
+                                                  {"color", ParamToJson(state.color)}};
+        }
+        root["taskbar"] = std::move(taskbar);
         root["interface"] = json{{"animations", config.ui.animations},
                                  {"particles", config.ui.particles},
                                  {"sounds", config.ui.sounds},
@@ -982,6 +1012,29 @@ bool DeserializeConfig(std::string_view input, AppConfig& out, std::string& erro
                                                     : LockScreenMode::Off;
         ReadPath(*it, "image", config.lockScreen.image);
         ReadPath(*it, "originalBackup", config.lockScreen.originalBackup);
+    }
+    if (const auto it = root.find("taskbar"); it != root.end() && it->is_object()) {
+        ReadValue(*it, "enabled", config.taskbar.enabled);
+        for (size_t i = 0; i < kTaskbarStateCount; ++i) {
+            const auto state = it->find(kTaskbarStateNames[i]);
+            if (state == it->end() || !state->is_object()) {
+                continue;
+            }
+            TaskbarAppearance& look = config.taskbar.states[i];
+            ReadValue(*state, "enabled", look.enabled);
+            std::string accent;
+            ReadValue(*state, "accent", accent);
+            for (size_t a = 0; a < kTaskbarAccentCount; ++a) {
+                if (accent == kTaskbarAccentNames[a]) {
+                    look.accent = static_cast<TaskbarAccent>(a);
+                }
+            }
+            ParamValue color;
+            if (const auto c = state->find("color"); c != state->end() && ParamFromJson(*c, color) &&
+                                                     std::holds_alternative<Color>(color)) {
+                look.color = std::get<Color>(color);
+            }
+        }
     }
     if (const auto it = root.find("interface"); it != root.end() && it->is_object()) {
         ReadValue(*it, "animations", config.ui.animations);

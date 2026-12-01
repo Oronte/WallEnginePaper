@@ -221,6 +221,33 @@ struct LockScreenSettings {
     bool operator==(const LockScreenSettings&) const = default;
 };
 
+// Taskbar look (TranslucentTB style): one appearance per situation, the most specific enabled one wins
+// (Start open > maximized window > visible window > desktop).
+enum class TaskbarAccent : uint8_t { Normal, Opaque, Clear, Blur, Acrylic };
+inline constexpr size_t kTaskbarAccentCount = 5;
+enum class TaskbarState : uint8_t { Desktop, VisibleWindow, MaximizedWindow, StartOpen };
+inline constexpr size_t kTaskbarStateCount = 4;
+const char* ToString(TaskbarAccent accent) noexcept;
+const char* ToString(TaskbarState state) noexcept;
+
+struct TaskbarAppearance {
+    bool enabled = true;  // always true for Desktop
+    TaskbarAccent accent = TaskbarAccent::Clear;
+    Color color{0.0f, 0.0f, 0.0f, 0.0f};  // tint (alpha = opacity); ignored by Normal
+    bool operator==(const TaskbarAppearance&) const = default;
+};
+
+struct TaskbarSettings {
+    bool enabled = false;
+    std::array<TaskbarAppearance, kTaskbarStateCount> states{{
+        {true, TaskbarAccent::Clear, {0.0f, 0.0f, 0.0f, 0.0f}},
+        {false, TaskbarAccent::Blur, {0.0f, 0.0f, 0.0f, 0.25f}},
+        {true, TaskbarAccent::Acrylic, {0.06f, 0.06f, 0.09f, 0.6f}},
+        {false, TaskbarAccent::Normal, {0.0f, 0.0f, 0.0f, 1.0f}},
+    }};
+    bool operator==(const TaskbarSettings&) const = default;
+};
+
 // Interface feel: animations, particles and sounds (also muted by reduced motion mode).
 struct InterfaceSettings {
     bool animations = true;
@@ -258,6 +285,7 @@ struct AppConfig {
     std::string language = "auto";
     bool hdrOutput = false;  // scRGB FP16 output on HDR screens (otherwise sRGB, handled by Windows)
     LockScreenSettings lockScreen;
+    TaskbarSettings taskbar;
     InterfaceSettings ui;
     bool startWithWindows = true;
     std::vector<std::filesystem::path> libraryFolders;

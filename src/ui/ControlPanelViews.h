@@ -40,7 +40,7 @@ public:
     void ImportFiles(const std::vector<std::filesystem::path>& files);
 
 private:
-    enum class Tab { Library, Screens, LockScreen, Playlist, Automation, Editor, Settings };
+    enum class Tab { Library, Screens, LockScreen, Taskbar, Playlist, Automation, Editor, Settings };
     enum class ToastKind { Info, Success, Error };
     enum class Filter { All, Shader, Video, Web, Scene };
 
@@ -54,6 +54,7 @@ private:
     void DrawTopBar();
     void DrawDonateButton(const ImVec2& size);
     void DrawLockScreen();
+    void DrawTaskbar();
     void Celebrate(ImVec2 at);  // confetti + sound (wallpaper applied)
     const LoadedTexture& CachedImage(const std::filesystem::path& file, uint32_t maxDimension);
     void DrawLibrary(float deltaSeconds);

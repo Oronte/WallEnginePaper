@@ -43,6 +43,7 @@ Name: "autostart"; Description: "{cm:AutoStart}"
 
 [Files]
 Source: "{#SourceDir}\WallEnginePaper.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SourceDir}\WallEnginePaperTaskbar.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SourceDir}\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
 

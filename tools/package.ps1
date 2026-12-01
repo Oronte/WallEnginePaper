@@ -12,11 +12,12 @@ $build = Resolve-Path (Join-Path $root $BuildDir)
 $out = Join-Path $root $OutDir
 New-Item -ItemType Directory -Force $out | Out-Null
 
-# Portable folder: the executable (static CRT, no DLL) and the bundled wallpapers.
+# Portable folder: the executable (static CRT), the taskbar hook DLL and the bundled wallpapers.
 $stage = Join-Path $out "WallEnginePaper-$Version"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item (Join-Path $build "WallEnginePaper.exe") $stage
+Copy-Item (Join-Path $build "WallEnginePaperTaskbar.dll") $stage
 Copy-Item -Recurse (Join-Path $build "assets") (Join-Path $stage "assets")
 Copy-Item (Join-Path $root "README.md") $stage
 

@@ -29,6 +29,11 @@ inline void ThrowIfFailed(HRESULT hr, const char* what) {
 // "0x887A0005: The GPU device instance has been suspended..." (localized system message).
 std::wstring HResultToString(HRESULT hr);
 
+// Shell elements (taskbars, desktop, Start, Alt+Tab...) that are not application windows.
+bool IsShellChrome(HWND window);
+// Window hidden by DWM (other virtual desktop, suspended UWP app).
+bool IsCloaked(HWND window);
+
 inline uintptr_t HwndValue(HWND hwnd) noexcept {
     return reinterpret_cast<uintptr_t>(hwnd);
 }

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.26)
 
 project(WallEnginePaper
-    VERSION 2.1.0
+    VERSION 2.2.0
     DESCRIPTION "100% local animated wallpaper engine for Windows 10/11"
     LANGUAGES C CXX RC)
 
@@ -112,6 +112,9 @@ set(LWE_SOURCES
     src/system/MediaSession.cpp
     src/system/LockScreen.h
     src/system/LockScreen.cpp
+    src/system/Taskbar.h
+    src/system/Taskbar.cpp
+    src/system/TaskbarHookIds.h
     src/system/SystemStats.h
     src/system/SystemStats.cpp
     src/system/GpuUsage.h
@@ -204,6 +207,15 @@ if(LWE_ENABLE_WEBVIEW2)
     target_link_libraries(WallEnginePaper PRIVATE lwe::webview2)
     target_compile_definitions(WallEnginePaper PRIVATE LWE_HAS_WEBVIEW2=1)
 endif()
+
+# Taskbar hook: loaded into explorer.exe (XAML diagnostics) to hide the Windows 11 taskbar background.
+add_library(WallEnginePaperTaskbar SHARED src/hook/TaskbarHook.cpp src/hook/TaskbarHook.def)
+target_include_directories(WallEnginePaperTaskbar PRIVATE src)
+target_compile_definitions(WallEnginePaperTaskbar PRIVATE
+    UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00 WINVER=0x0A00)
+target_compile_options(WallEnginePaperTaskbar PRIVATE /W4 /permissive- /utf-8 /Zc:__cplusplus /EHsc /sdl)
+target_link_libraries(WallEnginePaperTaskbar PRIVATE windowsapp)
+add_dependencies(WallEnginePaper WallEnginePaperTaskbar)
 
 # The sample wallpapers are copied next to the executable (relative paths in config.json).
 add_custom_command(TARGET WallEnginePaper POST_BUILD

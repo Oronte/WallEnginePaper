@@ -15,6 +15,7 @@
 #include "control/HotkeyManager.h"
 #include "control/Profiles.h"
 #include "system/LockScreen.h"
+#include "system/Taskbar.h"
 #include "system/MediaSession.h"
 #include "system/SystemStats.h"
 #include "config/ConfigManager.h"
@@ -276,6 +277,7 @@ private:
     std::map<std::string, std::vector<WallpaperRef>> history_;
 
     MediaSession media_;
+    TaskbarStyler taskbar_;
 
     // Lock screen: one send to Windows at a time (MTA thread), the next one waits.
     std::future<LockScreenResult> lockJob_;
